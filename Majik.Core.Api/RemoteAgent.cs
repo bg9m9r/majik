@@ -2382,7 +2382,9 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         _pendingDamageDivisionTargets = targets;
         _pendingPayload = new PromptPayload(
             Candidates: null,
-            Label: $"Assign {StateSnapshotter.DisplayName(choice.Source, _player)}'s {choice.Total} combat damage",
+            Label: choice.PromptNote is { } note
+                ? $"Assign {StateSnapshotter.DisplayName(choice.Source, _player)}'s {choice.Total} combat damage. {note}"
+                : $"Assign {StateSnapshotter.DisplayName(choice.Source, _player)}'s {choice.Total} combat damage",
             DamageDivisionView: new DamageDivisionViewDto(
                 SourceCardName: StateSnapshotter.DisplayName(choice.Source, _player),
                 TotalDamage: choice.Total,

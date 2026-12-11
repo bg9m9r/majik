@@ -17,9 +17,9 @@ namespace Majik.Core.Tests.Combat;
 /// assignment. Every creature that deals combat damage assigns exactly its
 /// power, none of it negative. A blocked attacker without trample assigns
 /// nothing to the player. A trampler reaches the player only once every
-/// blocker has lethal. A blocker's damage goes only to the attackers it
-/// blocks. A legal answer is used as given. The players are asked only when
-/// more than one division is legal. The assignment reads the creatures
+/// blocker has lethal across the whole step. A blocker's damage goes only
+/// to the attackers it blocks. An unconditional legal answer is used as
+/// given. The players are asked only when they have a choice. The assignment reads the creatures
 /// before any damage, so dealing it afterwards does not change it.
 /// </summary>
 public class CombatDamageAssignmentPropertyTests
@@ -114,9 +114,10 @@ public class CombatDamageAssignmentPropertyTests
                 {
                     foreach (var b in a.Blockers)
                     {
-                        mine.Where(d => ReferenceEquals(d.Target, b)).Sum(d => d.Amount)
-                            .Should().BeGreaterThanOrEqualTo(CombatDamageAssignment.Lethal(a.Attacker, b),
-                                $"board {board}: lethal to each blocker before the player (CR 702.19b)");
+                        var incoming = assigned.Where(d => ReferenceEquals(d.Target, b)).ToList();
+                        var lethal = b.MarkedDamage + incoming.Sum(d => d.Amount) >= b.GetEffectiveToughness()
+                            || incoming.Any(d => CombatAbilities.HasDeathtouch(d.Source));
+                        lethal.Should().BeTrue($"board {board}: the whole step assigns lethal to each blocker (CR 702.19b)");
                     }
                 }
             }
@@ -130,13 +131,17 @@ public class CombatDamageAssignmentPropertyTests
                     $"board {board}: blocker {b.Name} damages only what it blocks");
             }
 
-            // A legal answer is used as given.
-            foreach (var (choice, answer) in answers.Where(x => CombatDamageAssignment.IsLegal(x.Choice, x.Answer)))
+            // An unconditional legal answer is used as given on boards
+            // where no choice was reopened by the whole-step check.
+            if (answers.All(x => x.Choice.PromptNote is null))
             {
-                for (var i = 0; i < choice.Recipients.Count; i++)
+                foreach (var (choice, answer) in answers.Where(x => CombatDamageAssignment.IsLegal(x.Choice, x.Answer)))
                 {
-                    assigned.Where(d => ReferenceEquals(d.Source, choice.Source) && ReferenceEquals(d.Target, choice.Recipients[i].Target))
-                        .Sum(d => d.Amount).Should().Be(answer[i], $"board {board}: the chosen division is dealt");
+                    for (var i = 0; i < choice.Recipients.Count; i++)
+                    {
+                        assigned.Where(d => ReferenceEquals(d.Source, choice.Source) && ReferenceEquals(d.Target, choice.Recipients[i].Target))
+                            .Sum(d => d.Amount).Should().Be(answer[i], $"board {board}: the chosen division is dealt");
+                    }
                 }
             }
 

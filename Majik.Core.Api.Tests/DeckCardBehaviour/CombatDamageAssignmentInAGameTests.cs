@@ -1,5 +1,8 @@
 using FluentAssertions;
 using Majik.Core.Cards;
+using Majik.Core.Combat;
+using Majik.Core.Definitions;
+using Majik.TestSupport;
 using Majik.Core.Counters;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Api.Commands;
@@ -10,7 +13,7 @@ using Xunit;
 namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 
 /// <summary>
-/// #4125 â€” combat damage in real games (CR 510.1, 510.2). A blocked creature
+/// #4125 — combat damage in real games (CR 510.1, 510.2). A blocked creature
 /// assigns all its combat damage among the creatures blocking it: a lone
 /// blocker gets all of it, not just lethal damage. All combat damage in a
 /// step is assigned first and dealt at once, so a blocker's damage is its
@@ -93,6 +96,142 @@ public sealed class CombatDamageAssignmentInAGameTests
         }, "each deals all its damage, its power as the step began");
         ramGang.Zone.Should().Be(ZoneType.Graveyard, "Kitchen Finks dealt it 3");
         t.Bob.Zones.Battlefield.GetCards().Should().NotContain(c => c.Name == "Kitchen Finks", "three -1/-1 counters on a 3/2");
+    }
+
+    [Theory]
+    [InlineData(false, false, 0, 1, false)]
+    [InlineData(true, false, 0, 1, false)]
+    [InlineData(false, false, 1, 0, false)]
+    [InlineData(true, true, 0, 0, false)]
+    [InlineData(true, false, 0, 1, true)]
+    public async Task Trample_CreditsMarkedAndSimultaneouslyAssignedDamage_CR702_19b(
+        bool banded, bool otherHasDeathtouch, int marked, int tramplerToBlocker, bool defendingSeatAssigns)
+    {
+        var table = LiveTable.Create(new Seat(Battlefield: ["Craw Wurm", "Grizzly Bears"]),
+            new Seat(Battlefield: ["Knight of Sorrows"]));
+        var wurm = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Craw Wurm");
+        var bears = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Grizzly Bears");
+        var guard = (Permanent)table.In(table.Bob, ZoneType.Battlefield, "Knight of Sorrows");
+        using (table.Alice.Game!.EnterScope())
+        {
+            EffectDef.GrantKeywords.GrantTo(wurm, "trample");
+            if (banded) EffectDef.GrantKeywords.GrantTo(wurm, "banding");
+            if (otherHasDeathtouch) EffectDef.GrantKeywords.GrantTo(bears, "deathtouch");
+            if (defendingSeatAssigns) EffectDef.GrantKeywords.GrantTo(guard, "banding");
+            guard.MarkDamage(marked);
+        }
+
+        table.AttackAnswer = p => p.PlayerId == table.Alice.Id ? new DeclareAttackersCommand([
+            new(wurm.InstanceId, table.Bob.Id) { Band = banded ? 1 : null },
+            new(bears.InstanceId, table.Bob.Id) { Band = banded ? 1 : null },
+        ]) : null;
+        table.Blocks.Add((guard.InstanceId, wurm.InstanceId));
+        if (!banded)
+        {
+            // The Knight can block an additional creature. Set up its second block
+            // before playing out damage since declare-blockers currently offers one per creature.
+            table.Facade.EventBus.Subscribe<BlockersDeclaredEvent>(_ => LiveAttack.Block(guard, bears));
+        }
+
+        var asked = new List<PromptDto>();
+        table.DivisionAnswer = p => p.DamageDivisionView is { SourceCardName: "Craw Wurm" }
+            ? Divide(asked, ("Knight of Sorrows", tramplerToBlocker), ("Bob", 6 - tramplerToBlocker))(p)
+            : null;
+        await table.RunAsync(_ => null, maxTurns: 1);
+
+        table.Problems.Should().BeEmpty();
+        var prompt = asked.Should().ContainSingle().Which;
+        prompt.PlayerId.Should().Be((defendingSeatAssigns ? table.Bob : table.Alice).Id);
+        var view = prompt.DamageDivisionView!;
+        view.Targets.Single(t => t.TargetId == guard.InstanceId).LethalDamage.Should().Be(tramplerToBlocker);
+        view.Targets.Single(t => t.TargetId == table.Bob.Id).SuggestedAmount
+            .Should().Be(defendingSeatAssigns ? 0 : 6 - tramplerToBlocker);
+        table.Bob.LifeTotal.Should().Be(14 + tramplerToBlocker);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TwoTramplers_TheWholeAssignmentDeterminesWhetherTheDamageSpills(bool assignsLethal)
+    {
+        var table = LiveTable.Create(new Seat(Battlefield: ["Craw Wurm", "Grizzly Bears"]),
+            new Seat(Battlefield: ["Knight of Sorrows"]));
+        var wurm = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Craw Wurm");
+        var bears = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Grizzly Bears");
+        var guard = (Permanent)table.In(table.Bob, ZoneType.Battlefield, "Knight of Sorrows");
+        using (table.Alice.Game!.EnterScope())
+        {
+            EffectDef.GrantKeywords.GrantTo(wurm, "trample");
+            EffectDef.GrantKeywords.GrantTo(bears, "trample");
+        }
+        table.Attack.Add(wurm.InstanceId);
+        table.Attack.Add(bears.InstanceId);
+        table.Blocks.Add((guard.InstanceId, wurm.InstanceId));
+        table.Facade.EventBus.Subscribe<BlockersDeclaredEvent>(_ => LiveAttack.Block(guard, bears));
+
+        var asked = new List<PromptDto>();
+        table.DivisionAnswer = p => p.DamageDivisionView?.SourceCardName switch
+        {
+            "Craw Wurm" => Divide(asked, ("Knight of Sorrows", 2), ("Bob", 4))(p),
+            "Grizzly Bears" => Divide(asked, ("Knight of Sorrows", assignsLethal ? 1 : 0), ("Bob", assignsLethal ? 1 : 2))(p),
+            _ => null,
+        };
+
+        await table.RunAsync(_ => null, maxTurns: 1);
+
+        table.Problems.Should().BeEmpty();
+        if (assignsLethal)
+        {
+            asked.Should().HaveCount(2);
+            table.Bob.LifeTotal.Should().Be(15);
+        }
+        else
+        {
+            asked.Count.Should().BeGreaterThan(2, "the two choices leave the blocker short of lethal");
+            table.Bob.LifeTotal.Should().BeGreaterThan(14, "the proposed six excess damage cannot be dealt");
+        }
+    }
+
+
+    [Fact]
+    public async Task AConditionalTrampleDivision_IsReaskedIfAnotherSourceDoesNotSupplyLethal()
+    {
+        var table = LiveTable.Create(new Seat(Battlefield: ["Craw Wurm", "Grizzly Bears"]),
+            new Seat(Battlefield: ["Knight of Sorrows", "Memnite"]));
+        var wurm = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Craw Wurm");
+        var bears = table.In(table.Alice, ZoneType.Battlefield, "Grizzly Bears");
+        var knight = table.In(table.Bob, ZoneType.Battlefield, "Knight of Sorrows");
+        var memnite = table.In(table.Bob, ZoneType.Battlefield, "Memnite");
+        using (table.Alice.Game!.EnterScope())
+        {
+            EffectDef.GrantKeywords.GrantTo(wurm, "trample");
+            EffectDef.GrantKeywords.GrantTo(wurm, "banding");
+        }
+        table.AttackAnswer = p => p.PlayerId == table.Alice.Id ? new DeclareAttackersCommand([
+            new(wurm.InstanceId, table.Bob.Id) { Band = 1 },
+            new(bears.InstanceId, table.Bob.Id) { Band = 1 },
+        ]) : null;
+        table.Blocks.Add((knight.InstanceId, wurm.InstanceId));
+        table.Blocks.Add((memnite.InstanceId, wurm.InstanceId));
+        var wurmPrompts = new List<PromptDto>();
+        var bearsPrompts = new List<PromptDto>();
+        table.DivisionAnswer = p => p.DamageDivisionView?.SourceCardName switch
+        {
+            "Craw Wurm" when wurmPrompts.Count == 0
+                => Divide(wurmPrompts, ("Knight of Sorrows", 1), ("Memnite", 1), ("Bob", 4))(p),
+            "Craw Wurm" => Divide(wurmPrompts, ("Knight of Sorrows", 3), ("Bob", 3))(p),
+            "Grizzly Bears" => Divide(bearsPrompts, ("Memnite", 2))(p),
+            _ => null,
+        };
+
+        await table.RunAsync(_ => null, maxTurns: 1);
+
+        table.Problems.Should().BeEmpty();
+        bearsPrompts.Should().HaveCount(2, "CR 510.1e reopens the player's entire assignment");
+        wurmPrompts.Should().HaveCount(2);
+        wurmPrompts[1].Label.Should().Contain("Revise");
+        bearsPrompts[1].Label.Should().Contain("Revise");
+        table.Bob.LifeTotal.Should().Be(17);
     }
 
     private static Func<LiveTable, IEnumerable<(Guid, Guid)>> Blocks(string attacker, params string[] blockers) =>
