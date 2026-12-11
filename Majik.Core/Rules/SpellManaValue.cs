@@ -17,9 +17,13 @@ public static class SpellManaValue
     internal static int With(ICard card, int x)
     {
         ArgumentNullException.ThrowIfNull(card);
-        var cost = card is Card concrete
-            ? concrete.ManaCostValue
-            : Majik.Core.ValueObjects.ManaCost.Parse(card.ManaCost);
+        var cost = card switch
+        {
+            Card permanent when Definitions.SelectedFaces.CopyOn(permanent) is { Faces.IsFlip: true } copy
+                => ValueObjects.ManaCost.Parse(copy.Values.ManaCost),
+            Card concrete => concrete.ManaCostValue,
+            _ => ValueObjects.ManaCost.Parse(card.ManaCost),
+        };
         return cost.TotalValue + x * cost.XSymbols;
     }
 }

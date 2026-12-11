@@ -74,6 +74,13 @@ public class DefinitionRecordsTests
         (typeof(ControllerStepDef), () => new ControllerStepDef(Majik.Core.StateMachine.StepStateType.Upkeep, new EffectDef.TransformSelf())),
         (typeof(EffectDef.ExileTopForPlay), () => new EffectDef.ExileTopForPlay(2)),
         (typeof(EffectDef.TransformSelf), () => new EffectDef.TransformSelf()),
+        (typeof(EffectDef.FlipSelf), () => new EffectDef.FlipSelf()),
+        (typeof(EffectDef.TokenAndFlip), () => new EffectDef.TokenAndFlip(1, 1, ManaColor.Green, CardSubtype.Snake, 10)),
+        (typeof(EffectDef.DrawAndFlip), () => new EffectDef.DrawAndFlip(9)),
+        (typeof(PrintedFlipFaces.FlipTrigger), () => new PrintedFlipFaces.FlipTrigger(PrintedFlipFaces.TriggerKind.Life, 30,
+            "When you have 30 or more life, flip this creature.")),
+        (typeof(PrintedFlipFaces.SpiritOrArcaneCounter), () => new PrintedFlipFaces.SpiritOrArcaneCounter(
+            "Whenever you cast a Spirit or Arcane spell, you may put a ki counter on this creature.")),
         (typeof(EffectDef.ConvertSelf), () => new EffectDef.ConvertSelf()),
         (typeof(EffectDef.RevealTopIf), () => new EffectDef.RevealTopIf(Seq.Of(CardType.Instant), new EffectDef.TransformSelf())),
         (typeof(SpellDef), () => new SpellDef(Seq.Of(TargetSpec.Target("target creature")),

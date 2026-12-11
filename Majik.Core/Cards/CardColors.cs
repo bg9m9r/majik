@@ -58,7 +58,7 @@ public static class CardColors
         if (card == null) throw new ArgumentNullException(nameof(card));
 
         if (card is Card { SelectedPrint: { } selected })
-            return selected.Faces.Where(f => !f.Abilities.OfType<Layers.AbilityDef.Keyword>().Any(k => k.Name == "Devoid"))
+            return selected.ColorFaces.Where(f => !f.Abilities.OfType<Layers.AbilityDef.Keyword>().Any(k => k.Name == "Devoid"))
                 .SelectMany(f => f.Printed.ToCharacteristics().Colors).ToHashSet();
 
         // CR 111.4 — explicit token colour override wins over both the

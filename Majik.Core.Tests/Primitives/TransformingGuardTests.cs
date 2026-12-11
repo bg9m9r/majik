@@ -91,6 +91,10 @@ public sealed class TransformingGuardTests
                 if (target.DeclaringType == typeof(FrameBuildContext)
                     && target.Name is nameof(FrameBuildContext.Add) or nameof(FrameBuildContext.Replace)
                         or nameof(FrameBuildContext.WhileOnBattlefield) or nameof(FrameBuildContext.AddPrintedActivation)) continue;
+                // Looking up flying computes layers and can synchronize already-registered grants.
+                // The read cannot install a registration on behalf of the calling frame.
+                if (target.DeclaringType == typeof(Majik.Core.Combat.CombatAbilities)
+                    && target.Name == nameof(Majik.Core.Combat.CombatAbilities.HasFlying)) continue;
                 if (target.Module == typeof(FrameDef).Module || target.Module == root.Module)
                     pending.Push(target);
             }

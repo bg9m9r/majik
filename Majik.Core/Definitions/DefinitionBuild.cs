@@ -37,7 +37,7 @@ public static class DefinitionBuild
         var expectedFaces = definition.Layout switch
         {
             Layout.Normal => 1,
-            Layout.Transform => 2,
+            Layout.Transform or Layout.Flip => 2,
             _ => throw new NotSupportedException($"{definition.Name}: the {definition.Layout} layout has no handler yet."),
         };
         if (definition.Faces.Count != expectedFaces)
@@ -45,6 +45,8 @@ public static class DefinitionBuild
 
         var printedTransformCreature = PrintedTransformCreatureFaces.CanBuild(definition);
         if (printedTransformCreature) definition = PrintedTransformCreatureFaces.Read(definition);
+        var printedFlip = definition.Layout == Layout.Flip;
+        if (printedFlip) definition = PrintedFlipFaces.Read(definition);
         var front = definition.Faces[0].Printed;
         var card = DeckCardShellBuilder.Shell(front,
             printedTransformCreature ? CardType.Creature : front.Types[0], requireStats: true);
@@ -52,16 +54,16 @@ public static class DefinitionBuild
         card.SetOwner(owner);
         card.SetController(owner);
 
-        if (expectedFaces == 2)
+        if (expectedFaces == 2) card.PrintedDefinition = definition;
+        if (definition.Layout == Layout.Transform)
         {
-            card.PrintedDefinition = definition;
             var back = definition.Faces[1].Printed;
             card.MdfcState = new MdfcState(front.Name, back.Name, new BackFaceCharacteristics(
                 back.Name, back.Types.Contains(CardType.Creature), back.Power ?? 0, back.Toughness ?? 0,
                 back.Types, back.Subtypes, back.Supertypes, colors: [.. back.ToCharacteristics().Colors],
                 loyalty: back.Loyalty, oracleText: back.OracleText));
         }
-        var readFaces = printedTransformCreature ? definition.Faces.ToArray() : null;
+        var readFaces = printedTransformCreature || printedFlip ? definition.Faces.ToArray() : null;
         for (var i = 0; i < expectedFaces; i++)
         {
             var face = definition.Faces[i];

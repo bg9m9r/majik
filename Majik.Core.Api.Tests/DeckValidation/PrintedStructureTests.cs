@@ -66,7 +66,7 @@ public sealed class PrintedStructureTests(ITestOutputHelper output)
             return unread.Count == 0 ? identity : $"{identity}\t{JsonSerializer.Serialize(unread, UnreadTextJson)}";
         }).ToList();
         var path = "Majik.Core.Api.Tests/DeckValidation/missing-faces.tsv";
-        const string header = "# Missing physical faces and unread printed transform paragraphs";
+        const string header = "# Missing physical faces and unread printed face paragraphs";
         if (Environment.GetEnvironmentVariable("MAJIK_UPDATE_MISSING_FACES") == "1")
             File.WriteAllText(Path.Combine(Ratchet.RepoRoot(), path), header + "\n" + string.Concat(live.Select(row => row + "\n")));
 
@@ -95,7 +95,9 @@ public sealed class PrintedStructureTests(ITestOutputHelper output)
         var now = Identities(committed);
         // The old ledger ratcheted physical faces alone. On migration it can vouch
         // for those faces only. Later comparisons include every unread printing.
-        var comparable = previous.StartsWith(header, StringComparison.Ordinal) ? now
+        var hasParagraphs = previous.StartsWith(header, StringComparison.Ordinal)
+            || previous.StartsWith("# Missing physical faces and unread printed transform paragraphs", StringComparison.Ordinal);
+        var comparable = hasParagraphs ? now
             : now.Where(row => PrintedStructure.Results()[row.Key].FacesNotBuilt.Count > 0)
                 .ToDictionary(StringComparer.Ordinal);
         NewMissing(comparable, before).Should().BeEmpty("no new printing may lose a face or paragraph account");

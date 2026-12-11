@@ -87,7 +87,9 @@ public partial class Card
     internal bool HasAbilitiesOnFace(int ordinal) =>
         (ordinal == 0 ? _frontFaceAbilities : _backFaceAbilities) is { Count: > 0 };
 
-    internal int UpFaceOrdinal => _mdfcState?.IsBackFace == true ? 1 : 0;
+    internal int UpFaceOrdinal => PrintedDefinition?.Layout == Layout.Flip
+        ? this is Permanent { IsFlipped: true } ? 1 : 0
+        : _mdfcState?.IsBackFace == true ? 1 : 0;
 
     private Dictionary<IAbility, FaceParagraph?>.KeyCollection? HiddenFaceAbilities =>
         UpFaceOrdinal == 1 ? _frontFaceAbilities?.Keys : _backFaceAbilities?.Keys;
@@ -115,8 +117,17 @@ public partial class Card
 
     /// <summary>False when <paramref name="ability"/> is printed on the face
     /// that is not up.</summary>
+    private static int? CopiedFlipFace(IAbility ability) => ability switch
+    {
+        ActivatedAbility activated => activated.CopiedFlipFace,
+        TriggeredAbility triggered => triggered.CopiedFlipFace,
+        _ => null,
+    };
+
     internal bool IsOnUpFace(IAbility ability)
     {
+        if (CopiedFlipFace(ability) is { } half)
+            return half == (this is Permanent { IsFlipped: true } ? 1 : 0);
         if (this is Permanent room && PrintedDefinition is { Layout: Definitions.Layout.Split } split
             && split.Faces[0].Printed.Subtypes.Contains(CardSubtype.Room))
             return (_frontFaceAbilities?.ContainsKey(ability) != true || room.IsDoorUnlocked(0))
@@ -132,14 +143,14 @@ public partial class Card
     /// card left the battlefield.</summary>
     /// <param name="gone">The permanent that left, as it last existed.</param>
     internal bool WasOnFaceAsItLeft(IAbility ability, PermanentState? gone) =>
-        (gone?.LeftWithBackFaceUp == true ? _frontFaceAbilities : _backFaceAbilities)
-            ?.ContainsKey(ability) != true;
+        CopiedFlipFace(ability) is { } half ? half == (gone?.IsFlipped == true ? 1 : 0)
+        : (gone?.LeftWithBackFaceUp == true ? _frontFaceAbilities : _backFaceAbilities)?.ContainsKey(ability) != true;
 
     /// <summary>CR 712.8a, 400.7 — a transforming permanent that leaves the
     /// battlefield is its front face again.</summary>
     internal void TurnFrontFaceUpAsItLeaves(PermanentState gone)
     {
-        gone.LeftWithBackFaceUp = UpFaceOrdinal == 1;
+        gone.LeftWithBackFaceUp = PrintedDefinition?.Layout == Layout.Flip ? gone.IsFlipped : UpFaceOrdinal == 1;
         if (_mdfcState is { } faces && (faces.BackFaceCharacteristics is not null
             || PrintedDefinition?.Layout is Definitions.Layout.Transform or Definitions.Layout.ModalDfc))
             faces.ReturnToFrontFace();

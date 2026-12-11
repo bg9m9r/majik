@@ -210,4 +210,6 @@ public sealed record CounterType(string Name)
     /// dynamic-count <see cref="Majik.Core.Effects.PtEffects.Lord"/>.
     /// </summary>
     public static readonly CounterType Fellowship = new("Fellowship");
+    /// <summary>CR 122. Ki counters are markers used by Spirit and Arcane abilities.</summary>
+    public static readonly CounterType Ki = new("Ki");
 }

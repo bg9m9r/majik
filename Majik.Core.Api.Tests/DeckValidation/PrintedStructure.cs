@@ -65,7 +65,7 @@ public static class PrintedStructure
     public static IReadOnlyDictionary<string, IReadOnlyList<string>> Differences() =>
         Results().Values.Where(r => r.Differences.Count > 0).ToDictionary(r => r.Card, r => r.Differences, StringComparer.Ordinal);
 
-    /// <summary>The ledger of missing physical faces and incomplete printed transform faces.</summary>
+    /// <summary>The ledger of missing physical faces and incomplete printed permanent faces.</summary>
     public static IReadOnlyList<string> FacesNotBuilt() =>
         Results().Values.Where(r => r.FacesNotBuilt.Count > 0 || r.UnreadParagraphs.Count > 0).Select(r => r.Card).OrderBy(c => c, StringComparer.Ordinal).ToList();
 
@@ -97,7 +97,7 @@ public static class PrintedStructure
         if (r.IsProved) return null;
         if (KnownDifferences.TryGetValue(row, out var known)) return known;
         if (r.Differences.Count > 0) return $"no item names: {string.Join("; ", r.Differences)}";
-        if (r.UnreadParagraphs.Count > 0) return $"#5418 unread transform text: {string.Join("; ", r.UnreadParagraphs)}";
+        if (r.UnreadParagraphs.Count > 0) return $"#5418 unread face text: {string.Join("; ", r.UnreadParagraphs)}";
         return FacesNotBuiltItem;
     }
 
@@ -165,7 +165,7 @@ public static class PrintedStructure
                 differences.Add($"{expected.Name}: {d}");
         }
         var unread = new List<string>();
-        if (row.Layout == "transform")
+        if (row.Layout is "transform" or "flip" && row.Faces.Count > 1)
         {
             var definition = (built as Card)?.Definition;
             var record = CardRecords.All.GetValueOrDefault(row.Name);
@@ -175,7 +175,7 @@ public static class PrintedStructure
             for (var ordinal = 0; ordinal < row.Faces.Count; ordinal++)
             {
                 var face = row.Faces[ordinal];
-                var matchesFace = definition is { Layout: Definitions.Layout.Transform } && ordinal < definition.Faces.Count
+                var matchesFace = definition is not null && definition.Layout == Layouts.FromSeed(row.Layout) && ordinal < definition.Faces.Count
                     && definition.Faces[ordinal].Printed.Name == face.Name;
                 foreach (var line in CardText.LineSplitter.Lines(face.OracleText, face: face.Name))
                 {
@@ -183,7 +183,7 @@ public static class PrintedStructure
                     if (proved?.GetValueOrDefault(number)?.Text == line.RecordText) continue;
                     var registrations = matchesFace && built is Card card
                         ? card.PrintedAbilitiesOnFace(ordinal, new FaceParagraph(line.Number, line.Text)).ToList() : [];
-                    var rest = UnreadText(line.Text, face, registrations);
+                    var rest = UnreadText(line.Text, face, registrations, row.Layout == "flip");
                     if (rest is not null) unread.Add($"{face.Name} [{line.Number}]: {rest}");
                 }
             }
@@ -196,7 +196,7 @@ public static class PrintedStructure
 
     // CR 113.2c, 602.1. Compare the installed objects with the whole printed instruction.
     // A closure or a display label cannot tell us which costs, effects or riders it implements.
-    private static string? UnreadText(string line, CardEntityFace face, List<IAbility> registrations)
+    private static string? UnreadText(string line, CardEntityFace face, List<IAbility> registrations, bool flip)
     {
         if (registrations.Count == 0) return line;
         var keywords = PrintedKeywordLines.Parse(line);
@@ -220,6 +220,18 @@ public static class PrintedStructure
         }
 
         var printed = new CardEntity { Name = face.Name, TypeLine = face.TypeLine ?? "Creature" };
+        if (flip)
+        {
+            var frames = PrintedFlipFaces.ReadLine(line, printed).ToList();
+            if (registrations.OfType<TriggeredAbility>().Any(ability => ability.Effects is [PrintedFlipFaces.BoundTrigger bound]
+                    && frames.Contains(bound.Frame with { SourceParagraph = null }))) return null;
+            if (registrations.OfType<ActivatedAbility>().Any(ability => ability.Definition is ActivatedAbilityDef definition
+                    && ability.Effects is [ActivatedAbilityDef.BoundEffect bound] && bound.Node == definition.Effect
+                    && ability.Costs.Count == definition.Costs.Count && ability.IsSorcerySpeed == definition.Timing.SorcerySpeed
+                    && frames.OfType<PrintedTransformCreatureFaces.PrintedActivation>().Any(frame => frame.Ability == definition))) return null;
+            return line;
+        }
+
         foreach (var ability in registrations.OfType<ActivatedAbility>())
         {
             if (ability.Definition is not ActivatedAbilityDef node
@@ -361,6 +373,16 @@ public static class PrintedStructure
                 Ordered(ColoursOf(Normalise(adventure.ManaCost.ToBraceString()))), [], [adventure.AdventureType.ToString()], ["Adventure"], "", "", ""));
         if (c.MdfcState?.CastableBackFace is { } back)
             faces.Add(OfCard(back.BuildCard(owner ?? throw new ArgumentNullException(nameof(owner), "a modal double-faced card's back face is built for an owner"))));
+        if (c.Definition is { Layout: Layout.Flip, Faces.Count: 2 } flip)
+        {
+            var alternate = flip.Faces[1].Printed;
+            faces.Add(new(alternate.Name, Normalise(alternate.ManaCost),
+                Ordered((alternate.PrintedColors ?? new Seq<Majik.Core.ValueObjects.ManaColor>(alternate.ToCharacteristics().Colors)).Select(ColourLetter)),
+                alternate.Supertypes.Select(s => s.ToString()).Order(StringComparer.Ordinal).ToArray(),
+                alternate.Types.Select(t => t.ToString()).Order(StringComparer.Ordinal).ToArray(),
+                alternate.Subtypes.Select(s => Label(s.ToString())).Order(StringComparer.Ordinal).ToArray(),
+                alternate.PrintedPower ?? "", alternate.PrintedToughness ?? "", alternate.Loyalty?.ToString() ?? ""));
+        }
         if (c.MdfcState?.BackFaceCharacteristics is { } transformed)
             faces.Add(OfBack(transformed));
         return faces;

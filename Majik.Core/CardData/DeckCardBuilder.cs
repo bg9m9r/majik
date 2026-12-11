@@ -133,6 +133,10 @@ public static class DeckCardBuilder
             return Majik.Core.Definitions.DefinitionBuild.Build(print ?? definition, new CardBuildContext(owner, entity,
                 services ?? GameBuilder.BuildDetached().Services));
 
+        if (print is { Layout: Majik.Core.Definitions.Layout.Flip })
+            return Majik.Core.Definitions.DefinitionBuild.Build(print, new CardBuildContext(owner, entity,
+                services ?? GameBuilder.BuildDetached().Services));
+
         var build = SelectBuild(shell, entity, cardRepo, routeThroughNamedFactories, services is not null, landsBuiltFromText)
             with { Print = print };
         if (build.Route == Route.Binder && entity is not null && string.IsNullOrWhiteSpace(entity.OracleText)
@@ -142,7 +146,12 @@ public static class DeckCardBuilder
         return build.Materialize(shell, owner, replacements, effects, triggers, zones, eventBus, services);
     }
 
-    private static string BuildName(ICard shell) => shell is Card { PrintedDefinition: not null } card ? card.PrintedName : shell.Name;
+    private static string BuildName(ICard shell) => shell switch
+    {
+        Card { PrintedDefinition: { Layout: Majik.Core.Definitions.Layout.Flip } flip } => flip.Name,
+        Card { PrintedDefinition: not null } card => card.PrintedName,
+        _ => shell.Name,
+    };
 
     private enum Route { Binder, ContextFactory, Factory, FrontFactory }
 
