@@ -94,8 +94,6 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
     [InlineData("{R}: ~ gets +1/+0 until end of turn. Activate only once each turn.")] // a second sentence is not read
     [InlineData("{R}: ~ gets +1/+0 until end of turn and can't block this turn.")]
     [InlineData("{R}: ~ gets +1/+0 until your next turn.")]
-    [InlineData("{S}: ~ gets +1/+0 until end of turn.")]                       // snow mana is paid as generic by the engine
-    [InlineData("{R/P}: ~ gets +1/+0 until end of turn.")]                     // Phyrexian mana takes a choice
     [InlineData("{R}: ~ gets +1 until end of turn.")]
     [InlineData("{R}: Creatures you control gets +1/+0 until end of turn.")]   // verb does not agree with the subject
     [InlineData("{R}: ~ get +1/+0 until end of turn.")]
@@ -128,6 +126,9 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
             "{R}: This Equipment gets +1/+0 until end of turn.",
             "{R}: This artifact gets +1/+0 until end of turn.",
             "{R}: Pilot Probe gets +1/+0 until end of turn.",
+            "{S}: Pilot Probe gets +1/+0 until end of turn.",           // CR 107.4h
+            "{1}{R/P}: Pilot Probe gets +1/+0 until end of turn.",      // CR 107.4f
+            "{G/W/P}: Pilot Probe gets +1/+0 until end of turn.",
         })
         {
             var tree = Engine.ReadLine<ActivatedAbilityDef>(line, card, out var session);
