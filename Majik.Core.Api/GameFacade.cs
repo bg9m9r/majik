@@ -1082,7 +1082,7 @@ public sealed partial class GameFacade : IDisposable
             boundary = _engineRunning ? Volatile.Read(ref _recovery)! : CaptureBoundary(BuildState(null));
         return new(boundary.State, _log.Through(boundary.Accepted), _gameSeed ?? 0,
             Seats.Select(p => p.Id).ToArray(), boundary.Names, boundary.Keys, _startingSeat)
-        { RulesVersion = GameSnapshot.CurrentRulesVersion };
+        { EngineBuildId = GameSnapshot.CurrentEngineBuildId };
     }
 
     private sealed record RecoveryBoundary(GameStateDto State, int Accepted, IReadOnlyDictionary<Guid, string> Names,
@@ -1161,7 +1161,7 @@ public sealed partial class GameFacade : IDisposable
 
         return await ReplayInternalAsync(
             buildFreshFacade,
-            rulesVersion: snapshot.RulesVersion,
+            engineBuildId: snapshot.EngineBuildId,
             seed: snapshot.Seed,
             startingSeat: snapshot.StartingSeat ?? 0,
             originalSeatIds: snapshot.OriginalSeatIds,
@@ -1198,6 +1198,8 @@ public sealed partial class GameFacade : IDisposable
     /// board/decks the original started from (deck composition is reconstructable
     /// from the persisted match seed + deck snapshot).</param>
     /// <param name="seed">The pinned per-game RNG seed (<c>Match.GameSeed</c>).</param>
+    /// <param name="engineBuildId">The engine build recorded for this game, including an empty log.</param>
+    /// <param name="startingSeat">The original starting seat in setup order.</param>
     /// <param name="commandsSinceCheckpoint">The ordered command log to replay.</param>
     /// <param name="onFacadeCreated">Optional hook invoked the instant the fresh
     /// facade exists, BEFORE replay starts (tests attach a subscriber to prove
@@ -1206,6 +1208,8 @@ public sealed partial class GameFacade : IDisposable
         Func<GameFacade> buildFreshFacade,
         int seed,
         IReadOnlyList<LoggedCommand> commandsSinceCheckpoint,
+        string? engineBuildId,
+        int startingSeat = 0,
         Action<GameFacade>? onFacadeCreated = null,
         CancellationToken ct = default)
     {
@@ -1221,9 +1225,9 @@ public sealed partial class GameFacade : IDisposable
 
         return await ReplayInternalAsync(
             buildFreshFacade,
-            rulesVersion: null,
+            engineBuildId: engineBuildId,
             seed: seed,
-            startingSeat: 0,
+            startingSeat: startingSeat,
             originalSeatIds: [],
             instanceNames: null,
             instanceKeys: null,
@@ -1241,7 +1245,7 @@ public sealed partial class GameFacade : IDisposable
     /// </summary>
     private static async Task<GameFacade> ReplayInternalAsync(
         Func<GameFacade> buildFreshFacade,
-        int? rulesVersion,
+        string? engineBuildId,
         int seed,
         int startingSeat,
         IReadOnlyList<Guid> originalSeatIds,
@@ -1251,29 +1255,10 @@ public sealed partial class GameFacade : IDisposable
         Action<GameFacade>? onFacadeCreated,
         CancellationToken ct)
     {
-        // The replica receives the command log without the snapshot envelope.
-        // Validate versions before a reconstructed game can reach its caller.
-        static void CheckVersion(int? value)
-        {
-            if (value is { } version && version != GameSnapshot.CurrentRulesVersion)
-                throw new InvalidOperationException($"Cannot load this save: unsupported engine rules version {version}.");
-        }
-        CheckVersion(rulesVersion);
-        foreach (var entry in log) CheckVersion(entry.RulesVersion);
+        if (engineBuildId != GameSnapshot.CurrentEngineBuildId)
+            throw new InvalidOperationException("This save is from a different version of Majik. Start a new game.");
 
         var facade = buildFreshFacade();
-        if (rulesVersion is null && (log.Count == 0 || log.Any(c => c.RulesVersion is null))
-            && facade.Seats.SelectMany(p => new[]
-            {
-                p.Zones.Library, p.Zones.Hand, p.Zones.Battlefield, p.Zones.Graveyard,
-                p.Zones.Exile, p.Zones.Stack, p.Zones.Command, p.Zones.Sideboard,
-            }).SelectMany(z => z.GetCards()).OfType<Card>().Any(card =>
-                card is Permanent { SagaState: not null } || card.PrintedDefinition?.Faces.Any(f =>
-                    f.Printed.Subtypes.Contains(Cards.Types.CardSubtype.Saga)) == true))
-        {
-            facade.Dispose();
-            throw new InvalidOperationException("Cannot load this save: it contains a Saga and its rules version is missing. It may use older Saga rules. Start a new game.");
-        }
         onFacadeCreated?.Invoke(facade);
 
         // Map the snapshot's original seat ids onto the rebuilt facade's

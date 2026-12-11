@@ -19,7 +19,7 @@ public sealed class ActionLog
     {
         lock (_actions)
             return _actions.Take(count).Select(a => new LoggedCommand(a.At, a.Command, a.Operands, a.OfferedChoice, a.References)
-                { TriggerEntries = a.TriggerEntries, RulesVersion = GameSnapshot.CurrentRulesVersion }).ToArray();
+                { TriggerEntries = a.TriggerEntries }).ToArray();
     }
 
     public void Append(GameCommand command) => Append(command, null);

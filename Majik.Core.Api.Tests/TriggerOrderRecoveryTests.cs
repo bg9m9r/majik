@@ -108,7 +108,7 @@ public sealed class TriggerOrderRecoveryTests
         var saved = await PlayThroughTriggerResolution(game, effects, repeat: true, timeout.Token);
         var restoredEffects = new List<int>();
         var log = legacy ? saved.Log.Select(entry => entry with { TriggerEntries = null }).ToArray() : saved.Log;
-        using var restored = await GameFacade.Rehydrate(() => Position(restoredEffects, repeat: true), seed, log, ct: timeout.Token);
+        using var restored = await GameFacade.Rehydrate(() => Position(restoredEffects, repeat: true), seed, log, saved.EngineBuildId, ct: timeout.Token);
         restoredEffects.Should().Equal(1, 2, 1);
         restored.SaveSnapshot().Log.Select(l => l.Command).OfType<OrderTriggersCommand>().Single()
             .StackObjectIdsInOrder.Should().Equal(log.Select(l => l.Command).OfType<OrderTriggersCommand>().Single().StackObjectIdsInOrder);

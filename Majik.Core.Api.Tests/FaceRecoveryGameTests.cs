@@ -29,14 +29,44 @@ public sealed class FaceRecoveryGameTests
                 original.Alice.Zones.Battlefield.GetCards().Any(c => c.Name == "Goblin Shaman"));
         var bytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(saved);
         var snapshot = System.Text.Json.JsonSerializer.Deserialize<GameSnapshot>(bytes)!;
-        snapshot.RulesVersion.Should().Be(GameSnapshot.CurrentRulesVersion);
-        using var restored = logOnly ? await GameFacade.Rehydrate(Position, snapshot.Seed, snapshot.Log)
+        snapshot.EngineBuildId.Should().Be(GameSnapshot.CurrentEngineBuildId);
+        using var restored = logOnly ? await GameFacade.Rehydrate(Position, snapshot.Seed, snapshot.Log, snapshot.EngineBuildId)
             : await GameFacade.FromSnapshot(snapshot, Position);
+        var prioritySlot = snapshot.SeatIds!.ToList().IndexOf(snapshot.State.PriorityPlayerId!.Value);
+        restored.RemoteAgentOf(restored.Seats[prioritySlot].Id).ExpectedCommandKinds.Should().Contain(typeof(PassPriorityCommand));
+        restored.Log.Count.Should().Be(snapshot.Log.Count);
         restored.LiveStack.Count.Should().Be(0);
         restored.Alice.Zones.Battlefield.GetCards().Should().ContainSingle(c => c.Name == "Goblin Shaman");
         restored.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Single(c => c.Name == name)
             .SagaState!.LoreCounters.Should().Be(1);
         restored.GetState().Phase.Should().Be(saved.State.Phase);
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    public async Task ResumesAtTheSavedPrompt(bool logOnly, bool firstPrompt)
+    {
+        GameFacade Position() => LiveTable.Create(new Seat(Hand: ["Fable of the Mirror-Breaker"]), new Seat()).Facade;
+        using var ids = Majik.Core.Game.DeterministicIdScope.Push(new Majik.Core.Game.DeterministicIdSource(12));
+        using var original = Position();
+        PromptDto? expected = null;
+        var saved = await Drive(original, Default, p =>
+        {
+            if (!firstPrompt && p.LegalActions is null) return false;
+            expected = p;
+            return true;
+        }, startingSeat: 1);
+        (saved.Log.Count == 0).Should().Be(firstPrompt);
+        using var restored = logOnly ? await GameFacade.Rehydrate(Position, saved.Seed, saved.Log, saved.EngineBuildId, saved.StartingSeat!.Value)
+            : await GameFacade.FromSnapshot(saved, Position);
+        var seat = restored.Seats.Single(s => restored.RemoteAgentOf(s.Id).HasPending);
+        restored.Seats.ToList().IndexOf(seat).Should().Be(original.Seats.ToList().FindIndex(s => s.Id == expected!.PlayerId));
+        restored.RemoteAgentOf(seat.Id).ExpectedCommandKinds!.Select(t => t.Name).Should().Equal(expected!.ExpectedKinds);
+        restored.GetState().Phase.Should().Be(saved.State.Phase);
+        restored.Log.Count.Should().Be(saved.Log.Count);
     }
 
     [Fact]
@@ -119,14 +149,14 @@ public sealed class FaceRecoveryGameTests
         _ => throw new InvalidOperationException(string.Join("/", p.ExpectedKinds)),
     };
 
-    private static async Task<GameSnapshot> Drive(GameFacade facade, Func<PromptDto, GameCommand> answer, Func<PromptDto, bool> done)
+    private static async Task<GameSnapshot> Drive(GameFacade facade, Func<PromptDto, GameCommand> answer, Func<PromptDto, bool> done, int startingSeat = 0)
     {
         var prompts = Channel.CreateUnbounded<PromptDto>();
         using var sub = facade.SubscribePrompts(p => prompts.Writer.TryWrite(p));
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         try
         {
-            await facade.StartFullGameAsync(firstPlayerSlot: 0, rng: new GameRandom(12), ct: timeout.Token);
+            await facade.StartFullGameAsync(firstPlayerSlot: startingSeat, rng: new GameRandom(12), ct: timeout.Token);
             for (int i = 0; i < 250; i++)
             {
                 var p = await prompts.Reader.ReadAsync(timeout.Token);

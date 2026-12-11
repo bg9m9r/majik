@@ -30,7 +30,7 @@ public sealed record PlayerCounterAddIntent(
     int Amount) : ICounterPlacementIntent<PlayerCounterAddIntent>
 {
     /// <inheritdoc />
-    public PlayerCounterAddIntent WithAmount(int amount) => this with { Amount = amount };
+    public PlayerCounterAddIntent WithAmount(int amount, bool byEffect) => this with { Amount = amount, ByEffect = byEffect };
 
     /// <summary>CR 122.1 — the player who puts these counters on the player: the
     /// controller of the spell or ability that resolves and gives them, or of

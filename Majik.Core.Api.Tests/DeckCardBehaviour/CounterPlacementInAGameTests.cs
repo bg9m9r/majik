@@ -35,6 +35,46 @@ public sealed class CounterPlacementInAGameTests
     }
 
     [Theory]
+    [InlineData("Vorinclex, Monstrous Raider", "Doubling Season")]
+    [InlineData("Doubling Season", "Vorinclex, Monstrous Raider")]
+    public async Task PrecombatMainRechecksReplacementsAfterVorinclex(string first, string second)
+    {
+        const string name = "Fable of the Mirror-Breaker";
+        var table = LiveTable.Create(new Seat(Battlefield: [name, first, second]), new Seat());
+        var fable = table.In(table.Alice, ZoneType.Battlefield, name);
+        var placements = new List<int>();
+        table.Facade.EventBus.Subscribe<CounterAddedEvent>(e =>
+        {
+            if (e.Target == fable && e.CounterType.Name == "Lore") placements.Add(e.Amount);
+        });
+
+        await table.RunAsync(_ => null);
+        table.Problems.Should().BeEmpty();
+        placements.Should().Equal(4);
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 0)]
+    public async Task SagaControllerOrdersSeasonAndOpposingVorinclexOnEntry(int answer, int lore)
+    {
+        const string name = "Fable of the Mirror-Breaker";
+        var table = LiveTable.Create(
+            new Seat(Hand: [name], Battlefield: ["Doubling Season", "Mountain", "Mountain", "Mountain"]),
+            new Seat(Battlefield: ["Vorinclex, Monstrous Raider"]));
+        var fable = (Majik.Core.Cards.Permanent)table.In(table.Alice, ZoneType.Hand, name);
+        table.ModeAnswer = answer;
+
+        await table.RunAsync(table.InMain(() => LiveTable.Cast(fable)));
+
+        table.Problems.Should().BeEmpty();
+        fable.SagaState!.LoreCounters.Should().Be(lore);
+        var order = table.Prompts.Where(p => p.ModeOptions?.Any(o => o.Text.Contains("Doubling Season")) == true)
+            .Should().ContainSingle().Subject;
+        order.PlayerId.Should().Be(table.Alice.Id);
+    }
+
+    [Theory]
     [InlineData(true, 6)]
     [InlineData(false, 1)]
     public async Task ThreeEnergyCountersAreDoubledOrHalvedByWhoPutsThem(bool aliceControls, int expected)

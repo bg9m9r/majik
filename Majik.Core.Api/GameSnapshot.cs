@@ -38,9 +38,12 @@ public sealed record GameSnapshot(
     IReadOnlyDictionary<Guid, Majik.Core.Game.ReplayInstanceKey>? InstanceKeys = null,
     int? StartingSeat = null)
 {
-    /// <summary>Replay rules for this save. Null on saves from before the shared Saga rules.</summary>
-    public int? RulesVersion { get; init; }
-    internal const int CurrentRulesVersion = 1;
+    /// <summary>Engine build recorded at capture. Missing on older saves.</summary>
+    public string? EngineBuildId { get; init; }
+
+    /// <summary>Compiler-assigned module IDs cover the rules, embedded pool and replay implementation.</summary>
+    public static string CurrentEngineBuildId { get; } =
+        $"{typeof(Majik.Core.Game.Game).Module.ModuleVersionId:N}/{typeof(GameFacade).Module.ModuleVersionId:N}";
 
     /// <summary>Read from a two-seat snapshot saved before <see cref="SeatIds"/>;
     /// never written.</summary>
@@ -60,10 +63,6 @@ public sealed record GameSnapshot(
 public sealed record LoggedCommand(DateTime At, GameCommand Command, IReadOnlyList<ReplayOperand>? Operands = null,
     ReplayOffer? OfferedChoice = null, IReadOnlyList<ReplayReference>? References = null)
 {
-    /// <summary>Replica recovery can receive these commands without the snapshot header.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public int? RulesVersion { get; init; }
-
     /// <summary>Host-only trigger identities, in the order the player submitted.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<ReplayTriggerEntry>? TriggerEntries { get; init; }

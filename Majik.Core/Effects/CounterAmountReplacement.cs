@@ -21,8 +21,8 @@ public interface ICounterPlacementIntent<TSelf> : IReplaceableEvent where TSelf 
     /// <summary>Whether an effect puts the counters (CR 614.16).</summary>
     bool ByEffect { get; }
 
-    /// <summary>The same event with <paramref name="amount"/> counters.</summary>
-    TSelf WithAmount(int amount);
+    /// <summary>The placement after a replacement changes its amount and cause.</summary>
+    TSelf WithAmount(int amount, bool byEffect);
 }
 
 /// <summary>How counters read, and which the affected player wants.</summary>
@@ -117,7 +117,8 @@ public abstract class CounterAmountReplacement<TIntent> : IReplacementEffect<TIn
         intent.Amount > 0 && _source.Zone == ZoneType.Battlefield && Covers(intent);
 
     public TIntent? Replace(TIntent intent, IReadOnlyList<object> history) =>
-        intent.WithAmount(Change.Apply(intent.Amount));
+        // CR 614.16, 616.1f: the replacement effect puts the counters in the modified event.
+        intent.WithAmount(Change.Apply(intent.Amount), byEffect: true);
 
     /// <summary>Whether this card's text names the placement: the kind of
     /// counter, and who or what would get it.</summary>
