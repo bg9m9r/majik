@@ -135,6 +135,10 @@ public static class DeckCardBuilder
 
         var build = SelectBuild(shell, entity, cardRepo, routeThroughNamedFactories, services is not null, landsBuiltFromText)
             with { Print = print };
+        if (build.Route == Route.Binder && entity is not null && string.IsNullOrWhiteSpace(entity.OracleText)
+            && print is not null && Majik.Core.Definitions.PrintedTransformCreatureFaces.CanBuild(print))
+            return Majik.Core.Definitions.DefinitionBuild.Build(print, new CardBuildContext(owner, entity,
+                services ?? GameBuilder.BuildDetached().Services));
         return build.Materialize(shell, owner, replacements, effects, triggers, zones, eventBus, services);
     }
 

@@ -49,9 +49,7 @@ public sealed record ActivatedAbilityDef : FrameDef
             source: card,
             controller: owner,
             costs: Costs.Select(part => part.Bind(cost)).ToList(),
-            effects: [new Effect(
-                printedLine ?? $"{card.Name}: ability",
-                resolution => effect.Resolve(new EffectContext(resolution, card)))],
+            effects: [new BoundEffect(effect, card, printedLine ?? $"{card.Name}: ability")],
             targetRequests: Targets.Select(spec => TargetRequest.For(spec, effect.Intent)).ToList(),
             sorcerySpeed: Timing.SorcerySpeed,
             rebindSafe: true)
@@ -59,5 +57,12 @@ public sealed record ActivatedAbilityDef : FrameDef
             Definition = this,
             Label = printedLine,
         };
+    }
+
+    internal sealed class BoundEffect(EffectDef node, Cards.ICard card, string description) : IEffect
+    {
+        internal EffectDef Node { get; } = node;
+        public string Description { get; } = description;
+        public ValueTask ExecuteAsync(ResolutionContext resolution) => Node.Resolve(new EffectContext(resolution, card));
     }
 }

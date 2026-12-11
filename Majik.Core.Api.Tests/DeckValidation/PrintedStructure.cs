@@ -1,6 +1,10 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Majik.Core.Abilities;
 using Majik.Core.CardData;
+using Majik.Core.CardData.Parsing;
+using Majik.Core.CardText;
+using Majik.Core.Definitions;
 using Majik.Core.CardData.MDFCs;
 using Majik.Core.Cards;
 using Majik.Core.Game;
@@ -45,8 +49,10 @@ public static class PrintedStructure
     /// <param name="FacesNotBuilt">Names of the faces the card data prints that the built card does not carry.</param>
     public sealed record Result(string Card, IReadOnlyList<string> Differences, IReadOnlyList<string> FacesNotBuilt)
     {
+        public IReadOnlyList<string> UnreadParagraphs { get; init; } = [];
+
         /// <summary>Every face is built and equal to the card data.</summary>
-        public bool IsProved => Differences.Count == 0 && FacesNotBuilt.Count == 0;
+        public bool IsProved => Differences.Count == 0 && FacesNotBuilt.Count == 0 && UnreadParagraphs.Count == 0;
     }
 
     private static readonly Lazy<IReadOnlyDictionary<string, Result>> Pool = new(CompareThePool);
@@ -59,9 +65,9 @@ public static class PrintedStructure
     public static IReadOnlyDictionary<string, IReadOnlyList<string>> Differences() =>
         Results().Values.Where(r => r.Differences.Count > 0).ToDictionary(r => r.Card, r => r.Differences, StringComparer.Ordinal);
 
-    /// <summary>The cards whose built card lacks a face the card data prints.</summary>
+    /// <summary>The ledger of missing physical faces and incomplete printed transform faces.</summary>
     public static IReadOnlyList<string> FacesNotBuilt() =>
-        Results().Values.Where(r => r.FacesNotBuilt.Count > 0).Select(r => r.Card).OrderBy(c => c, StringComparer.Ordinal).ToList();
+        Results().Values.Where(r => r.FacesNotBuilt.Count > 0 || r.UnreadParagraphs.Count > 0).Select(r => r.Card).OrderBy(c => c, StringComparer.Ordinal).ToList();
 
     /// <summary>Cards whose built card differs from the card data in a way that is not yet fixed: one entry
     /// for each, sorted by name, each value starting with its open item. They are not proved. The list only
@@ -91,6 +97,7 @@ public static class PrintedStructure
         if (r.IsProved) return null;
         if (KnownDifferences.TryGetValue(row, out var known)) return known;
         if (r.Differences.Count > 0) return $"no item names: {string.Join("; ", r.Differences)}";
+        if (r.UnreadParagraphs.Count > 0) return $"#5418 unread transform text: {string.Join("; ", r.UnreadParagraphs)}";
         return FacesNotBuiltItem;
     }
 
@@ -157,7 +164,79 @@ public static class PrintedStructure
             foreach (var d in Diff(canonical, match))
                 differences.Add($"{expected.Name}: {d}");
         }
-        return new Result(row.Name, differences, notBuilt.Distinct(StringComparer.Ordinal).ToList());
+        var unread = new List<string>();
+        if (row.Layout == "transform")
+        {
+            var definition = (built as Card)?.Definition;
+            var record = CardRecords.All.GetValueOrDefault(row.Name);
+            var proved = record?.TextHash == CardRecords.TextHash(row)
+                ? record.Lines.Where(line => line.IsProved).ToDictionary(line => line.Line) : null;
+            var number = 0;
+            for (var ordinal = 0; ordinal < row.Faces.Count; ordinal++)
+            {
+                var face = row.Faces[ordinal];
+                var matchesFace = definition is { Layout: Definitions.Layout.Transform } && ordinal < definition.Faces.Count
+                    && definition.Faces[ordinal].Printed.Name == face.Name;
+                foreach (var line in CardText.LineSplitter.Lines(face.OracleText, face: face.Name))
+                {
+                    number++;
+                    if (proved?.GetValueOrDefault(number)?.Text == line.RecordText) continue;
+                    var registrations = matchesFace && built is Card card
+                        ? card.PrintedAbilitiesOnFace(ordinal, new FaceParagraph(line.Number, line.Text)).ToList() : [];
+                    var rest = UnreadText(line.Text, face, registrations);
+                    if (rest is not null) unread.Add($"{face.Name} [{line.Number}]: {rest}");
+                }
+            }
+        }
+        return new Result(row.Name, differences, notBuilt.Distinct(StringComparer.Ordinal).ToList())
+        {
+            UnreadParagraphs = unread,
+        };
+    }
+
+    // CR 113.2c, 602.1. Compare the installed objects with the whole printed instruction.
+    // A closure or a display label cannot tell us which costs, effects or riders it implements.
+    private static string? UnreadText(string line, CardEntityFace face, List<IAbility> registrations)
+    {
+        if (registrations.Count == 0) return line;
+        var keywords = PrintedKeywordLines.Parse(line);
+        if (keywords.Count > 0)
+        {
+            var missing = new List<string>();
+            foreach (var keyword in keywords)
+            {
+                var marker = registrations.OfType<KeywordAbility>().FirstOrDefault(m =>
+                    m.Keyword == keyword.Name && m.Parameter == keyword.Parameter && m.Arg == keyword.Arg);
+                if (marker is not null && (KeywordMarkers.IsReadFromMarker(marker.Keyword)
+                    || marker.Keyword is "Daybound" or "Nightbound" or "Devoid"))
+                    registrations.Remove(marker);
+                else
+                {
+                    var start = line.IndexOf(keyword.Printed, StringComparison.OrdinalIgnoreCase);
+                    missing.Add(start >= 0 ? line.Substring(start, keyword.Printed.Length) : keyword.Printed);
+                }
+            }
+            return missing.Count == 0 ? null : missing.Count == keywords.Count ? line : string.Join(", ", missing);
+        }
+
+        var printed = new CardEntity { Name = face.Name, TypeLine = face.TypeLine ?? "Creature" };
+        foreach (var ability in registrations.OfType<ActivatedAbility>())
+        {
+            if (ability.Definition is not ActivatedAbilityDef node
+                || ability.Effects is not [ActivatedAbilityDef.BoundEffect bound]
+                || bound.Node != node.Effect || ability.Costs.Count != node.Costs.Count
+                || ability.IsSorcerySpeed != node.Timing.SorcerySpeed) continue;
+            if (node == Grammar.Engine.ReadLine<ActivatedAbilityDef>(line, printed, out _)) return null;
+            if (node is { Costs: [CostDef.Mana mana], Effect: EffectDef.TransformSelf, Targets.Count: 0 }
+                && node.Timing == TimingDef.AnyTime
+                && SelfReference.Normalise(line, printed) == $"{mana.Cost}: Transform ~.") return null;
+        }
+        var outputs = OracleManaBinder.ReadUnrestrictedTapManaLine(line);
+        if (outputs.Count > 0 && registrations.OfType<ManaAbility>()
+            .Where(a => a.TapsAsCost && !a.IsDynamic && !a.HasAdditionalCost)
+            .Select(a => a.ManaGenerated).OrderBy(m => m.ToBraceString(), StringComparer.Ordinal)
+            .SequenceEqual(outputs.OrderBy(m => m.ToBraceString(), StringComparer.Ordinal))) return null;
+        return line;
     }
 
     // Independent of the compiler: compare the record on the returned instance, in seed order.

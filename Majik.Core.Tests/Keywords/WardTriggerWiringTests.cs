@@ -48,9 +48,7 @@ public class WardTriggerWiringTests
         var gameCtx = new Majik.Core.Game.GameContext(
             _alice, new[] { _alice, _bob }, _alice, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain, stack);
-        var ctx = Majik.Core.Abilities.ResolutionContext.For(
-            _alice, agent: null, game: gameCtx, chosenTargets: null);
-        foreach (var e in trigger.Effects) e.ExecuteAsync(ctx).GetAwaiter().GetResult();
+        trigger.ResolveAsync(null, gameCtx).GetAwaiter().GetResult();
     }
 
     [Fact]

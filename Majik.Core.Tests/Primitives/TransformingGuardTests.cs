@@ -90,7 +90,7 @@ public sealed class TransformingGuardTests
                 if (IsUnscopedRegistration(target)) return target;
                 if (target.DeclaringType == typeof(FrameBuildContext)
                     && target.Name is nameof(FrameBuildContext.Add) or nameof(FrameBuildContext.Replace)
-                        or nameof(FrameBuildContext.WhileOnBattlefield)) continue;
+                        or nameof(FrameBuildContext.WhileOnBattlefield) or nameof(FrameBuildContext.AddPrintedActivation)) continue;
                 if (target.Module == typeof(FrameDef).Module || target.Module == root.Module)
                     pending.Push(target);
             }

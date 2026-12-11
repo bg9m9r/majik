@@ -48,6 +48,8 @@ A deck card, sideboard card or card built by name carries its physical print in 
 
 `Card.Definition` identifies a card whose behavior was built by L5. A factory or binder can carry the same printed fields while its existing implementation and proof gates govern play. Both routes use the same typed shell constructor. Physical printing comparisons and runtime characteristic comparisons run over the cards returned by the player deck build.
 
+For a creature-to-creature transform print with the supported turn instructions, the deck build and definition build use the same face materializer. The reader supplies each ordinal's frames to the face materializer used by the normal build, copies and tokens. The missing-face ledger checks each transform paragraph against the pool row in face order. The face index records the source paragraph when a printed frame installs an ability. The guard compares the installed keyword, fixed mana outputs or typed activation with the printed instruction. An opaque registration needs a current real-game line proof. Unread text appears under its face and line, including the missing words in a partially registered keyword list. The playability gate still requires proof for every line.
+
 The seed exporter preserves `color_indicator` separately from face colors, and reads printed defense on each face. The data refresh for #5481 matched the existing rows to the December 10, 2026 Scryfall Oracle Cards release by Oracle ID and face ordinal, and checked reversible rows against their individual printing IDs.
 
 ## Sagas

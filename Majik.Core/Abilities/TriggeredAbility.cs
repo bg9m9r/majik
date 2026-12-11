@@ -700,6 +700,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         // attacking two players give two firings with two defending players.
         Firing = Firing with
         {
+            TargetingEntry = (e as Domain.DomainEvents.TargetsChosenEvent)?.TargetingEntry,
             Attack = e is Domain.DomainEvents.CreatureAttacksEvent attack ? TriggeringAttack.Of(attack) : null,
         };
         return true;
@@ -762,6 +763,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
                 TriggeringObject = TriggeringObject,
                 TriggeringAmount = TriggeringAmount,
                 TriggeringAttack = TriggeringAttack,
+                TargetingEntry = Firing.TargetingEntry,
                 SourceObject = SourceObject,
                 SourceTransformsWhenTriggered = _sourceTransformCount,
                 CopyEffect = CopyEffect,
@@ -859,6 +861,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         _held = HeldTargets.None;
         _chosenModes = null;
         _chosenDamageDivision = null;
+        Firing = Firing with { TargetingEntry = null };
         // CR 603.3a — the firing is over: until the ability triggers again its
         // controller is its source's (a stolen permanent given back).
         ControllerWhenTriggered = null;
