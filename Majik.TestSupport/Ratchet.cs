@@ -5,7 +5,7 @@ using System.Text;
 namespace Majik.TestSupport;
 
 /// <summary>
-/// #4869 — a count that only falls, with no checked-in total. A guard counts
+/// #4869 â€” a count that only falls, with no checked-in total. A guard counts
 /// something in the tree it runs in and in the tree of <c>main</c> it was
 /// branched from (read through git), and fails when a count is higher than
 /// there. So the committed value is main's own, two changes that each lower a
@@ -43,6 +43,10 @@ public static class Ratchet
         /// <summary>Files containing a match for the supplied extended regular expression.</summary>
         IReadOnlyList<string> MatchingFiles(string folder, string pattern) =>
             Files(folder).Where(path => System.Text.RegularExpressions.Regex.IsMatch(Read(path) ?? "", pattern)).ToList();
+        /// <summary>Files containing a literal, to narrow a source scan before reading the matching files.</summary>
+        IReadOnlyList<string> FilesContaining(string folder, string extension, string literal) =>
+            [.. Files(folder).Where(file => file.EndsWith(extension, StringComparison.Ordinal)
+                && Read(file)?.Contains(literal, StringComparison.Ordinal) == true)];
     }
 
     /// <summary>The tree the test runs in.</summary>
@@ -219,5 +223,10 @@ public static class Ratchet
             (Git(root, "ls-tree", "-r", "--name-only", commit, "--", folder) ?? string.Empty)
             .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .ToList();
+
+        public IReadOnlyList<string> FilesContaining(string folder, string extension, string literal) =>
+            [.. (Git(root, "grep", "-l", "-F", "-e", literal, commit, "--", $":(glob){folder}/**/*{extension}") ?? string.Empty)
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(line => line[(commit.Length + 1)..])];
     }
 }

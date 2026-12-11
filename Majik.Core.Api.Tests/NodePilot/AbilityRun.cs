@@ -144,18 +144,19 @@ public sealed partial class AbilityRun
         return run;
     }
 
-    // Give the activation to a second permanent satisfying every printed rider other than
-    // "another". Its controller can now try the bearer itself in exactly the same game (CR 115.1).
+    // Give the activation to a permanent satisfying every printed rider other than
+    // "another". The only attacker must double as the bearer (CR 115.1, 506.5).
     internal void UseMatchingTargetAsBearer()
     {
         var witness = Zoo.All.First(pair => ReferenceEquals(pair.Object, _chosen.Single())).Traits;
+        if (witness.BlocksSource) return;
         foreach (var (obj, traits) in Zoo.All.ToArray())
         {
             // CR 205.3m: a kindred artifact can carry the same creature subtype.
             if (traits.Subtypes.Any(CreatureTypes.IsCreatureType) && !traits.Attacking && !traits.Blocking && !traits.Token)
                 Zoo.Make(traits with { Type = CardType.Artifact, Extra = new HashSet<CardType> { CardType.Kindred } });
         }
-        var bearer = Zoo.Make(witness);
+        var bearer = witness.AttackingAlone ? _chosen.Single() : Zoo.Make(witness);
         SourceTraits = witness with { IsSource = true };
         _buildSource = (_, tree) =>
         {
@@ -265,6 +266,8 @@ public sealed partial class AbilityRun
     private void PlanTarget(TargetSpec spec)
     {
         var words = TargetWords.Read(spec.Description);
+        _sourceMustBeBlocked |= words.Alternatives.Any(terms => terms.Any(l => l.Lit is Lit.BlocksSource));
+        _targetMustAttackAlone |= words.Alternatives.Any(terms => terms.Any(l => l.Lit is Lit.IsAttackingAlone));
         var matches = MakeMatches(words);
         if (_theyAttack && matches.Count == 0)
         {
@@ -280,7 +283,8 @@ public sealed partial class AbilityRun
         var chosen = matches.FirstOrDefault(m => m.Traits.Mine) is { Object: not null } mine ? mine : matches[0];
         _chosen.Add(chosen.Object);
         // A second object the phrase names, for the attempt to give two targets where it asks for one.
-        _secondChoice[_chosen.Count - 1] = matches.FirstOrDefault(m => !ReferenceEquals(m.Object, chosen.Object)).Object ?? Zoo.Make(chosen.Traits);
+        if (!chosen.Traits.AttackingAlone)
+            _secondChoice[_chosen.Count - 1] = matches.FirstOrDefault(m => !ReferenceEquals(m.Object, chosen.Object)).Object ?? Zoo.Make(chosen.Traits);
         var misses = MakeMisses(words);
         _misses.AddRange(misses);
         _targetMisses.AddRange(misses);
@@ -293,7 +297,7 @@ public sealed partial class AbilityRun
         {
             var baseTraits = Dnf.Build(alternative, new Traits());
             // A phrase that says nothing of its controller is matched under either player's.
-            var variants = alternative.Any(l => l.Lit is Lit.YouControl or Lit.IsHost)
+            var variants = alternative.Any(l => l.Lit is Lit.YouControl or Lit.IsHost or Lit.BlocksSource)
                 ? new[] { baseTraits }
                 : [baseTraits, baseTraits with { Mine = false }];
             foreach (var traits in variants)
@@ -314,6 +318,8 @@ public sealed partial class AbilityRun
             // A creature type on a permanent that is no creature: a kindred one (CR 205.3m, 308.2).
             var traits = !miss.Is(CardType.Creature) && miss.Subtypes.Any(CreatureTypes.IsCreatureType) || !miss.Is(CardType.Creature) && miss.SharesHost
                 ? miss with { Extra = new HashSet<CardType>(miss.Extra) { CardType.Kindred } } : miss;
+            if (traits.Blocking && words.Alternatives.Any(terms => terms.Any(l => l is { Lit: Lit.IsBlocking, Positive: false })))
+                traits = traits with { Mine = false };
             // "Another": the source itself is the near miss (see TailorSource); nothing to build.
             if (traits.IsSource || !Consistent(traits)) continue;
             made.Add((Zoo.Make(traits), traits));
@@ -324,6 +330,8 @@ public sealed partial class AbilityRun
 
     // One player attacks in a combat (CR 506.2): the objects that must be attacking are one controller's.
     private bool _theyAttack;
+    private bool _sourceMustBeBlocked;
+    private bool _targetMustAttackAlone;
 
     private bool Consistent(Traits traits)
     {
@@ -333,6 +341,7 @@ public sealed partial class AbilityRun
         if (!traits.Is(CardType.Creature) && !traits.Is(CardType.Kindred) && traits.Subtypes.Any(CreatureTypes.IsCreatureType)) return false;
         if (!traits.Attacking) return true;
         if (_theyAttack && traits.Mine) return false;
+        if (_targetMustAttackAlone && Zoo.All.Any(o => o.Traits.Attacking)) return false;
         var attackers = Zoo.All.Where(o => o.Traits.Attacking).Select(o => o.Traits.Mine).Distinct().ToList();
         return attackers.Count == 0 || attackers[0] == traits.Mine;
     }
@@ -547,7 +556,7 @@ public sealed partial class AbilityRun
         var activationHost = Source.AttachedTo;
         var targets = _chosen.Cast<object>().ToArray();
         await PayAndRefuse(targets);
-        Zoo.Fight();
+        Zoo.Fight(_sourceMustBeBlocked ? Source : null);
         if (_noLegalTarget)
         {
             foreach (var (miss, traits) in _targetMisses)
@@ -578,7 +587,12 @@ public sealed partial class AbilityRun
         // Between the activation and the resolution (CR 608.2b, 113.7a).
         if (Variant == Variant.SourceLeaves && Source.Zone == ZoneType.Battlefield) { ScenarioKit.Leave(game, Source); _left.Add(Source); }
         if (Variant == Variant.TargetLeaves)
-            foreach (var target in _chosen) { ScenarioKit.Leave(game, target); _left.Add(target); }
+            foreach (var target in _chosen)
+            {
+                if (game.Game.Commanders.IsCommander(target)) game.Script(target.Owner!).QueueYesNo(false);
+                ScenarioKit.Leave(game, target);
+                _left.Add(target);
+            }
         FixAffected(activationHost);
         await game.ResolveAsync();
         if (Variant == Variant.LateEntrant) EnterLate();
@@ -831,6 +845,7 @@ public sealed partial class AbilityRun
             {
                 Affected.ThisObject => alive.Where(u => ReferenceEquals(u.Object, Source)).Select(u => u.Object),
                 Affected.Target target => _tree.Targets.Count > 0 && Variant != Variant.TargetLeaves
+                    && !(Variant == Variant.SourceLeaves && _sourceMustBeBlocked)
                     ? alive.Where(u => ReferenceEquals(u.Object, _chosen[target.Slot])).Select(u => u.Object)
                     : [],
                 Affected.Each each => alive.Where(u => Dnf.Of(((ZoneSelector)each.Filter).Filter).Eval(u.Traits with { IsHost = ReferenceEquals(u.Object, activationHost), SharesHost = activationHost is not null && u.Object.GetEffectiveSubtypes().Intersect(activationHost.GetEffectiveSubtypes()).Any(CreatureTypes.IsCreatureType) })).Select(u => u.Object),
