@@ -26,6 +26,39 @@ public sealed class AbilityGrantsAsDataTests : IDisposable
 
     public void Dispose() => _game.Dispose();
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Category", "Guard")]
+    public void UnrelatedCounterMutationsDoNotRebuildGroupGrants(bool readsAbilities)
+    {
+        using var scope = _game.Game.EnterScope();
+        var bears = Enumerable.Range(0, 100).Select(i => Place($"Bear {i}")).ToArray();
+        var filter = ObjectFilter.Is(CardType.Creature) & ObjectFilter.YouControl;
+        if (readsAbilities) filter &= !ObjectFilter.HasKeyword("Flying");
+        for (var i = 0; i < 4; i++)
+        {
+            var lord = _game.Place(_game.Alice, new Enchantment($"Lord {i}", "{1}"));
+            _game.Services.Effects.Register(AbilityEffects.PermanentsHave(lord, filter, Mana()));
+        }
+
+        Exercise();
+        var start = GC.GetAllocatedBytesForCurrentThread();
+        Exercise();
+        var bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+        bytes.Should().BeLessThan(4096, "24 unrelated counter changes should only allocate the ability-list enumerators");
+
+        void Exercise()
+        {
+            foreach (var bear in bears.AsSpan(0, 12))
+            {
+                bear.Counters.Add(CounterType.PlusOnePlusOne);
+                Assert.Equal(4, bear.Abilities.OfType<ManaAbility>().Count());
+                bear.Counters.Remove(CounterType.PlusOnePlusOne);
+            }
+        }
+    }
+
     [Fact]
     public void RelockingARoom_RevokesStaticGrantsOnTheFirstRead_CR611_3a()
     {
