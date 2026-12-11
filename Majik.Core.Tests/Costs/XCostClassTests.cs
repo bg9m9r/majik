@@ -106,7 +106,7 @@ public class XCostClassTests(ITestOutputHelper output)
     [Fact]
     public void ThePermanentsWhoseXDoesNothing_AreExactlyTheListed()
     {
-        SpellX.PermanentsWhoseXDoesNothing.Should().BeEquivalentTo(new[] { "Engineered Explosives" },
+        SpellX.PermanentsWhoseXDoesNothing.Should().BeEmpty(
             "the list only shrinks: remove a card when its X does something");
         foreach (var name in SpellX.PermanentsWhoseXDoesNothing)
         {
@@ -160,7 +160,7 @@ public class XCostClassTests(ITestOutputHelper output)
         var xCard = new ScryfallCardFactory(Repo).Create("Secure the Wastes", _game.Alice);
         var noXCard = new ScryfallCardFactory(Repo).Create("Avacyn's Judgment", _game.Alice);
         SpellX.Unannounced(readsX, xCard, null).Should().Be(0, "an {X} spell cast for a cost with no {X} has X = 0");
-        SpellX.Unannounced(vanilla, xCard, null).Should().BeNull("a definition that reads no X gets none");
+        SpellX.Unannounced(vanilla, xCard, null).Should().Be(0, "a printed X is zero even if the effect does not read it");
         SpellX.Unannounced(readsX, noXCard, null).Should().BeNull("X from an alternative cost only: cast normally it has no X");
         SpellX.IsAnnounced(payXLife, ManaCost.Parse("{1}{B}{B}")).Should().BeTrue("X sizes a non-mana cost");
 

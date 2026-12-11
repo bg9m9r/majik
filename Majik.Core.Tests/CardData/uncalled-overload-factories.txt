@@ -474,7 +474,6 @@ KazanduValleyFactory
 KazuulsCliffsFactory
 KembaKhaRegentFactory
 KessigFlamebreatherFactory
-KessigWolfRunFactory
 KetramoseTheNewDawnFactory
 KetriaCrystalFactory
 KhalniGardenFactory
@@ -816,7 +815,6 @@ ShriekmawFactory
 ShrineOfBurningRageFactory
 SiegeGangCommanderFactory
 SigardasAidFactory
-SigilOfDistinctionFactory
 SilundiIsleFactory
 SilverbluffBridgeFactory
 SilvergillAdeptFactory
@@ -960,7 +958,6 @@ TheGooseMotherFactory
 TheHuntsmansRedemptionFactory
 TheLegendOfRokuFactory
 TheMeathookMassacreFactory
-TheMycosynthGardensFactory
 TheOneRingFactory
 TheOzolithFactory
 TheRestorationOfEiganjoArchitectOfRestorationFactory

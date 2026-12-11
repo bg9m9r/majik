@@ -77,7 +77,7 @@ namespace Majik.Core.CardData.Factories;
 ///   (CR 117.1a / 307.5).
 /// - <b>Charge-counter activation X value</b>: read off the live resolution
 ///   context (<see cref="ResolutionContext.ChosenX"/>, threaded from
-///   <c>ActivatedAbility.ChosenX</c> set at activation). Null/none → 0.
+///   <c>StackActivation.ChosenX</c> set at activation). Null/none → 0.
 /// - <b>"Can't be regenerated" rider</b>: implicit at v1 — no regenerate
 ///   prompt exists.
 /// - <b>Multi-battlefield scan</b>: same shape as Pernicious Deed —
@@ -134,7 +134,7 @@ public static class BlastZoneFactory
     /// <para>
     /// The {X}{X}, {T} charge-counter activation reads its X off the live
     /// resolution context (<see cref="ResolutionContext.ChosenX"/>, threaded
-    /// from <c>ActivatedAbility.ChosenX</c>), and the {3}, {T}, Sacrifice sweep
+    /// from <c>StackActivation.ChosenX</c>), and the {3}, {T}, Sacrifice sweep
     /// reads every player's battlefield off <c>ctx.Game.AllPlayers</c> — no
     /// captured resolver, so both are correct on the routed prod build (#2551
     /// land cleanup; the prod build dispatches the single-arg overload, which
@@ -176,7 +176,7 @@ public static class BlastZoneFactory
                 if (abilitySource.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
                 // Read the activation-time X off the live context
                 // (ResolutionContext.ChosenX, threaded from
-                // ActivatedAbility.ChosenX). Null/none → 0 (pay {0}{0}{T} for no
+                // StackActivation.ChosenX). Null/none → 0 (pay {0}{0}{T} for no
                 // counters; legal but useless). No captured Func, so correct on
                 // the routed prod build (#2551 land cleanup).
                 var x = ctx.ChosenX ?? 0;

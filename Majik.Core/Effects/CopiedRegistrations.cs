@@ -42,16 +42,21 @@ internal sealed class CopiedRegistrations(GameServices services)
     {
         var controller = target.Controller ?? target.Owner;
         if (controller?.Game is not { } game) return null;
-        var (template, seat) = GameBuilder.BuildTemplate(game.Services.Cards, "template", game.Options);
-        var registrations = new CopiedRegistrations(template.Services);
-        Permanent printed;
-        using (DeterministicIdScope.Push(DeterministicIdSource.ForACopyOfNoSource()))
-        {
-            using var scope = template.EnterScope();
-            printed = (Permanent)build.Build(seat, template.Services);
-        }
+        var (printed, seat, registrations) = BuildInTemplate(game, build);
         var binding = SimRebinder.ForCopiedAbility(printed, target, seat, controller, new SimServices(game.Services));
         return new BoundBuild(printed, binding, registrations, game);
+    }
+
+    /// <summary>Builds the print in a game of its own: the build registers nothing in
+    /// <paramref name="game"/> and draws none of its ids.</summary>
+    internal static (Permanent Printed, Players.Player Seat, CopiedRegistrations Registrations) BuildInTemplate(
+        Game.Game game, CardData.IPrintedCardBuild build)
+    {
+        var (template, seat) = GameBuilder.BuildTemplate(game.Services.Cards, "template", game.Options);
+        var registrations = new CopiedRegistrations(template.Services);
+        using var ids = DeterministicIdScope.Push(DeterministicIdSource.ForACopyOfNoSource());
+        using var scope = template.EnterScope();
+        return ((Permanent)build.Build(seat, template.Services), seat, registrations);
     }
 
     /// <summary>The registrations made by one card build. A token owns the originals. A permanent

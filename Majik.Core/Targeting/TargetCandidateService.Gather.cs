@@ -104,7 +104,7 @@ public static partial class TargetCandidateService
         // "... you don't control") restricts the permanents in the pool. The
         // category alone ignored it and offered every controller's.
         var controlledBy = ControllerQualifier(d0: description);
-        var x = announcedX ?? AnnouncedX(ctx, caster);
+        var x = announcedX;
         var rider = SpellRider(description, x);
 
         var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);

@@ -139,9 +139,9 @@ public static class SpellCopier
     private static Majik.Core.Events.IEventBus? EventsOf(Spell copy) => copy.Controller?.Game?.Services.EventBus;
 
     /// <summary>
-    /// Build the distinct copy spell (CR 706.10a). It shares the original's card
-    /// (printed characteristics = the copiable snapshot, CR 707.2) and effect
-    /// list, is controlled by the copying effect's controller (CR 707.10 —
+    /// Build the distinct copy spell (CR 706.10a). It shares the original's
+    /// physical card, retains the copied face's mana-value basis, rebuilds the
+    /// cast effects for its targets, is controlled by the copying effect's controller (CR 707.10 —
     /// defaults to the original's controller), is flagged <see cref="Spell.IsCopy"/>
     /// so it ceases to exist on resolution instead of moving the shared card to
     /// a zone (CR 707.10c / 110.5g), and reuses the original's chosen targets
@@ -155,6 +155,8 @@ public static class SpellCopier
             effects: spell.Effects)
         {
             IsCopy = true,
+            ChosenX = spell.ChosenX,
+            CopiedManaValueBasis = Rules.SpellManaValue.BasisOf(spell),
             CopiedAppearance = spell.CopiedAppearance ?? spell.Controller.Game?.ObserveCard?.Invoke(spell.Card, Zones.ZoneType.Stack),
             PermanentCopy = spell.IsCopy ? spell.PermanentCopy : (spell.Card is Cards.Permanent permanent
                 && !Cards.CurrentTypes.HasType(permanent, Cards.Types.CardType.Instant)
@@ -226,7 +228,7 @@ public static class SpellCopier
             // #4601 — the copy's candidates: the requirement's spec evaluated for
             // the copy's controller (TargetEvaluator, CR 115.4).
             IReadOnlyList<object> candidates = TargetEvaluator.Candidates(
-                request.Spec, asController, new TargetChooser(copy.Controller, copy.Card));
+                request.Spec, asController, new TargetChooser(copy.Controller, copy.Card, X: copy.ChosenX ?? 0));
             // CR 601.2c — "another target": not one chosen for the slot it differs from.
             if (request.DistinctFromRequest is { } other && other >= 0 && other < slots.Count)
                 candidates = candidates.Where(c => !slots[other].Any(t => ReferenceEquals(t, c))).ToList();

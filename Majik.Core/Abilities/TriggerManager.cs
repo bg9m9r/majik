@@ -792,7 +792,7 @@ public class TriggerManager
                             var one = await Targeting.TargetCollection.CollectAsync(
                                 new[] { req.AsChosenMode() }, card: ta.Source as Cards.ICard,
                                 ctx, agent, throwOnInsufficient: false, ct, chooser: ta.Controller,
-                                legalCounts: oneCount, thatPlayer: ta.TriggeringPlayer);
+                                legalCounts: oneCount, thatPlayer: ta.TriggeringPlayer, announcedX: ta.Firing.CastX ?? 0);
                             collected.Add(one.Count > 0 ? one[0] : Array.Empty<object>());
                             legalCounts.Add(oneCount.Count > 0 ? oneCount[0] : -1);
                         }
@@ -808,7 +808,7 @@ public class TriggerManager
                             ct,
                             chooser: ta.Controller,
                             legalCounts: legalCounts,
-                            thatPlayer: ta.TriggeringPlayer);
+                            thatPlayer: ta.TriggeringPlayer, announcedX: ta.Firing.CastX ?? 0);
                     }
                     ta.SetChosenTargets(collected);
 

@@ -29,9 +29,8 @@ namespace Majik.Core.CardData.Factories;
 ///           set on <see cref="CardColors.GetColors"/>).</item>
 ///     <item>The entering card's mana value is &gt;= 4 (printed mv via
 ///           <see cref="ManaCost.TotalValue"/>; Mimic's "with mana value 4 or
-///           greater" reads the entering card's mana value, which honours
-///           PendingCastX for variable-X spells via the same shape Chalice
-///           of the Void's MV comparison uses).</item>
+///           greater" reads the entering card's mana value; X is 0
+///           on the battlefield, CR 202.3e).</item>
 ///     <item>The entering card's controller is Mimic's controller
 ///           (printed "under your control" — CR 109.3 / CR 603.1).</item>
 ///     <item>The entering card is NOT Mimic itself ("another" per

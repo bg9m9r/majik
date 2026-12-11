@@ -50,7 +50,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Mana-value comparison (CR 202.3 / CR 202.3b)
 /// The cast spell's mana value is read from its card's
 /// <see cref="Card.ManaCostValue"/> total plus any chosen X stamped as
-/// <see cref="Card.PendingCastX"/> (set by SpellCastFlow at cast time and
+/// cast X (set by SpellCastFlow at cast time and
 /// still live while the spell is on the stack), matching how Chalice of
 /// the Void computes the value. The revealed library card's mana value is
 /// its printed <see cref="Card.ManaCostValue"/> total (a face-down /
@@ -144,7 +144,7 @@ public static class CounterbalanceFactory
 
                 // CR 202.3 — mana value comparison.
                 int revealedMv = revealedCard.ManaCostValue.TotalValue;
-                int spellMv = ManaValueOf(spell.Card);
+                int spellMv = Majik.Core.Rules.SpellManaValue.Of(spell);
                 if (revealedMv != spellMv)
                 {
                     return;
@@ -173,7 +173,6 @@ public static class CounterbalanceFactory
     /// <summary>
     /// CR 202.3 / CR 202.3b — mana value of the spell as it sits on the
     /// stack: printed mana value plus any chosen X stamped by SpellCastFlow
-    /// (<see cref="Card.PendingCastX"/>, still live while on the stack).
+    /// (cast X, still live while on the stack).
     /// </summary>
-    private static int ManaValueOf(ICard card) => Majik.Core.Rules.SpellManaValue.Of(card);
 }

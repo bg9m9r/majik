@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -89,12 +90,12 @@ public class LairOfTheHydraFactoryTests
     {
         var effects = new ContinuousEffectsService();
         var land = LairOfTheHydraFactory.Create(
-            _alice, effects, replacements: null, xValueProvider: () => 3);
+            _alice, effects, replacements: null);
         _alice.Zones.Battlefield.AddCard(land);
         land.SetZone(ZoneType.Battlefield);
 
         var animate = land.Abilities.OfType<ActivatedAbility>().Single();
-        foreach (var e in animate.Effects) e.Execute();
+        animate.WithAnnouncedX(3).Resolve();
 
         var chars = effects.Compute((Permanent)land);
         chars.Types.Should().Contain(CardType.Land,
@@ -110,12 +111,12 @@ public class LairOfTheHydraFactoryTests
     {
         var effects = new ContinuousEffectsService();
         var land = LairOfTheHydraFactory.Create(
-            _alice, effects, replacements: null, xValueProvider: () => 4);
+            _alice, effects, replacements: null);
         _alice.Zones.Battlefield.AddCard(land);
         land.SetZone(ZoneType.Battlefield);
 
         var animate = land.Abilities.OfType<ActivatedAbility>().Single();
-        foreach (var e in animate.Effects) e.Execute();
+        animate.WithAnnouncedX(4).Resolve();
 
         var pt = GetRegisteredEffects(effects)
             .AnimatedBasePts()
@@ -128,25 +129,11 @@ public class LairOfTheHydraFactoryTests
     }
 
     [Fact]
-    public void LairOfTheHydra_Animate_ClampsXToMinimumOne_XCantBeZero()
+    public void LairOfTheHydra_RequiresAtLeastOneWhenItAnnouncesX()
     {
-        // CR 107.1b — "X can't be 0". With no X signal (provider returns 0),
-        // the body is the minimum legal 1/1, never 0/0.
-        var effects = new ContinuousEffectsService();
-        var land = LairOfTheHydraFactory.Create(
-            _alice, effects, replacements: null, xValueProvider: () => 0);
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
-
+        var land = LairOfTheHydraFactory.Create(_alice);
         var animate = land.Abilities.OfType<ActivatedAbility>().Single();
-        foreach (var e in animate.Effects) e.Execute();
-
-        var pt = GetRegisteredEffects(effects)
-            .AnimatedBasePts()
-            .Single();
-        pt.NewPower.Should().Be(LairOfTheHydraFactory.MinX,
-            "\"X can't be 0\" clamps the animated body to a minimum 1/1");
-        pt.NewToughness.Should().Be(LairOfTheHydraFactory.MinX);
+        animate.MinimumX.Should().Be(1);
     }
 
     [Fact]
@@ -158,12 +145,12 @@ public class LairOfTheHydraFactoryTests
         // body; previously this resolved X=0 (clamped to the 1/1 minimum).
         var effects = new ContinuousEffectsService();
         var land = LairOfTheHydraFactory.Create(
-            _alice, effects, replacements: null, xValueProvider: null);
+            _alice, effects, replacements: null);
         _alice.Zones.Battlefield.AddCard(land);
         land.SetZone(ZoneType.Battlefield);
 
         var animate = land.Abilities.OfType<ActivatedAbility>().Single();
-        animate.SetChosenX(4);
+        animate = animate.WithAnnouncedX(4);
         Majik.Core.Tests.Helpers.ContextResolve.Resolve(animate, _alice);
 
         var pt = GetRegisteredEffects(effects)
@@ -182,7 +169,7 @@ public class LairOfTheHydraFactoryTests
     {
         var bus = new ReplacementBus();
         var land = LairOfTheHydraFactory.Create(
-            _alice, effects: null, replacements: bus, xValueProvider: null);
+            _alice, effects: null, replacements: bus);
 
         var intent = new ZoneMoveIntent(
             Card: land,

@@ -10,20 +10,30 @@ namespace Majik.Core.Rules;
 /// </summary>
 public static class SpellManaValue
 {
-    public static int Of(ICard card) => With(card, (card as Card)?.PendingCastX ?? 0);
+    public static int Of(ICard card) => With(card, 0);
+
+    public static int Of(Spells.ISpell spell) => With(BasisOf(spell), spell.ChosenX ?? 0);
+
+    // CR 707.2, 709.3. A copy keeps the mana-value basis of the face(s) copied,
+    // including their X symbols, even if the physical card changes zones.
+    internal static ValueObjects.ManaCost BasisOf(Spells.ISpell spell) =>
+        (spell as Spells.Spell)?.CopiedManaValueBasis ?? BasisOf(spell.Card);
 
     /// <summary>The mana value with X taken as <paramref name="x"/>, whatever
     /// the card still carries from an earlier cast.</summary>
-    internal static int With(ICard card, int x)
+    internal static int With(ICard card, int x) => With(BasisOf(card), x);
+
+    private static ValueObjects.ManaCost BasisOf(ICard card)
     {
         ArgumentNullException.ThrowIfNull(card);
-        var cost = card switch
+        return card switch
         {
             Card permanent when Definitions.SelectedFaces.CopyOn(permanent) is { Faces.IsFlip: true } copy
                 => ValueObjects.ManaCost.Parse(copy.Values.ManaCost),
             Card concrete => concrete.ManaCostValue,
             _ => ValueObjects.ManaCost.Parse(card.ManaCost),
         };
-        return cost.TotalValue + x * cost.XSymbols;
     }
+
+    internal static int With(ValueObjects.ManaCost cost, int x) => cost.TotalValue + x * cost.XSymbols;
 }

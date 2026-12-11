@@ -52,7 +52,7 @@ public class SteelHellkiteFactoryTests
     private void ResolveSweep(ICard hellkite, int x)
     {
         var sweep = Sweep(hellkite);
-        sweep.SetChosenX(x);
+        sweep = sweep.WithAnnouncedX(x);
         ContextResolve.Resolve(sweep, _alice, _alice, _bob);
     }
 

@@ -96,8 +96,8 @@ public static class LurrusOfTheDreamDenFactory
         ZonePlayPermissions.WhileOnBattlefield(card, new ZonePlayPermission
         {
             From = ZoneType.Graveyard,
-            Spells = static c => IsPermanentSpell(c)
-                && SpellManaValue.Of(c) <= MaxGraveyardCastManaValue,
+            Spells = IsPermanentSpell,
+            MaximumSpellManaValue = MaxGraveyardCastManaValue,
             DuringYourTurnOnly = true,
             OnceEachTurn = true,
         });

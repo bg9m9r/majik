@@ -21,45 +21,8 @@ namespace Majik.Core.CardData.Factories;
 ///    spell's madness cost was paid, instead gain control of that creature if
 ///    its toughness is X or less."
 ///
-/// ## The pay-down — madness-paid resolution-flag seam
-/// This is the conditional-madness-X half of the deferral: the control gate's
-/// THRESHOLD widens from a fixed 2 to the madness {X} when the spell was cast
-/// for its madness cost (CR 702.35c). The cast path stamps
-/// <see cref="Card.WasCastForMadnessCost"/> + the chosen madness
-/// <see cref="Card.MadnessCastX"/> at madness-cost PAY time (TurnDriver's
-/// <c>PayCastMana</c>); the resolution effect reads them off
-/// <see cref="ResolutionContext.SourceCard"/> (the spell path's analogue of the
-/// ability-path <see cref="ResolutionContext.Source"/>), the same seam
-/// Prismatic Ending reads <see cref="Card.PendingCastColors"/> through.
-///
-/// ## Card identity comes from JSON
-/// Name / type / printed cost are loaded from the embedded JSON definition
-/// (<c>welcome-to-the-fold.json</c>) via
-/// <see cref="CardDefinitionLoader.FromEmbeddedResource"/> +
-/// <see cref="CardDefinitionFactory.Build"/> — same posture as
-/// <see cref="HelpingHandFactory"/>.
-///
-/// ## Implemented (v1)
-/// - Sorcery shape at printed cost {2}{U}{U}.
-/// - <see cref="BuildSpellDefinition"/> — a single 1..1 "target creature"
-///   request (Intent <see cref="BotIntent.Removal"/>). On resolution: if the
-///   spell was cast for madness (flag on <see cref="ResolutionContext.SourceCard"/>),
-///   the gain-control toughness gate is the madness X
-///   (<see cref="Card.MadnessCastX"/>); otherwise it is the printed 2. When the
-///   chosen creature's toughness is within the gate, register a permanent
-///   <see cref="ControlEffects"/> (Mind-Control-style, CR 613.2) on the
-///   live <see cref="ContinuousEffectsService"/> — the same primitive the
-///   declarative <c>gain_control</c> verb's permanent path uses
-///   (<c>ControlSpellFactory.GainControlSpell</c>). CR 608.2b — an illegal /
-///   too-tough target at resolution makes the spell do nothing.
-///
-/// ## Madness (intrinsic, NOT wired here)
-/// Madness {X}{U}{U} works for every catalogued card via
-/// <see cref="Majik.Core.Keywords.MadnessCatalog"/> consulted by the central
-/// discard funnel <see cref="Majik.Core.Primitives.Fx.DiscardCard"/>; "Welcome
-/// to the Fold" is catalogued at {X}{U}{U}, so the madness line itself needs no
-/// factory code — only the "if its madness cost was paid, instead … X" GATE
-/// (the seam above) is bespoke.
+/// The madness cost is the only cost on this spell that supplies X. Casting
+/// it normally leaves X null. A copy keeps that choice (CR 707.10).
 /// </summary>
 [CardName("Welcome to the Fold")]
 public static class WelcomeToTheFoldFactory
@@ -95,8 +58,7 @@ public static class WelcomeToTheFoldFactory
     /// <summary>
     /// Build the resolve-time "gain control of target creature if its toughness
     /// is 2 or less; if this spell's madness cost was paid, instead if its
-    /// toughness is X or less" <see cref="SpellDefinition"/>. The effect reads
-    /// the per-cast madness stamp off <see cref="ResolutionContext.SourceCard"/>.
+    /// toughness is X or less" <see cref="SpellDefinition"/>. A normal cast uses the printed threshold.
     /// </summary>
     /// <param name="caster">Spell controller — the player who gains control.</param>
     /// <param name="resolver">Maps the agent-supplied raw target token to the
@@ -148,53 +110,23 @@ public static class WelcomeToTheFoldFactory
                         // Outside a game there is nothing to register the
                         // control change on.
                         if (ResolvingGame.Effects(rc, built) is { } effects)
-                            ResolveFromContext(caster, chosen, resolver, effects, rc);
+                            Resolve(chosen.Caster ?? caster, chosen, resolver, effects);
                         return ValueTask.CompletedTask;
                     }),
             });
     }
 
-    /// <summary>
-    /// Resolve reading the madness stamp off the live
-    /// <see cref="ResolutionContext.SourceCard"/> (production spell path).
-    /// </summary>
-    private static void ResolveFromContext(
-        Player caster,
-        ChosenSpellParams chosen,
-        Func<object, object> resolver,
-        ContinuousEffectsService effects,
-        ResolutionContext rc)
-        => Resolve(caster, chosen, resolver, effects, rc.SourceCard as Card);
-
-    /// <summary>
-    /// Resolve the conditional gain-control. CR 702.35c — when
-    /// <paramref name="spell"/> records <see cref="Card.WasCastForMadnessCost"/>,
-    /// the toughness gate is its <see cref="Card.MadnessCastX"/> (the madness X);
-    /// otherwise the printed <see cref="PrintedToughnessGate"/> (2). On a passing
-    /// gate the target's control changes permanently (CR 613.2). The madness
-    /// stamp is consumed (cleared) so a later non-cast entry never reuses it.
-    /// Exposed for unit tests that drive the resolve directly (mirrors
-    /// <see cref="HelpingHandFactory"/>).
-    /// </summary>
+    /// <summary>CR 702.35c. The resolving spell owns its chosen madness X.</summary>
     public static void Resolve(
         Player caster,
         ChosenSpellParams chosen,
         Func<object, object> resolver,
-        ContinuousEffectsService effects,
-        Card? spell)
+        ContinuousEffectsService effects)
     {
         ArgumentNullException.ThrowIfNull(effects);
         if (chosen.Targets.Count == 0 || chosen.Targets[0].Count == 0) return;
 
-        // CR 702.35c — the threshold: madness X when the madness cost was paid,
-        // else the printed 2. The madness stamp is consumed here.
-        var gate = PrintedToughnessGate;
-        if (spell?.WasCastForMadnessCost == true)
-        {
-            gate = spell.MadnessCastX ?? 0;
-        }
-        spell?.ClearCastForMadness();
-
+        var gate = chosen.X ?? PrintedToughnessGate;
         var live = resolver(chosen.Targets[0][0]);
 
         // CR 608.2b — illegal-on-resolution checks: must still be a creature on

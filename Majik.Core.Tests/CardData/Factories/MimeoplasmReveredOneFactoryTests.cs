@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Factories;
@@ -94,7 +95,6 @@ public class MimeoplasmReveredOneFactoryTests
 
         var m = MimeoplasmReveredOneFactory.Create(
             _alice, effects: null, triggers: null, replacements: null, eventBus: null);
-        m.SetPendingCastX(2); // cast with X = 2
         m.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(m);
 
@@ -102,7 +102,7 @@ public class MimeoplasmReveredOneFactoryTests
         var agent = new ScriptedAgent();
         agent.QueueChoice(c => c); // pick the full candidate pool
 
-        await EnterTrigger(m).ResolveAsync(agent, null);
+        await EnterTrigger(m).WithCastX(2).ResolveAsync(agent, null);
 
         // Both creature cards exiled + linked to this Mimeoplasm.
         grizzly.Zone.Should().Be(ZoneType.Exile);
@@ -122,7 +122,6 @@ public class MimeoplasmReveredOneFactoryTests
 
         var m = MimeoplasmReveredOneFactory.Create(
             _alice, effects: null, triggers: null, replacements: null, eventBus: null);
-        m.SetPendingCastX(5);
         m.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(m);
 
@@ -130,7 +129,7 @@ public class MimeoplasmReveredOneFactoryTests
         var agent = new ScriptedAgent();
         agent.QueueChoice(c => new[] { c[0] });
 
-        await EnterTrigger(m).ResolveAsync(agent, null);
+        await EnterTrigger(m).WithCastX(5).ResolveAsync(agent, null);
 
         grizzly.Zone.Should().Be(ZoneType.Exile);
         // Exactly one creature card exiled ⇒ 3 counters.
@@ -142,14 +141,13 @@ public class MimeoplasmReveredOneFactoryTests
     {
         var m = MimeoplasmReveredOneFactory.Create(
             _alice, effects: null, triggers: null, replacements: null, eventBus: null);
-        m.SetPendingCastX(3);
         m.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(m);
 
         var agent = new ScriptedAgent();
         agent.QueueChoice(c => c);
 
-        await EnterTrigger(m).ResolveAsync(agent, null);
+        await EnterTrigger(m).WithCastX(3).ResolveAsync(agent, null);
 
         m.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);
     }

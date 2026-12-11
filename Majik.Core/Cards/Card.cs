@@ -1175,11 +1175,7 @@ public partial class Card : ICard
     /// Light Up the Stage). When <c>true</c>, paying
     /// <see cref="RuntimeExileCastCost"/> under this grant is "paying the madness
     /// cost", so the cast machinery stamps <see cref="WasCastForMadnessCost"/>
-    /// (and any chosen madness {X} into <see cref="MadnessCastX"/>) on this card
-    /// — the resolution-time flag a "if its madness cost was paid" ETB trigger
-    /// (Grave Scrabbler) / spell rider (Welcome to the Fold) reads. Default
-    /// <c>false</c>; the impulse-cast cards never set it, so their casts never
-    /// stamp the madness flag.
+    /// for an enters trigger such as Grave Scrabbler's.
     /// </summary>
     public bool RuntimeExileCastIsMadness
     {
@@ -1232,22 +1228,7 @@ public partial class Card : ICard
     }
 
     /// <summary>
-    /// CR 702.35c — set at madness-cast PAY time (before the
-    /// <see cref="Majik.Core.Spells.Spell"/> stack object exists), recording that
-    /// this card's cast paid its MADNESS cost rather than its normal cost. This
-    /// is the resolution-flag seam a "if its madness cost was paid" rider reads:
-    /// <list type="bullet">
-    ///   <item>Grave Scrabbler — the creature's ETB trigger ("When this creature
-    ///   enters, <b>if its madness cost was paid</b>, you may return target
-    ///   creature card …") gates on this surviving onto the resolving permanent
-    ///   (the same <see cref="Card"/> instance is the spell and the permanent).</item>
-    ///   <item>Welcome to the Fold — the sorcery's resolution reads this off
-    ///   <see cref="Majik.Core.Abilities.ResolutionContext.SourceCard"/> to switch
-    ///   to the madness-X toughness gate.</item>
-    /// </list>
-    /// Parallels <see cref="PendingCastX"/> / <see cref="PendingCastColorCounts"/>
-    /// as a per-cast, pay-time stamp; cleared by the consuming rider (or on any
-    /// later non-madness cast) so a blink / token copy never reuses it.
+    /// CR 702.35c. Whether the permanent's madness cost was paid, for its enters trigger.
     /// </summary>
     public bool WasCastForMadnessCost
     {
@@ -1255,42 +1236,9 @@ public partial class Card : ICard
         private set => CastWrite.WasCastForMadnessCost = value;
     }
 
-    /// <summary>
-    /// CR 702.35c — the value chosen for {X} when this card was cast for its
-    /// madness cost, for a madness cost that contains {X} (Welcome to the Fold's
-    /// Madness {X}{U}{U}, From Under the Floorboards' {X}{B}{B}, Avacyn's
-    /// Judgment's {X}{R}). The normal-cast {X} already lands in
-    /// <see cref="PendingCastX"/>; this captures it under the madness path too so
-    /// a "if its madness cost was paid, instead … X …" rider reads the madness X.
-    /// Null when the card was not cast for madness, or the madness cost had no
-    /// {X}.
-    /// </summary>
-    public int? MadnessCastX
-    {
-        get => _object?.Cast?.MadnessCastX;
-        private set => CastWrite.MadnessCastX = value;
-    }
+    public void MarkCastForMadness() => WasCastForMadnessCost = true;
 
-    /// <summary>Stamp the madness-paid flag (and the chosen madness {X}, if any)
-    /// at madness-cast pay time. Called by
-    /// <see cref="Majik.Core.Game.TurnDriver"/> when the cast pays
-    /// <see cref="RuntimeExileCastCost"/> under a
-    /// <see cref="RuntimeExileCastIsMadness"/> grant.</summary>
-    public void MarkCastForMadness(int? madnessX = null)
-    {
-        WasCastForMadnessCost = true;
-        MadnessCastX = madnessX;
-    }
-
-    /// <summary>Clear the madness-paid stamp. Called by the consuming rider once
-    /// it has read the flag (Grave Scrabbler's ETB, Welcome to the Fold's
-    /// resolution), and at the start of any non-madness cast, so a later non-cast
-    /// battlefield entry (blink, token copy) or a normal cast never reuses it.</summary>
-    public void ClearCastForMadness()
-    {
-        WasCastForMadnessCost = false;
-        MadnessCastX = null;
-    }
+    public void ClearCastForMadness() => WasCastForMadnessCost = false;
 
     /// <summary>
     /// CR 305.2 / CR 118.9 — runtime "you may PLAY this exiled LAND" grant. The
@@ -1580,40 +1528,6 @@ public partial class Card : ICard
     }
 
     /// <summary>
-    /// CR 202.3b — when this card was cast as a spell with a variable {X}
-    /// cost, the value chosen for X. Stamped by
-    /// <see cref="Majik.Core.Game.SpellCastFlow"/> right after the caster
-    /// chooses X (and before the spell hits the stack); read by ETB
-    /// effects that need to know "what was X" without otherwise plumbing
-    /// <c>ChosenSpellParams.X</c> through to the resolving permanent
-    /// (Chalice of the Void's "enters with X charge counters", etc.).
-    /// Null when the card was not cast via the X-prompt path, or has
-    /// already been consumed/cleared.
-    /// </summary>
-    public int? PendingCastX
-    {
-        get => _object?.Cast?.PendingCastX;
-        private set => CastWrite.PendingCastX = value;
-    }
-
-    /// <summary>Stamp the chosen X on this card. Called by
-    /// <see cref="Majik.Core.Game.SpellCastFlow"/> right after the agent
-    /// chooses X for a variable-X spell.</summary>
-    public void SetPendingCastX(int x)
-    {
-        if (x < 0) throw new ArgumentOutOfRangeException(nameof(x));
-        PendingCastX = x;
-    }
-
-    /// <summary>Clear the stamped X value. Called by any ETB consumer
-    /// (e.g. Chalice of the Void) once it has used the value, so a later
-    /// non-cast battlefield entry (blink, token copy) doesn't reuse it.</summary>
-    public void ClearPendingCastX()
-    {
-        PendingCastX = null;
-    }
-
-    /// <summary>
     /// CR 701.5b / 106.4 — transient "this spell can't be countered" stamp set
     /// at mana-PAY time, BEFORE the <see cref="Majik.Core.Spells.Spell"/> object
     /// exists. Boseiju, Who Shelters All ("If that mana is spent on an instant
@@ -1624,7 +1538,7 @@ public partial class Card : ICard
     /// <c>StampSpellAndCardSentinels</c> reads it onto
     /// <see cref="Majik.Core.Spells.ISpell.CannotBeCountered"/> and clears it,
     /// so only the spell that consumed the mana benefits and a later non-cast
-    /// entry (blink, copy) never reuses it. Parallels <see cref="PendingCastX"/>
+    /// entry (blink, copy) never reuses it. Parallels cast X
     /// / <see cref="PendingCastColorCounts"/> as a per-cast, pay-time stamp.
     /// </summary>
     public bool PendingCastUncounterable
@@ -1647,7 +1561,7 @@ public partial class Card : ICard
     /// <summary>
     /// CR 614.1d — set by a <c>[CardName]</c> factory that ALREADY wires its
     /// own "enters with X +1/+1 counters" handling (e.g. an ETB trigger that
-    /// reads <see cref="PendingCastX"/> — Hangarback Walker, Endless One,
+    /// reads cast X — Hangarback Walker, Endless One,
     /// Stonecoil Serpent, The Goose Mother). The generic
     /// <see cref="Majik.Core.CardData.EntersWithCountersBinder"/> consults this
     /// flag and SKIPS registering its own variable-X replacement so the card's
@@ -1671,7 +1585,7 @@ public partial class Card : ICard
     /// effect body (a clash-win branch) and consulted by
     /// <see cref="Majik.Core.Services.StackResolver"/> when it picks the post-
     /// resolution destination zone, so the spell card lands in hand rather than
-    /// the graveyard. Parallels <see cref="PendingCastX"/> as a per-cast
+    /// the graveyard. Parallels cast X as a per-cast
     /// resolution sentinel; cleared post-resolve so a later cast starts clean.
     /// </summary>
     public bool ReturnToHandOnResolution
@@ -1733,7 +1647,7 @@ public partial class Card : ICard
     /// card's cast cost (colored pips + colored mana used to satisfy
     /// generic). Stamped by
     /// <see cref="Majik.Core.Game.TurnDriver"/> at cast time right after
-    /// mana payment commits (parallels <see cref="PendingCastX"/>);
+    /// mana payment commits (parallels cast X);
     /// read by Sunburst ETB effects ("enters with a +1/+1 counter / charge
     /// counter for each color of mana spent to cast it"). The set is
     /// authoritative for "colors spent" — it diffs the player's mana pool
@@ -2863,6 +2777,9 @@ public partial class Card : ICard
         {
             throw new ArgumentNullException(nameof(ability));
         }
+
+        if (ability is StackActivation)
+            throw new ArgumentException("An activation on the stack cannot be attached to a card.", nameof(ability));
 
         if (_pendingBehaviour is not null) MaterializeBehaviour();
         _abilities.Add(ability);

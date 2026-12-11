@@ -1,3 +1,4 @@
+using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
@@ -26,9 +27,9 @@ public class Stack
     /// </summary>
     public IReadOnlyList<CastInProgress> BeingCast => _beingCast.ToArray();
 
-    internal CastInProgress BeginCast(ICard card, Player caster, Guid id)
+    internal CastInProgress BeginCast(ICard card, Player caster, Guid id, Costs.IAlternativeCost? alternative = null)
     {
-        var cast = new CastInProgress(card, caster, id);
+        var cast = new CastInProgress(card, caster, id, alternative);
         _beingCast.Add(cast);
         return cast;
     }
@@ -285,14 +286,10 @@ public class Stack
     /// (InstanceId → cloned ICard) and <paramref name="playerMap"/> (original
     /// Player → cloned Player) to redirect source-card and target references.
     ///
-    /// Only <see cref="Majik.Core.Spells.Spell"/> stack objects are cloned;
-    /// <see cref="Majik.Core.Abilities.ActivatedAbility"/> and
-    /// <see cref="Majik.Core.Abilities.TriggeredAbility"/> carry effect closures
-    /// that captured the original game state and cannot be safely remapped —
-    /// those objects are silently dropped from the cloned stack.
+    /// Spells retain their identity, targets and announced X. The simulation
+    /// omits spell effects and all activated and triggered abilities (#5533).
     ///
-    /// LIFO order is preserved: the object that was on top of <paramref name="src"/>
-    /// is also on top of the returned stack.
+    /// The spells keep their relative stack order.
     /// </summary>
     internal static Stack CloneFrom(
         Stack src,
@@ -334,10 +331,8 @@ public class Stack
 
             // Remap targets: for each ITarget, rebuild a new Target pointing
             // at the cloned object: a player, a permanent, a card, a spell
-            // below this one. An ability on the stack is not copied onto the
-            // copy's stack (above), so a spell that targets one targets the
-            // copy's own object for it, which is on no stack: in the copy that
-            // spell has an illegal target.
+            // below this one. A spell targeting an omitted ability has an
+            // illegal target in the copy.
             var remappedTargets = spell.Targets
                 .Select(t => RemapTarget(t, Copied, playerMap, spells, Own))
                 .ToList();
@@ -345,7 +340,11 @@ public class Stack
             var clonedSpell = new Majik.Core.Spells.Spell(
                 card: clonedCard,
                 controller: clonedController,
-                targets: remappedTargets);
+                targets: remappedTargets)
+            {
+                ChosenX = spell.ChosenX,
+                CopiedManaValueBasis = spell.CopiedManaValueBasis,
+            };
 
             clonedSpell.SourceObject = spell.SourceObject;
 

@@ -20,8 +20,8 @@ public static class CastSpend
     /// <paramref name="alternative"/> (null: its mana cost), with
     /// <paramref name="costs"/> paying part of the total (null: none chosen).</summary>
     public static ManaSpendContext For(
-        ICard card, Player caster, IAlternativeCost? alternative, IEnumerable<IAdditionalCost>? costs = null) =>
-        ManaSpendContext.ForProspectiveCast(card, caster)
+        ICard card, Player caster, IAlternativeCost? alternative, IEnumerable<IAdditionalCost>? costs = null, int? chosenX = null) =>
+        ManaSpendContext.ForSpell(new ProspectiveSpell(card, caster) { ChosenX = chosenX })
             .Taking((alternative as PrintedAlternativeCost)?.Kept(card, caster))
             .Withholding(TotalCostPayments.TappedFor(costs))
             .Taking(costs?.OfType<DelveCost>().SelectMany(part => part.PaidWith).ToArray())

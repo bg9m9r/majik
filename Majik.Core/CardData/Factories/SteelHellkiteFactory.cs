@@ -241,6 +241,7 @@ public static class SteelHellkiteFactory
 
         var players = allPlayers ?? (IReadOnlyList<Player>)new[] { owner };
 
+        using var together = Majik.Core.Services.ZoneService.SimultaneouslyIn(owner);
         foreach (var p in ApnapOrdering.PlayersThisTurn(players))
         {
             if (p == null) continue;

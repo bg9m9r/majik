@@ -10,6 +10,9 @@ namespace Majik.Core.Events;
 /// </summary>
 public class CardMovedEvent : GameEvent
 {
+    // CR 107.3m — available to triggers that see this entry.
+    internal int? CastX { get; init; }
+
     /// <summary>
     /// The card that was moved.
     /// </summary>

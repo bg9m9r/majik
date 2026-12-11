@@ -1,3 +1,4 @@
+using Majik.Core.Api.Tests.DeckValidation;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Api.Commands;
@@ -43,6 +44,7 @@ public sealed class LandTargetRestrictionsInAGameTests
     }
 
     [Fact]
+    [Validates("Quicksand", 2)]
     public async Task Quicksand_GivesAnAttackingCreatureWithoutFlyingMinusOneMinusTwo()
     {
         var t = LiveTable.Create(new Seat(Battlefield: ["Quicksand"]), new Seat(Battlefield: ["Savannah Lions"]));

@@ -55,10 +55,10 @@ public class EntersWithCountersTests
         _game.Place(owner, card, ZoneType.Stack);
 
         // Cast-time X = 3 (Walking Ballista cast for {3}{3}).
-        card.SetPendingCastX(3);
+
 
         var zones = _game.Services.Zones;
-        zones.MoveCard(card, ZoneType.Stack, ZoneType.Battlefield, owner);
+        zones.EnterFromSpell(card, owner, 3);
 
         card.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3,
             "the permanent enters with X (=3) +1/+1 counters");

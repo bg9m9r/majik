@@ -29,7 +29,7 @@ namespace Majik.Core.CardData.Factories;
 ///   or equal to the number of Faeries you control". On resolution, the
 ///   chosen target (an <see cref="ISpell"/> on the stack) is validated at
 ///   resolution time (CR 608.2b): still on the stack, mana value sampled as
-///   printed + <see cref="Card.PendingCastX"/> (CR 202.3b — same shape as
+///   printed + cast X (CR 202.3b — same shape as
 ///   Spell Snare / Spell Queller), and that mv must be ≤ the count of
 ///   <see cref="CardSubtype.Faerie"/> creatures the Sprite's controller
 ///   controls at resolution time. If legal, the spell is removed from the
@@ -131,7 +131,7 @@ public static class SpellstutterSpriteFactory
                 if (targetCard.Zone != ZoneType.Stack) return;
 
                 // CR 202.3b — mana value = printed + chosen X.
-                var manaValue = Majik.Core.Rules.SpellManaValue.Of(targetCard);
+                var manaValue = Majik.Core.Rules.SpellManaValue.Of(spell);
 
                 // CR 109.5 — "you" = the ability's controller. Count
                 // Faeries the Sprite's controller controls at resolution.

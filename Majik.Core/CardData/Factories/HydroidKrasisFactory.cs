@@ -39,11 +39,11 @@ namespace Majik.Core.CardData.Factories;
 /// / <see cref="Majik.Core.Api.GameFacade"/>'s DispatchCast) must prompt
 /// <c>ChooseXAsync</c> AHEAD of the mana payment, fold X into the cost
 /// (<see cref="ValueObjects.ManaCost.AddGenericCost"/>), and stamp it on
-/// <see cref="Card.PendingCastX"/> — exactly the cast-pipeline X-fold that
+/// cast X — exactly the cast-pipeline X-fold that
 /// PR #2652 wired (and which <see cref="Majik.Core.Game.SpellCastFlow"/>
 /// threads via <c>preChosenX</c>). The cast trigger here reads that same
 /// stamped X (snapshotted at first fire). An underpaid / un-folded X would
-/// leave <see cref="Card.PendingCastX"/> at 0 and Hydroid would gain no life /
+/// leave cast X at 0 and Hydroid would gain no life /
 /// draw no cards — so this card exercises the deferral end-to-end.
 ///
 /// ## Implemented (v1)
@@ -54,7 +54,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <item><b>Cast trigger (CR 601.2i / 608.2h)</b> — "When you cast this
 ///   spell, you gain half X life and draw half X cards. Round down each time."
 ///   A <see cref="TriggeredAbility"/> over <see cref="Triggers.OnCastSelf"/>.
-///   On resolve it reads the cast-time X off <see cref="Card.PendingCastX"/>
+///   On resolve it reads the cast-time X off cast X
 ///   (stamped by <see cref="Majik.Core.Game.SpellCastFlow"/> right after the
 ///   dispatcher's <c>ChooseXAsync</c>) and applies floor(X / 2) life-gain +
 ///   floor(X / 2) cards drawn. "Half X rounded DOWN" = <c>X / 2</c> in integer
@@ -68,7 +68,7 @@ namespace Majik.Core.CardData.Factories;
 ///   wired here. Identical posture to <see cref="TheGooseMotherFactory"/>: the
 ///   generic <see cref="EntersWithCountersBinder"/> matches the oracle text
 ///   ("enters with X +1/+1 counters on it"), reads the chosen X off
-///   <see cref="Card.PendingCastX"/>, and stamps the ETB counter intent so the
+///   cast X, and stamps the ETB counter intent so the
 ///   permanent enters WITH the counters (no transient 0/0 window) and Hardened
 ///   Scales / Doubling Season compose (CR 614). The factory deliberately does
 ///   NOT <c>MarkSelfManagesEntersWithCounters()</c> and attaches no ETB-counter
@@ -138,18 +138,12 @@ public static class HydroidKrasisFactory
         //   "When you cast this spell, you gain half X life and draw half X
         //    cards. Round down each time."
         // floor(X / 2) = X / 2 in integer arithmetic (CR 107.16 — round DOWN).
-        // Reads the cast-time X off Card.PendingCastX (stamped by the
-        // dispatcher's X-fold, PR #2652). Snapshot once at first fire so a
-        // later non-cast re-entry can't pick up a stale value, and do NOT clear
-        // the stamp — the EntersWithCountersBinder still needs it to read the
-        // same X for the ETB counters when Hydroid enters (this trigger
-        // resolves first, above the creature spell on the stack).
-        // ----------------------------------------------------------------
+        // X is the triggering spell's own.
         var castEffect = Effect.WithContext(
             $"{CardName}: gain half X life and draw half X cards, round down (CR 601.2i)",
             rc =>
             {
-                var x = rc.SourceView(abilitySource).Cast.PendingCastX ?? 0;
+                var x = rc.ChosenX ?? 0;
                 var half = x / 2; // floor(X / 2)
                 var controller = rc.You(abilitySource);
                 if (half > 0)

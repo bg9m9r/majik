@@ -18,12 +18,8 @@ using Majik.Core.Payments;
 namespace Majik.Core.Tests.Keywords;
 
 /// <summary>
-/// CR 702.35c — the madness-paid resolution-flag seam. A card cast for its
-/// madness cost stamps <see cref="Card.WasCastForMadnessCost"/> (and any chosen
-/// madness {X} into <see cref="Card.MadnessCastX"/>) at pay time, surviving onto
-/// the resolving permanent / spell so a "if its madness cost was paid" rider
-/// (Grave Scrabbler's ETB, Welcome to the Fold's control gate) reads it at
-/// resolution.
+/// CR 702.35c. A permanent's enters trigger can see that madness was paid.
+/// A resolving spell reads the X announced for its madness cost.
 /// </summary>
 public class MadnessPaidResolutionFlagTests
 {
@@ -48,19 +44,16 @@ public class MadnessPaidResolutionFlagTests
     }
 
     [Fact]
-    public void MarkCastForMadness_StampsFlagAndX_ClearedByConsumer()
+    public void MarkCastForMadness_RecordsWhetherTheCostWasPaid()
     {
         var card = new Creature("Grave Scrabbler", "{3}{B}", 2, 2) { Owner = _alice, Controller = _alice };
         card.WasCastForMadnessCost.Should().BeFalse("no cast has happened yet");
-        card.MadnessCastX.Should().BeNull();
 
-        card.MarkCastForMadness(madnessX: 4);
+        card.MarkCastForMadness();
         card.WasCastForMadnessCost.Should().BeTrue();
-        card.MadnessCastX.Should().Be(4);
 
         card.ClearCastForMadness();
         card.WasCastForMadnessCost.Should().BeFalse();
-        card.MadnessCastX.Should().BeNull();
     }
 
     [Fact]
@@ -155,13 +148,12 @@ public class MadnessPaidResolutionFlagTests
         var bigBear = new Creature("Hill Giant", "{3}{R}", 3, 3) { Owner = _bob, Controller = _bob };
         _game.Place(_bob, bigBear);
 
-        var spell = (Sorcery)NamedCardFactory.Create("Welcome to the Fold", _alice);
         var chosen = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new[] { (object)bigBear } },
             PaymentPlan.Empty);
 
-        WelcomeToTheFoldFactory.Resolve(_alice, chosen, o => o, effects, spell);
+        WelcomeToTheFoldFactory.Resolve(_alice, chosen, o => o, effects);
 
         effects.EffectiveController(bigBear).Should().Be(_bob, "toughness 3 > 2 and madness was not paid");
     }
@@ -177,15 +169,12 @@ public class MadnessPaidResolutionFlagTests
         var smallBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
         _game.Place(_bob, smallBear);
 
-        var spell = (Sorcery)NamedCardFactory.Create("Welcome to the Fold", _alice);
-        spell.WasCastForMadnessCost.Should().BeFalse("cast for its printed {2}{U}{U} cost, not madness");
-
         var chosen = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new[] { (object)smallBear } },
             PaymentPlan.Empty);
 
-        WelcomeToTheFoldFactory.Resolve(_alice, chosen, o => o, effects, spell);
+        WelcomeToTheFoldFactory.Resolve(_alice, chosen, o => o, effects);
 
         effects.EffectiveController(smallBear).Should().Be(_alice, "toughness 2 ≤ 2 printed gate → control gained");
     }
@@ -201,13 +190,12 @@ public class MadnessPaidResolutionFlagTests
         var goneBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
         _game.Place(_bob, goneBear, ZoneType.Graveyard);
 
-        var spell = (Sorcery)NamedCardFactory.Create("Welcome to the Fold", _alice);
         var chosen = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new[] { (object)goneBear } },
             PaymentPlan.Empty);
 
-        WelcomeToTheFoldFactory.Resolve(_alice, chosen, o => o, effects, spell);
+        WelcomeToTheFoldFactory.Resolve(_alice, chosen, o => o, effects);
 
         effects.EffectiveController(goneBear).Should().Be(_bob, "target left the battlefield (CR 608.2b) → no control change");
     }
@@ -221,17 +209,13 @@ public class MadnessPaidResolutionFlagTests
         var bigBear = new Creature("Hill Giant", "{3}{R}", 3, 3) { Owner = _bob, Controller = _bob };
         _game.Place(_bob, bigBear);
 
-        var spell = (Sorcery)NamedCardFactory.Create("Welcome to the Fold", _alice);
-        spell.MarkCastForMadness(madnessX: 3); // madness paid, X = 3
-
         var chosen = new ChosenSpellParams(
-            null, null,
+            null, 3,
             new IReadOnlyList<object>[] { new[] { (object)bigBear } },
             PaymentPlan.Empty);
 
-        WelcomeToTheFoldFactory.Resolve(_alice, chosen, o => o, effects, spell);
+        WelcomeToTheFoldFactory.Resolve(_alice, chosen, o => o, effects);
 
         effects.EffectiveController(bigBear).Should().Be(_alice, "madness X = 3 ≥ toughness 3 → control gained");
-        spell.WasCastForMadnessCost.Should().BeFalse("resolution consumes (clears) the madness flag");
     }
 }

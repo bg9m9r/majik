@@ -334,14 +334,8 @@ public sealed record ResolutionContext(
     public ICard? SourceCard { get; init; }
 
     /// <summary>
-    /// GAP 2 — the X chosen for a variable-X ({X}-cost) ACTIVATED ability,
-    /// threaded from <see cref="ActivatedAbility.ChosenX"/> by
-    /// <see cref="ActivatedAbility.ResolveAsync"/>. Lets the resolution effect
-    /// read the real chosen X (Steel Hellkite's destroy-mv-X sweep, Lair of the
-    /// Hydra's X/X body, Tameshi's mv ≤ X reanimation) off the live context
-    /// instead of a captured <c>Func&lt;int&gt;</c> closure that resolves to 0 on
-    /// the production routed build. Null when no {X} was chosen (the spell path,
-    /// the legacy sync path, non-X abilities); effects treat null as 0.
+    /// The X of the resolving spell or activation, or the X captured by a
+    /// trigger. Null when no X was announced.
     /// </summary>
     public int? ChosenX { get; init; }
 

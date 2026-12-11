@@ -1532,7 +1532,7 @@ public static class LandActivatedAbilityBinder
     // ManaSymbol regex covers {X}); + Tap + Sacrifice-self (BuildCosts reads
     // "Sacrifice this land"). The live activation flow expands the {X} cost and
     // stamps the chosen X onto the ability (TurnDriver →
-    // VariableXCostExpansion + ActivatedAbility.SetChosenX), surfacing it to
+    // VariableXCostExpansion + the activated stack object), surfacing it to
     // resolution via ResolutionContext.ChosenX (GAP 2 — the same ledger Steel
     // Hellkite / Lair of the Hydra read). At resolution the effect reads
     // ctx.ChosenX (null ⇒ 0, the legal-but-useless "activate for X=0" path) and

@@ -115,8 +115,8 @@ public static class PlayPermissions
         if (TopOfLibrary(player) is not { } top || IsLand(top)) yield break;
         var covering = Holding(player, ZoneType.Library, onTheirTurn)
             .Where(g => asCast
-                ? g.Permission.Spells?.Invoke(top) == true
-                : CastFaces.AnyFaceMeets(top, player, face => g.Permission.Spells?.Invoke(face) == true))
+                ? g.Permission.AllowsSpell(top)
+                : CastFaces.AnyFaceMeets(top, player, face => g.Permission.AllowsSpell(face)))
             .ToList();
         // The player chooses which permission to cast under (CR 601.2b).
         if (covering.Any(g => g.Permission.InsteadOfManaCost is null))
@@ -153,7 +153,7 @@ public static class PlayPermissions
                     PaysPrintedCost = true,
                 }));
             }
-            foreach (var grant in standing.Where(g => g.Permission.Spells?.Invoke(card) == true))
+            foreach (var grant in standing.Where(g => g.Permission.AllowsSpell(card)))
             {
                 var life = grant.Permission.AdditionalLife;
                 var id = GraveyardWayId + (life > 0 ? $"-life{life}" : "") + (grant.Permission.OnceEachTurn ? "-once" : "");
@@ -213,9 +213,11 @@ public static class PlayPermissions
     {
         // The permission's own test of the card is asked again here: a limit
         // on the mana value judges the spell with the X announced (CR 601.2e).
-        public bool CanCast(ICard card, Player caster) =>
+        public bool CanCast(ICard card, Player caster) => CanCast(card, caster, 0);
+
+        public bool CanCast(ICard card, Player caster, int x) =>
             ZonePlayPermissions.StillGiven(grant)
-            && grant.Permission.Spells?.Invoke(card) == true
+            && grant.Permission.AllowsSpell(card, x)
             && (!grant.Permission.OnceEachTurn || grant.Use.OnTurn != turnNumber);
 
         public void NotePerformed(ICard card, Player caster) => grant.Use.OnTurn = turnNumber;

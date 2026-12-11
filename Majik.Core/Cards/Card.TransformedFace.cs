@@ -60,8 +60,9 @@ public partial class Card
 
     internal void AddFaceAbility(int ordinal, IAbility ability, FaceParagraph? paragraph = null)
     {
-        MarkAbilityFace(ordinal, ability, paragraph);
+        if (ordinal is not (0 or 1)) throw new ArgumentOutOfRangeException(nameof(ordinal));
         AddAbility(ability);
+        MarkAbilityFace(ordinal, ability, paragraph);
     }
 
     internal void MarkAbilityFace(int ordinal, IAbility ability, FaceParagraph? paragraph = null)

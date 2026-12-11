@@ -141,16 +141,26 @@ public partial class ZoneService
     /// <c>await</c> the controller's agent rather than blocking a thread-pool
     /// thread. Non-prompting replacements behave identically to the sync path.
     /// </summary>
-    public async ValueTask MoveCardAsync(
+    public ValueTask MoveCardAsync(
         ICard card, ZoneType fromZone, ZoneType toZone, ResolutionContext ctx,
-        Player? controller = null, bool entersTapped = false, (CounterType Type, int Amount)? entersWith = null, AuraEntry? auraEntry = null, bool entersFlipped = false)
+        Player? controller = null, bool entersTapped = false, (CounterType Type, int Amount)? entersWith = null, AuraEntry? auraEntry = null, bool entersFlipped = false) =>
+        MoveCardAsync(card, fromZone, toZone, ctx, controller, entersTapped, entersWith, auraEntry, entersFlipped, castX: null);
+
+    internal ValueTask MoveResolvedSpellAsync(Spells.ISpell spell, ZoneType destination, ResolutionContext ctx, AuraEntry? attachment) =>
+        MoveCardAsync(spell.Card, spell.Card.Zone, destination, ctx,
+            destination == ZoneType.Battlefield ? spell.Controller : null, false, null, attachment, false,
+            destination == ZoneType.Battlefield ? spell.ChosenX : null);
+
+    private async ValueTask MoveCardAsync(
+        ICard card, ZoneType fromZone, ZoneType toZone, ResolutionContext ctx,
+        Player? controller, bool entersTapped, (CounterType Type, int Amount)? entersWith, AuraEntry? auraEntry, bool entersFlipped, int? castX)
     {
         ArgumentNullException.ThrowIfNull(ctx);
         card = Revealed(card);
         if (AlreadyMovingTogether(card)) return; // CR 400.7, 704.3 — the first move stands (#5293)
         if (IsTokenThatLeft(card, fromZone)) return;
         if (RefusedForALeaver(card, toZone, controller)) return; // CR 800.4b, 800.4d
-        var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped, EntersFlipped = entersFlipped, AuraEntry = auraEntry };
+        var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped, EntersFlipped = entersFlipped, AuraEntry = auraEntry, CastX = castX };
         // CR 122.6 — "to the battlefield with a counter on it".
         if (entersWith is { } counters) intent = intent.WithExtraCounter(counters.Type, counters.Amount);
         await ReplaceAndCommitAsync(card, fromZone, intent, ctx).ConfigureAwait(false);
@@ -619,9 +629,9 @@ public partial class ZoneService
     }
 
     internal ValueTask PutNewObjectOntoBattlefieldAsync(Card obj, Player controller, ResolutionContext ctx,
-        ZoneType from, bool entersTapped, AuraEntry? auraEntry, Action<Permanent> onEntered) =>
+        ZoneType from, bool entersTapped, AuraEntry? auraEntry, Action<Permanent> onEntered, int? castX = null) =>
         NewObjectEntry(obj, controller, from, entersTapped, 0, auraEntry) is { } intent
-            ? ReplaceAndCommitAsync(obj, from, intent, ctx, ((Zone)controller.Zones.Battlefield, null), onEntered)
+            ? ReplaceAndCommitAsync(obj, from, intent with { CastX = castX }, ctx, ((Zone)controller.Zones.Battlefield, null), onEntered)
             : ValueTask.CompletedTask;
 
     private ZoneMoveIntent? NewObjectEntry(Card obj, Player controller, ZoneType from, bool entersTapped, int plusOneCounters, AuraEntry? auraEntry)
@@ -929,6 +939,7 @@ public partial class ZoneService
             LkiCardTypes = lki.Types,
             LkiSubtypes = lki.Subtypes,
             Departure = lki.Departure,
+            CastX = finalToZone == ZoneType.Battlefield ? intent.CastX : null,
             Arrival = card.Owner?.Game?.ObserveCard?.Invoke(card, finalToZone),
             Departed = departing is { } ended ? ((Card)card).Memory?.Of(ended) : null,
             LeftFaceDown = lki.LeftFaceDown,

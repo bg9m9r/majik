@@ -69,8 +69,7 @@ public static class SpellSnareFactory
                         // CR 202.3 — sample mana value at resolution time.
                         // Mirrors Chalice of the Void's MV read (printed +
                         // PendingCastX where applicable).
-                        var castCard = spell.Card;
-                        var manaValue = Majik.Core.Rules.SpellManaValue.Of(castCard);
+                        var manaValue = Majik.Core.Rules.SpellManaValue.Of(spell);
 
                         // CR 608.2b — illegal target at resolution → effect
                         // does nothing for that target.

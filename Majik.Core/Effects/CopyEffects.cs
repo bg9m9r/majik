@@ -238,6 +238,13 @@ public static class CopyEffects
             };
         }
 
+        // CR 707.10f, 712.8: a spell cast with its back face up has only that face's
+        // characteristics, but its card is turned as it enters. Read the turned print.
+        var build = source.BackFaceOf?.PrintedBuild ?? source.PrintedBuild;
+        if (build is not null && source is { Zone: Zones.ZoneType.Stack, MdfcState.IsBackFace: false, CastFace.Selection: FaceSelection.Back }
+            && (source.Owner ?? source.Controller)?.Game is { } game)
+            return ReadSnapshot(CopiedRegistrations.BuildInTemplate(game, new BackFaceBuild(build)).Printed);
+
         // "AttacksThisCombat" represents an instruction for this combat, outside the copiable values.
         var granted = source.ActiveEffects?.GrantedAbilityObjects(source);
         var keywords = source.Abilities.OfType<KeywordAbility>()
@@ -267,7 +274,6 @@ public static class CopyEffects
             Faces = Definitions.SelectedFaces.Physical(source),
             BackFaceLoyalty = source is not Planeswalker ? source.UpBackFace?.Loyalty : null,
         };
-        var build = source.BackFaceOf?.PrintedBuild ?? source.PrintedBuild;
         var doubleFaced = build is not null && (source.MdfcState?.BackFaceCharacteristics is not null
             || source.PrintedDefinition?.Layout == Layout.ModalDfc && source.MdfcState is not null);
         if (doubleFaced && source.MdfcState!.IsBackFace && build is not BackFaceBuild)

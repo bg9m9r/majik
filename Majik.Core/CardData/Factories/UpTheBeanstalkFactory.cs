@@ -112,7 +112,7 @@ public static class UpTheBeanstalkFactory
         {
             if (!ReferenceEquals(e.Spell.Controller, owner)) return false;
             // CR 202.3e — on the stack, X counts as the value announced for it.
-            return Majik.Core.Rules.SpellManaValue.Of(e.Spell.Card) >= CastTriggerManaValueThreshold;
+            return Majik.Core.Rules.SpellManaValue.Of(e.Spell) >= CastTriggerManaValueThreshold;
         });
 
         var castDrawEffect = new Effect(
