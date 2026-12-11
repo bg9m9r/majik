@@ -1219,8 +1219,8 @@ rule	status	mechanism	owner
 611.2d	not started		#5319
 611.2e	tested only		#5319
 611.2f	not started		#5319
-611.3	proved in a game	ContinuousEffect; AbilityEffects; ContinuousEffectsService; ...	
-611.3a	proved in a game	CardBuildContext; ContinuousEffectsService; DurationDef; ...	
+611.3	proved in a game	ContinuousEffect; AbilityEffects; ConditionalSelfGrant; ...	
+611.3a	proved in a game	ContinuousEffectsService; CardBuildContext; DurationDef; ...	
 611.3b	tested only		#5321
 611.3c	not started		#5321
 611.3d	not started		#5321
@@ -2391,8 +2391,8 @@ rule	status	mechanism	owner
 702.177a	not started		
 702.177b	not started		
 702.178	implemented	ActivatedAbilityDef; MaxSpeedDef; SpeedRules	
-702.178a	cited elsewhere		
-702.178b	tested only		
+702.178a	implemented	GrantedActivatedAbilities	
+702.178b	proved in a game	ConditionalSelfGrant	
 702.179	not started		
 702.179a	implemented	StartYourEnginesCheck	
 702.179b	not started		
