@@ -3610,7 +3610,7 @@ node id	kind	reading	family	source	cards	record cards	completes	examples	status
 21567dc529f5	effect	Until your next turn, whenever a <F> deals combat damage to Vraska, destroy that <F>	unique	crude split	1	0	0	Vraska the Unseen	not started
 21597b6a2ebc	filter	red and white soldier artifact creature with double strike	unique	crude split	1	0	0	Boros Keyrune	not started
 216216f036dd	quantity	equal to its mana value <DUR>	candidate:216216f036dd	crude split	4	0	3	Karn's Touch | Karn, Silver Golem | Sydri, Galvanic Genius	not started
-21639355a2bd	effect	<F> gets -N/-X <DUR> and Drana gets +X/+N <DUR>	unique	crude split	1	0	0	Drana, Kalastria Bloodchief	not started
+21639355a2bd	effect	<F> gets -N/-X <DUR> and Drana gets +X/+N <DUR>	unique	crude split	1	1	0	Drana, Kalastria Bloodchief	implemented
 2167e6b36f9a	effect	<F> becomes a Coward	unique	crude split	1	0	0	Gornog, the Red Reaper	not started
 2169f8e554bb	effect	{P}{P}{P} — Return each <F> to its owner's hand	unique	crude split	1	0	0	Season of Weaving	not started
 2177ec76d0ec	effect	Sacrifice it unless <COND>	candidate:2177ec76d0ec	crude split	58	7	28	Archway Commons | Avatar of Discord | Azorius Herald	implemented
@@ -3625,7 +3625,7 @@ node id	kind	reading	family	source	cards	record cards	completes	examples	status
 219455fa4e72	filter	non-assassin creature	unique	crude split	1	0	0	All-Fates Stalker	not started
 2196f65a5144	filter	green treefolk shaman creature token	unique	crude split	1	0	0	Reach of Branches	not started
 2199380c3120	effect	For each <F> who doesn't, that <F> loses N life and you draw a <F>	unique	crude split	1	0	0	Braids, Arisen Nightmare	not started
-219af1b7186e	keyword	Flying	candidate:219af1b7186e	crude split	3188	377	1862	A.I.M. Bot | Aang, Air Nomad | Aang, Swift Savior // Aang and La, Ocean's Fury	implemented
+219af1b7186e	keyword	Flying	candidate:219af1b7186e	crude split	3188	378	1862	A.I.M. Bot | Aang, Air Nomad | Aang, Swift Savior // Aang and La, Ocean's Fury	implemented
 219befe241fc	trigger	Whenever this <F> or another Rogue you control enters	unique	crude split	1	1	0	Thieves' Guild Enforcer	implemented
 219c6038e674	effect	Return up to N <F> from your graveyard to your hand	candidate:219c6038e674	crude split	4	0	1	Bond of Insight | Gix's Command | Kairi, the Swirling Sky	not started
 219e79452bce	effect	When that <F> dies <DUR>, return a <F> from its owner's graveyard to the battlefield under the control of that <F>'s owner	unique	crude split	1	0	0	Reincarnation	not started
@@ -4833,7 +4833,7 @@ node id	kind	reading	family	source	cards	record cards	completes	examples	status
 2d2766effe69	effect	During each <F>'s turn, that <F> may play a <F> or cast a <F> from among <F> exiled with this <F>, and they may spend mana as though it were mana of any color to cast that <F>	unique	crude split	1	0	0	Share the Spoils	not started
 2d2923262627	trigger	When you lose control of ~	unique	crude split	1	0	0	Khârn the Betrayer	not started
 2d2a94568f00	effect	Put a +N/+N counter on Ob Nixilis	candidate:2d2a94568f00	crude split	2	0	0	Ob Nixilis, Captive Kingpin | Ob Nixilis, Unshackled	not started
-2d2ca5ef85cb	filter	target creature	candidate:2d2ca5ef85cb	crude split	1207	114	875	A Good Day to Die | Academic Ascent | Academic Dispute	implemented
+2d2ca5ef85cb	filter	target creature	candidate:2d2ca5ef85cb	crude split	1207	115	875	A Good Day to Die | Academic Ascent | Academic Dispute	implemented
 2d2cca967851	effect	Destroy target <F> with the lowest mana value	unique	crude split	1	0	0	Culling Scales	not started
 2d2e0fc5143e	effect	<F> mills X <F>, where X is the number of <F> in that <F>'s graveyard	unique	crude split	1	0	0	Keening Stone	not started
 2d3c26533861	effect	Create a N/N <F> and draw N <F>	unique	crude split	1	0	0	Make It So	not started
@@ -6657,7 +6657,7 @@ node id	kind	reading	family	source	cards	record cards	completes	examples	status
 3f2c5a264718	effect	~ deals X damage to target <F>, where X is N plus the number of <F> in your graveyard that are <F>, and/or have an Adventure	unique	crude split	1	0	0	Frantic Firebolt	not started
 3f2f084e4bd3	effect	<F> becomes a copy of target nonlegendary <F> <DUR>	unique	crude split	1	0	0	Mirrorweave	not started
 3f2fd7528188	effect	N target <F> each reveal the top <F> of their library	unique	crude split	1	0	0	Parker Luck	not started
-3f30a96d07a9	duration	until end of turn	candidate:3f30a96d07a9	crude split	4865	358	2822	A Good Day to Die | A Killer Among Us | Aang's Defense	implemented
+3f30a96d07a9	duration	until end of turn	candidate:3f30a96d07a9	crude split	4865	359	2822	A Good Day to Die | A Killer Among Us | Aang's Defense	implemented
 3f323b0aee01	cost	Remove N +N/+N counters from Slogurk	unique	crude split	1	1	0	Slogurk, the Overslime	implemented
 3f329d64cd87	filter	blue bird scout creature token with flying	unique	crude split	1	0	0	Falcon, Winged Wonder	not started
 3f3604b7fd8f	effect	Raccoons you control get +N/+N and gain <KW> <DUR>	unique	crude split	1	0	0	Brambleguard Veteran	not started
@@ -19030,7 +19030,7 @@ b7170f7b5eb8	trigger	When Rok-Tahk enters	unique	crude split	1	0	0	Rok-Tahk, Bud
 b71df4e05e52	quantity	for each <F> its controller controls	candidate:b71df4e05e52	crude split	2	0	0	Hum of the Radix | Observed Stasis	not started
 b71eb40fa86a	trigger	When Jet dies	unique	crude split	1	0	0	Jet, Freedom Fighter	not started
 b71fff729a30	effect	Madness—{M}, Pay N life	unique	crude split	1	0	0	Shadowgrange Archfiend	not started
-b723210d0ab1	cost	{X}{M}	candidate:b723210d0ab1	crude split	49	4	11	Alexi, Zephyr Mage | Alquist Proft, Master Sleuth | Arashi, the Sky Asunder	implemented
+b723210d0ab1	cost	{X}{M}	candidate:b723210d0ab1	crude split	49	5	11	Alexi, Zephyr Mage | Alquist Proft, Master Sleuth | Arashi, the Sky Asunder	implemented
 b7238137bbfa	effect	Return them to the battlefield tapped under their owners' control	unique	crude split	1	0	0	Sudden Salvation	not started
 b729706a8998	filter	white monk creature tokens with prowess	candidate:b729706a8998	crude split	3	0	2	Elsha, Threefold Master | Jeskai Revelation | Rally the Monastery	not started
 b72b1fd94c2e	effect	Farideh gains <KW> <DUR>	unique	crude split	1	0	0	Farideh, Devil's Chosen	not started

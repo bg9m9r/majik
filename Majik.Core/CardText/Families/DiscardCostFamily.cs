@@ -15,7 +15,7 @@ public sealed class DiscardCostFamily : INodeFamily<CostDef.Discard>
     {
         Rules = ["CR 701.9a", "CR 118.3"],
         Item = SliceInfo.Item,
-        Form = ProofForm.PerCardGames,
+        Form = ProofForm.Scenarios,
     };
 
     public CostDef.Discard? Read(Phrase phrase, IGrammar grammar) =>

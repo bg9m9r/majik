@@ -181,6 +181,25 @@ public static partial class TargetCandidateService
         return c => others.Any(x => CurrentTypes.HasType(c, x)) || HasKeyword(c, keyword) == with;
     }
 
+    private static readonly Regex CounterWith = new(
+        @"\bwith an? (\+1/\+1 |-1/-1 )?counter on it\b", RegexOptions.CultureInvariant);
+
+    /// <summary>CR 122.1 — "creature with a +1/+1 counter on it", "creature you control with a counter on it": whether the
+    /// permanent has a counter of that kind now ("a counter" is a counter of any kind). Null when the description has no such
+    /// rider.</summary>
+    internal static Func<ICard, bool>? CounterRider(string? description)
+    {
+        var m = CounterWith.Match((description ?? string.Empty).ToLowerInvariant());
+        if (!m.Success) return null;
+        Majik.Core.Counters.CounterType? kind = m.Groups[1].Value.Trim() switch
+        {
+            "+1/+1" => Majik.Core.Counters.CounterType.PlusOnePlusOne,
+            "-1/-1" => Majik.Core.Counters.CounterType.MinusOneMinusOne,
+            _ => null,
+        };
+        return c => c is Permanent p && (kind is { } k ? p.Counters.Count(k) > 0 : p.Counters.HasAny);
+    }
+
     private static readonly Regex ListedTypes = new(
         @"\b(artifact|creature|enchantment|land|planeswalker)s?\s*(?:,|\bor\b)",
         RegexOptions.CultureInvariant);
@@ -213,6 +232,7 @@ public static partial class TargetCandidateService
         if (!MeetsStateRiders(o, c, description)) return false;
         if (o is not Majik.Core.Spells.ISpell && CardManaValueRider(description, x) is { } mv && !mv(c)) return false;
         if (o is not Majik.Core.Spells.ISpell && KeywordAbilityRider(description) is { } kw && !kw(c)) return false;
+        if (o is not Majik.Core.Spells.ISpell && CounterRider(description) is { } counted && !counted(c)) return false;
         // #4403 — CR 205.3: a subtype named on a spell target ("target Aura
         // spell", "target Elf spell") is the spell's subtype, as on a permanent.
         if (SubtypeRider(description) is { } sub && !sub(c)) return false;

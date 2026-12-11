@@ -163,7 +163,9 @@ public static class AbilityCatalog
                 .Where(c => real.TryGetValue(c.Test, out var ok) ? ok : real[c.Test] = FamilyRegistry.IsRealGame(c.Test).Real)
                 .Select(c => (c.Scenario, c.Partition)).Distinct().Count();
             var blocks = family.Info.Form == ProofForm.PerCardGames
-                ? "the six scenarios are not written (per-card games only, L16)"
+                ? passing >= required
+                    ? "proved per card: the readings and mutations are not audited yet (L16)"
+                    : "the six scenarios are not written (per-card games only, L16)"
                 : string.Join("; ", failures[family.Id].Select(f => f.Kind.ToString()).Distinct().OrderBy(k => k, StringComparer.Ordinal));
             var readings = family.Proof?.PoolReadings.Count ?? -1;
             standings[name] = new Standing(family, readings, passing, required, family.Info.Exclusions.Count, blocks);

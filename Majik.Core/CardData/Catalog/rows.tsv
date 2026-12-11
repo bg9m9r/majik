@@ -819,7 +819,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 06177217e0f5	At the beginning of combat on your turn, target Mouse you control gains your choice of double strike or trample until end of turn.	unique	triggered		1	1	1	0	Manifold Mouse	implemented		
 0619565bbc12	III — Other creatures you control get +N/+N and gain trample until end of turn.	unique	triggered		1	1	0	0	Esper Origins // Summon: Esper Maduin	not started		
 06199179c8e8	Equipped creature gets +N/+N and has "Whenever this creature deals combat damage to a player, draw a card for each modified creature you control."	unique	static		1	1	0	0	Biorganic Carapace	not started		
-0619d7b0f7fe	{X}{M}: Target creature gets -N/-X until end of turn and Drana gets +X/+N until end of turn.	unique	activated		1	1	0	0	Drana, Kalastria Bloodchief	not started		
+0619d7b0f7fe	{X}{M}: Target creature gets -N/-X until end of turn and Drana gets +X/+N until end of turn.	unique	activated		1	1	1	1	Drana, Kalastria Bloodchief	proved (own test)		
 061f088b21d3	When the fourth plan counter is put on this enchantment, sacrifice it. When you do, return target creature card from your graveyard to the battlefield.	unique	triggered		1	1	0	0	Villainous Syndication	not started		
 0621d6f3915a	The owner of target artifact or creature with mana value N or greater shuffles it into their library. Then that player discovers X, where X is its mana value.	unique	spell		1	1	0	0	Zoyowa's Justice	not started		
 0621da14fe85	Whenever you attack with your commander, if you control an artifact with mana value N or greater, create a N/N green Rhino creature token with trample.	unique	triggered		1	1	0	0	W'Kabi, Shield of the Nation	not started		
@@ -15103,7 +15103,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 7597e67466e6	Escape—{M}, Exile a land you control, Exile N other cards from your graveyard.	unique	static		1	1	0	0	Lunar Hatchling	not started		
 759b7ea9bb86	Destroy all nonartifact permanents.	unique	spell		1	1	0	0	Soulscour	not started		
 75a14a75f1a7	At the beginning of each end step, if an opponent lost N or more life this turn, you may put a quest counter on this enchantment.	unique	triggered		1	1	1	0	Bloodchief Ascension	implemented		
-75a4c2fe3b9e	Flying	combat-keyword	keyword		3184	3215	377	307	A.I.M. Bot | Aang, Air Nomad | Aang, Swift Savior // Aang and La, Ocean's Fury	per-card games	unowned	
+75a4c2fe3b9e	Flying	combat-keyword	keyword		3184	3215	378	308	A.I.M. Bot | Aang, Air Nomad | Aang, Swift Savior // Aang and La, Ocean's Fury	per-card games	unowned	
 75a5932955dd	I — Gain control of target creature for as long as this Saga remains on the battlefield.	unique	triggered		1	1	0	0	The Akroan War	not started		
 75a95ea48920	Affinity for planeswalkers	unique	keyword		1	1	0	0	Tomik, Wielder of Law	not started		
 75aab1bd2ae9	Whenever an opponent attacks N or more planeswalkers you control, put a loyalty counter on each planeswalker you control.	unique	triggered		1	1	0	0	Mila, Crafty Companion // Lukka, Wayward Bonder	not started		

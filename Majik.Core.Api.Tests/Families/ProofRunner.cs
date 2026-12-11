@@ -57,9 +57,10 @@ public abstract class ProofRunner
                 proof.Check(node, scene, before, scene.Snapshot());
                 return false;
             }
-            catch (Exception)
+            catch (Exception e) when (e is Xunit.Sdk.XunitException or NotSupportedException or ArgumentException)
             {
-                // The mutant broke the scene or failed the reading's own check: the proof noticed.
+                // The mutant failed the reading's own check, or the engine refuses to play a node with that value
+                // (NotSupportedException, ArgumentException). Any other exception is a broken scene: it proves nothing and is let through.
                 return true;
             }
         }

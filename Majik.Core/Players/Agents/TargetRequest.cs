@@ -82,7 +82,15 @@ public sealed record TargetRequest(
     /// <summary>The source is not a candidate although the phrase does not say
     /// "another" ("up to one other target creature",
     /// <see cref="Majik.Core.Targeting.TargetSpec.Another"/>; CR 115.1).</summary>
-    public bool NotItsSource { get; init; }
+    public bool NotItsSource
+    {
+        get => _notItsSource ?? Majik.Core.Targeting.TargetRules.FromPhrase(Description).NotItsSource;
+        init => _notItsSource = value;
+    }
+
+    // Legacy requests infer a missing rule from their phrase. A compiled spec supplies
+    // the rule explicitly, including false; changing the label cannot reinstate it.
+    private readonly bool? _notItsSource;
 
     /// <summary>
     /// #4601 — this requirement as data (CR 115.1, 601.2c): the filter, the
@@ -97,7 +105,7 @@ public sealed record TargetRequest(
     public Majik.Core.Targeting.TargetSpec Spec =>
         new(Filter ?? FieldFilter(), MinTargets, MaxTargets,
             new Majik.Core.Targeting.TargetRules(
-                NotItsSource: NotItsSource || Majik.Core.Targeting.TargetRules.FromPhrase(Description).NotItsSource) with
+                NotItsSource: NotItsSource) with
             {
                 DistinctFromRequest = DistinctFromRequest,
                 ControlledByRequest = ControlledByRequest,

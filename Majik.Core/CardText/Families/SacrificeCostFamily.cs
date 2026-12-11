@@ -21,7 +21,7 @@ public sealed partial class SacrificeCostFamily : INodeFamily<CostDef.Sacrifice>
     {
         Rules = ["CR 701.21a", "CR 118.3", "CR 109.4"],
         Item = SliceInfo.Item,
-        Form = ProofForm.PerCardGames,
+        Form = ProofForm.Scenarios,
     };
 
     public CostDef.Sacrifice? Read(Phrase phrase, IGrammar grammar)

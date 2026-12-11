@@ -23,13 +23,12 @@ public sealed class Grammar
 
     public Session Start(CardEntity? card = null) => new(this, card);
 
-    /// <summary>A line of a card read whole into an ability, or null. The card's own name and "this ..." are read as
-    /// <see cref="SelfReference.Mark"/> (it is the card's own, not the node's).</summary>
+    /// <summary>A printed line read whole into an ability, or null. Its leaves retain their printed self-references.</summary>
     public TNode? ReadLine<TNode>(string line, CardEntity card, out Session session)
         where TNode : notnull, IEquatable<TNode>
     {
         session = Start(card);
-        return session.Read<TNode>(NodeKind.Ability, new Phrase(SelfReference.Normalise(line, card), card));
+        return session.Read<TNode>(NodeKind.Ability, new Phrase(line, card));
     }
 
     private sealed class Entry
@@ -91,20 +90,23 @@ public sealed class Grammar
             where TNode : notnull, IEquatable<TNode>
         {
             phrase = phrase with { Card = phrase.Card ?? Card };
-            var found = new List<(string Family, TNode Node)>();
+            var found = new List<(string Family, TNode Node, List<TargetSpec> Declared)>();
             var mark = _targets.Count;
             foreach (var entry in _grammar._entries.Where(e => e.Family.Kind == kind && typeof(TNode).IsAssignableFrom(e.Family.NodeType)))
             {
                 var node = entry.Read(phrase, this);
-                // A trial declares no target for good: only the family that read is read again for real.
+                // A trial declares no target for good: what the family that read declared is kept and declared again below.
+                var declared = _targets.GetRange(mark, _targets.Count - mark);
                 _targets.RemoveRange(mark, _targets.Count - mark);
-                if (node is TNode read) found.Add((entry.Family.Id, read));
+                if (node is TNode read) found.Add((entry.Family.Id, read, declared));
             }
 
             if (found.Count == 0) return default;
             if (found.Select(f => f.Node).Distinct().Count() > 1)
                 throw new ConflictException(phrase.Text, [.. found.Select(f => f.Family)]);
-            return (TNode?)_grammar._entries.First(e => e.Family.Id == found[0].Family).Read(phrase, this);
+            // The winner is not read a second time: its node and the targets it declared are the reading.
+            _targets.AddRange(found[0].Declared);
+            return found[0].Node;
         }
 
         public int DeclareTarget(TargetSpec spec)

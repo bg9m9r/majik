@@ -20,7 +20,7 @@ public sealed partial class ManaCostFamily : INodeFamily<CostDef.Mana>
     {
         Rules = ["CR 107.4", "CR 118.1", "CR 602.2b"],
         Item = SliceInfo.Item,
-        Form = ProofForm.PerCardGames,
+        Form = ProofForm.Scenarios,
     };
 
     public CostDef.Mana? Read(Phrase phrase, IGrammar grammar) =>

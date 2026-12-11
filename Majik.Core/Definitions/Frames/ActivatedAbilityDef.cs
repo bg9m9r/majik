@@ -15,8 +15,9 @@ namespace Majik.Core.Definitions;
 /// </summary>
 public sealed record ActivatedAbilityDef : FrameDef
 {
-    public ActivatedAbilityDef(Seq<CostDef> costs, Seq<TargetSpec> targets, EffectDef effect, TimingDef timing)
+    public ActivatedAbilityDef(Seq<CostDef> costs, Seq<TargetSpec> targets, EffectDef effect, TimingDef timing, string? flavorWord = null)
     {
+        if (flavorWord is { Length: 0 }) throw new ArgumentException("A flavor word is a word.", nameof(flavorWord));
         ArgumentNullException.ThrowIfNull(effect);
         ArgumentNullException.ThrowIfNull(timing);
         DefinitionTargets.RefuseRuntimeBound(targets);
@@ -24,6 +25,7 @@ public sealed record ActivatedAbilityDef : FrameDef
         Targets = targets;
         Effect = effect;
         Timing = timing;
+        FlavorWord = flavorWord;
     }
 
     public Seq<CostDef> Costs { get; }
@@ -33,6 +35,10 @@ public sealed record ActivatedAbilityDef : FrameDef
     public EffectDef Effect { get; }
 
     public TimingDef Timing { get; }
+
+    /// <summary>The word the printed ability starts with ("Leap of Faith — {3}: ..."). It has no rules meaning (CR 207.2c): the ability
+    /// does what its costs and effect say, and a word that stands for a rule is no flavor word.</summary>
+    public string? FlavorWord { get; }
 
     internal override IEnumerable<LinkDef> Reads => Effect.Links;
 
@@ -55,7 +61,7 @@ public sealed record ActivatedAbilityDef : FrameDef
             rebindSafe: true)
         {
             Definition = this,
-            Label = printedLine,
+            Label = printedLine ?? FlavorWord,
         };
     }
 

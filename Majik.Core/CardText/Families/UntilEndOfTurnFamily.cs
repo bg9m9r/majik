@@ -17,7 +17,8 @@ public sealed class UntilEndOfTurnFamily : INodeFamily<DurationDef>
     {
         Rules = ["CR 514.2", "CR 611.2a"],
         Item = SliceInfo.Item,
-        Form = ProofForm.PerCardGames,
+        Form = ProofForm.Scenarios,
+        Exclusions = [new ScenarioExclusion(Scenario.Replacement, "CR 514.2, 614.1: the end of an effect at cleanup is no event a replacement effect modifies")],
     };
 
     public DurationDef? Read(Phrase phrase, IGrammar grammar) => phrase.Text == Words ? DurationDef.UntilEndOfTurn : null;
