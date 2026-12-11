@@ -86,7 +86,8 @@ public class CombatDamageAssignmentPropertyTests
             var answers = new List<(CombatDamageChoice Choice, IReadOnlyList<int> Answer)>();
             Task<IReadOnlyList<int>> Chooser(CombatDamageChoice choice, CancellationToken _)
             {
-                CombatDamageAssignment.HasChoice(choice).Should().BeTrue($"board {board}: asked only with a choice");
+                (CombatDamageAssignment.HasChoice(choice) || choice.KeepsStepLegal is not null)
+                    .Should().BeTrue($"board {board}: the offer is a choice or a final confirmation");
                 var answer = RandomAnswer(choice, rng);
                 answers.Add((choice, answer));
                 return Task.FromResult(answer);

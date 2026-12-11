@@ -14,7 +14,7 @@ using BlockerDeclaration = Majik.Core.Players.Agents.BlockerDeclaration;
 namespace Majik.Core.Tests.Combat;
 
 /// <summary>
-/// #4607 — no declaration commits without passing the check and pay stages
+/// #4607 â€” no declaration commits without passing the check and pay stages
 /// (CR 508.1, 509.1). The stages are the rule's steps in order, the commit
 /// refuses a proposal that skipped them, and nothing else puts a declared
 /// attacker or blocker into a combat.

@@ -19,6 +19,7 @@ internal static class UnreadInventory
         ("Helm of Chatzuk", 1),
         ("Icatian Infantry", 2),
         ("Soraya the Falconer", 2),
+        ("Urza's Avenger", 1),
         ("Urza's Engine", 2),
         ("Urza's Engine", 3),
     ];
@@ -27,7 +28,7 @@ internal static class UnreadInventory
         OwnerRefusals.Contains((line.Card.Name, line.Number));
 
     internal static bool RefersToBanding(string text) =>
-        Regex.IsMatch(text, @"(?:banding|bands? with other|banded with)", RegexOptions.IgnoreCase);
+        Regex.IsMatch(text, @"\b(?:banding|bands? with other|banded with)\b", RegexOptions.IgnoreCase);
 
     internal static string PathOfTable([CallerFilePath] string file = "") =>
         Path.Combine(Path.GetDirectoryName(file)!, "unread.tsv");

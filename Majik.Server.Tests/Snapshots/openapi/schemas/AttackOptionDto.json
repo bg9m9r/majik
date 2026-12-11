@@ -4,15 +4,6 @@
       "format": "uuid",
       "type": "string"
     },
-    "bandsWithOther": {
-      "items": {
-        "type": "string"
-      },
-      "type": [
-        "null",
-        "array"
-      ]
-    },
     "cantAttackAlone": {
       "type": "boolean"
     },
@@ -22,9 +13,6 @@
         "type": "string"
       },
       "type": "array"
-    },
-    "hasBanding": {
-      "type": "boolean"
     },
     "mustAttack": {
       "type": "boolean"
