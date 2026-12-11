@@ -51,10 +51,10 @@ public sealed record ActivatedAbilityDef : FrameDef
 
     internal override IEnumerable<LinkDef> Reads => Effect.Links;
 
-    internal override void Materialize(FrameBuildContext context)
-    {
-        context.Add(Bind(context.Card, context.Owner), atMaxSpeed: MaxSpeed);
-    }
+    internal override void Materialize(FrameBuildContext context) => Materialize(context, printedLine: null);
+
+    internal void Materialize(FrameBuildContext context, string? printedLine) =>
+        context.Add(Bind(context.Card, context.Owner, printedLine), atMaxSpeed: MaxSpeed);
 
     internal ActivatedAbility Bind(Cards.ICard card, Players.Player owner, string? printedLine = null)
     {

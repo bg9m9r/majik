@@ -136,7 +136,7 @@ internal static partial class PrintedTransformCreatureFaces
         internal override IEnumerable<LinkDef> Reads => Ability.Reads;
 
         internal override void Materialize(FrameBuildContext context) =>
-            context.Add(Ability.Bind(context.Card, context.Owner, Line));
+            Ability.Materialize(context, Line);
     }
 
     internal sealed record TapMana(Seq<string> Outputs) : FrameDef
