@@ -2,6 +2,7 @@ using FluentAssertions;
 using Majik.Core.Api.Tests.Catalog;
 using Majik.Core.CardText;
 using Majik.Core.Definitions;
+using Majik.Core.Targeting;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -229,6 +230,113 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
         yours.Should().NotBeEmpty("the slice has groups you control");
         yours.Should().OnlyContain(o => o.Rendered != o.Line.Printed, "the round trip sees the dropped words");
     }
+
+    /// <summary>One line for each shape of subject the group family reads beyond a plain group (#5456).</summary>
+    public static TheoryData<string> CompoundSubjects() =>
+    [
+        "Each creature you control gets",
+        "Each blocked creature gets",
+        "Each 1/1 creature you control gets",
+        "Each other creature you control with a +1/+1 counter on it gets",
+        "Each creature you control that's a Fungus or a Saproling gets",
+        "Each creature you control with flying, deathtouch, and/or lifelink gets",
+        "Each equipped creature and Equipment you control gets",
+        "Red creatures and white creatures you control get",
+        "Enchanted creatures you control get",
+        "Blocking creatures you control get",
+        "Creatures you control named Pilot Probe get",
+        "This creature and each other creature with the same name as it get",
+    ];
+
+    private static readonly Majik.Core.CardData.CardEntity Probe = new() { Name = "Pilot Probe", TypeLine = "Creature — Probe" };
+
+    [Theory]
+    [MemberData(nameof(CompoundSubjects))]
+    public void ACompoundSubject_RendersBackFromItsTerms_AndNotWithOneDropped(string subject)
+    {
+        var line = $"{{R}}: {subject} +1/+0 until end of turn.";
+        var tree = Engine.ReadLine<ActivatedAbilityDef>(line, Probe, out var session);
+        tree.Should().NotBeNull(line);
+        session.Render(NodeKind.Ability, tree!).Should().Be(line);
+
+        var each = (Affected.Each)((EffectDef.ModifyPt)tree!.Effect).Who;
+        var filter = ((ZoneSelector)each.Filter).Filter;
+        var mutants = Changed(filter).ToList();
+        mutants.Should().NotBeEmpty();
+        foreach (var mutant in mutants)
+        {
+            var effect = new EffectDef.ModifyPt(new Affected.Each(Selector.Permanents(mutant), each.Distributive, each.SourceReference),
+                new QuantityDef.Fixed(1), new QuantityDef.Fixed(0), Majik.Core.Layers.DurationDef.UntilEndOfTurn);
+            string? rendered;
+            try { rendered = Engine.Start(Probe).Render(NodeKind.Ability, new ActivatedAbilityDef(tree.Costs, tree.Targets, effect, tree.Timing)); }
+            catch (InvalidOperationException) { continue; } // no words say it
+            rendered.Should().NotBe(line, $"the terms {mutant} are not the ones the line was read to");
+        }
+    }
+
+    /// <summary>The filter with one term left out, or widened to everything, anywhere in it.</summary>
+    private static IEnumerable<Majik.Core.Targeting.ObjectFilter> Changed(Majik.Core.Targeting.ObjectFilter filter)
+    {
+        yield return Majik.Core.Targeting.ObjectFilter.Any;
+        switch (filter)
+        {
+            case Majik.Core.Targeting.ObjectFilter.And(var a, var b):
+                yield return a;
+                yield return b;
+                foreach (var m in Changed(a)) yield return m & b;
+                foreach (var m in Changed(b)) yield return a & m;
+                break;
+            case Majik.Core.Targeting.ObjectFilter.Or(var a, var b):
+                yield return a;
+                yield return b;
+                foreach (var m in Changed(a)) yield return m | b;
+                foreach (var m in Changed(b)) yield return a | m;
+                break;
+        }
+    }
+
+    [Theory]
+    [InlineData("Each creatures you control get")]
+    [InlineData("Each creature you control get")]                                          // "each" is singular
+    [InlineData("Creature you control gets")]
+    [InlineData("Creatures you control named Somebody Else get")]                          // another card's name
+    [InlineData("Each creature you control with flying, deathtouch, or lifelink gets")]
+    [InlineData("Each creature you control with flying and deathtouch gets")]
+    [InlineData("Each creature you control that's a Fungus or Saproling gets")]
+    [InlineData("Each red creature and white creature gets")]                               // two groups share a "you control"
+    [InlineData("This creature and each other creature with the same name as it gets")]
+    [InlineData("Somebody Else and each other creature with the same name as it get")]
+    [InlineData("Attacking creatures banded with this creature get")]                       // banding (#5450)
+    public void ASubjectThatIsNotTheWholeOfAReading_IsNotRead(string subject) =>
+        Engine.ReadLine<ActivatedAbilityDef>($"{{R}}: {subject} +1/+0 until end of turn.", Probe, out _).Should().BeNull(subject);
+
+    [Theory]
+    [InlineData("Crovax the Cursed", "Legendary Creature — Vampire Noble", "Crovax")]
+    [InlineData("Veldrane of Sengir", "Legendary Creature — Human Rogue", "Veldrane")]
+    [InlineData("Tor Wauki the Younger", "Legendary Creature — Human Archer", "Tor Wauki")]
+    [InlineData("Gideon of the Trials", "Legendary Planeswalker — Gideon Creature", "Veldrane", false)] // another card's name
+    [InlineData("Crovax the Cursed", "Creature — Vampire Noble", "Crovax", false)]          // not legendary
+    [InlineData("Tomb of Urami", "Legendary Land", "Tomb", false)]                           // no creature's or planeswalker's name
+    [InlineData("Scion of the Ur-Dragon", "Legendary Creature — Dragon Avatar", "Scion", false)] // a creature type
+    [InlineData("Zurgo Helmsmasher", "Legendary Creature — Orc Warrior", "Zurgo", false)]    // no title: not read
+    public void AShortName_IsReadOnlyWhenItIsTheCardsOwn_CR201_5c(string name, string typeLine, string subject, bool read = true)
+    {
+        var card = new Majik.Core.CardData.CardEntity { Name = name, TypeLine = typeLine };
+        var line = $"{{B}}: {subject} gains flying until end of turn.";
+
+        var tree = Engine.ReadLine<ActivatedAbilityDef>(line, card, out var session);
+
+        if (!read) { tree.Should().BeNull(line); return; }
+        ((EffectDef.GrantKeywords)tree!.Effect).Who.Should().Be(new Affected.ThisObject(subject), "the card names itself (CR 201.5c)");
+        session.Render(NodeKind.Ability, tree).Should().Be(line);
+    }
+
+    [Theory]
+    [InlineData("When Tuktuk dies, create Tuktuk the Returned.", "When ~ dies, create Tuktuk the Returned.")]
+    [InlineData("Search for a card named Tuktuk.", "Search for a card named Tuktuk.")]
+    public void AShortName_IsNotReadInsideAnotherName(string line, string normalised) =>
+        SelfReference.Normalise(line, new Majik.Core.CardData.CardEntity { Name = "Tuktuk the Explorer", TypeLine = "Legendary Creature — Goblin" })
+            .Should().Be(normalised);
 
     [Theory]
     [InlineData("Elf creature you control", "Elf creature")]

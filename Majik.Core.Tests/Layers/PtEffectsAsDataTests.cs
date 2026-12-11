@@ -40,6 +40,10 @@ public sealed class PtEffectsAsDataTests
         ObjectFilter.Tapped,
         ObjectFilter.Attacking,
         new ObjectFilter.Blocking(),
+        ObjectFilter.Blocked,
+        ObjectFilter.Named("Goblin"),
+        ObjectFilter.SharesNameWithSource,
+        ObjectFilter.HasAttached(ObjectFilter.Is(CardType.Artifact)),
         new ObjectFilter.ExactPt(2, 2),
         ObjectFilter.DuringYourTurn,
         ObjectFilter.YouHaveCastNoSpellThisTurn,
@@ -91,7 +95,9 @@ public sealed class PtEffectsAsDataTests
         game.Place(game.Alice, Creature("Dead", CardSubtype.Elf), ZoneType.Graveyard);
         game.SetTurn(game.Alice);
         other.Tap();
+        game.Place(game.Bob, new Artifact("Blade", "{2}"));
         LiveAttack.Declare(game.Alice, game.Bob, elf);
+        LiveAttack.Block(theirs, elf);
 
         using var scope = game.Game.EnterScope();
         var capture = LegacyBoard.Capture(game.Game);

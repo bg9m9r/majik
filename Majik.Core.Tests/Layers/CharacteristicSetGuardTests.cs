@@ -213,6 +213,10 @@ public sealed class CharacteristicSetGuardTests
         { "you have cast no spell this turn", ObjectFilter.YouHaveCastNoSpellThisTurn, (int)(CharacteristicSet.None) },
         { "counters on the source", ObjectFilter.SourceHasCounters(CounterType.Level, 2, 4), (int)(CharacteristicSet.None) },
         { "blocking", new ObjectFilter.Blocking(), (int)CharacteristicSet.None },
+        { "blocked", ObjectFilter.Blocked, (int)CharacteristicSet.None },
+        { "named", ObjectFilter.Named("Source"), (int)CharacteristicSet.Name },
+        { "has the source's name", ObjectFilter.SharesNameWithSource, (int)CharacteristicSet.Name },
+        { "has something attached", ObjectFilter.HasAttached(Creatures), (int)CharacteristicSet.Types },
         { "exact power and toughness", new ObjectFilter.ExactPt(2, 2), (int)(CharacteristicSet.Types | PowerAndToughness) },
         { "power at least", ObjectFilter.PowerAtLeast(3), (int)(CharacteristicSet.Power | CharacteristicSet.Types) },
         { "power at most", ObjectFilter.PowerAtMost(2), (int)(CharacteristicSet.Power | CharacteristicSet.Types) },
@@ -340,8 +344,11 @@ public sealed class CharacteristicSetGuardTests
     {
         var b = new LayerBoard();
         var source = b.Add(b.Alice, Permanent("Source", CardType.Enchantment));
-        var probe = b.Add(b.Alice, Permanent("Probe", CardType.Artifact));
+        // The probe has the source's name, and each is attached to the other: what a filter reads of a namesake, and of what is
+        // attached to an object, shows on it.
+        var probe = b.Add(b.Alice, Permanent("Source", CardType.Artifact));
         b.Attach(source, probe);
+        b.Attach(probe, source);
         b.SetLife(b.Alice, 20);
         var board = b.State;
         var at = board.IndexOf(probe);
