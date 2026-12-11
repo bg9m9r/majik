@@ -183,7 +183,10 @@ public class Permanent : Card
         // same Parse the printed cost went through). A copy overwrites the
         // Layer-1 mana-cost slot, so this picks up the copied source's value.
         var effective = ActiveEffects.EffectiveManaCost(this);
-        if (string.Equals(effective, ManaCost, StringComparison.Ordinal))
+        // CR 712.8e: a back face has no cost of its own. Its card counts the front face's, but a card
+        // that copies a back face counts none, also when its own back face is up.
+        if (string.Equals(effective, ManaCost, StringComparison.Ordinal)
+            && (effective.Length > 0 || Definitions.SelectedFaces.CopyOn(this) is null))
         {
             // No copy changed the cost — avoid a re-parse, reuse the printed VO.
             return ManaCostValue.TotalValue;

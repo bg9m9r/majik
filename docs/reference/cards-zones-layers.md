@@ -52,6 +52,11 @@ Nothing keeps a permission afterwards. A copy of a back face, spell or token, ha
 mana value 0 (CR 202.3b). A copy of the game carries a waiting or stacked defeat
 ability; other stacked objects are not carried (#5533).
 
+A face's colours are those of its mana cost and colour indicator, unless its text
+defines them ("[this] is all colors.", "[this] is colorless."; CR 604.3), which
+`PrintedFace.DefinedColors` reads for every build from a definition. Devoid is read
+as a keyword (`CardColors`).
+
 The entering controller chooses the protector in the shared entry preparation, after
 replacements settle what enters and before its counters, so every awaited producer
 asks. A synchronous entry (the MJKB13 list) throws in a game with two or more

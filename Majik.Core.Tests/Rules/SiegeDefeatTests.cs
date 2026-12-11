@@ -422,6 +422,35 @@ public sealed class SiegeDefeatTests
         casts.Should().BeEmpty();
     }
 
+    // CR 202.3b, 712.8e: a permanent that copies the back face has mana value 0, also when its own
+    // card is double-faced; the cast card still counts its front face.
+    [Theory]
+    [InlineData("Grizzly Bears", false)]
+    [InlineData("Invasion of Zendikar // Awakened Skyclave", false)]
+    [InlineData("Invasion of Zendikar // Awakened Skyclave", true)]
+    public async Task APermanentThatCopiesTheBack_HasManaValueZero(string name, bool backUp)
+    {
+        using var game = new TestGame();
+        var siege = await SiegeAsync(game);
+        game.Script(game.Alice).QueueYesNo(true);
+        Hit(game, siege);
+        await game.ResolveAsync();
+        var copier = (Permanent)await game.EnterAsync(game.Alice, name);
+        if (backUp)
+        {
+            game.Script(game.Alice).QueueYesNo(true);
+            Hit(game, copier);
+            await game.ResolveAsync();
+            copier.GetEffectiveManaValue().Should().Be(4);
+        }
+
+        using (game.Game.EnterScope()) CopyEffects.RegisterCopy(game.Services.Effects, copier, siege);
+
+        copier.GetEffectiveName().Should().Be("Lightshield Array");
+        copier.GetEffectiveManaValue().Should().Be(0);
+        siege.GetEffectiveManaValue().Should().Be(2);
+    }
+
     // CR 800.4a, 800.4d.
     [Fact]
     public async Task AControllerWhoConcedesWhileTheTriggerWaits_CastsNothing()

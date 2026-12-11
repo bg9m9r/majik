@@ -1113,7 +1113,7 @@ rule	status	mechanism	owner
 604.1	proved in a game	ManaColorSubstitutionPermission; LineKind	
 604.2	implemented	TreasureManaModifierStaticAbility; StaticActivationRestriction	#5316
 604.3	proved in a game	Card; Permanent; AbilityDef; ...	
-604.3a	proved in a game	AbilityDef; PowerToughnessModifier	
+604.3a	proved in a game	AbilityDef; PowerToughnessModifier; PrintedFace	
 604.4	not started		
 604.5	not started		
 604.6	not started		
@@ -2146,7 +2146,7 @@ rule	status	mechanism	owner
 702.113a	not started		
 702.113b	not started		
 702.114	proved in a game	CardDefinition; PrintedCharacteristics; Card; ...	
-702.114a	proved in a game	DefinitionBuild	
+702.114a	proved in a game	DefinitionBuild; PrintedFace	
 702.115	proved in a game	BecomeCast; Card; SurgeAlternativeCost	
 702.115a	proved in a game	ProposeTheSpell; SurgeAlternativeCost	
 702.115b	not started		
