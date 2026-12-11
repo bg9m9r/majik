@@ -268,6 +268,24 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
         render.Should().Throw<InvalidOperationException>();
     }
 
+    [Theory]
+    [InlineData("another target legendary creature or non-Aura enchantment you control")]
+    [InlineData("target enchanted creature or enchantment creature you control")]
+    [InlineData("target Saga or enchantment creature you control")]
+    public void MovingASharedControllerIntoEitherBranch_CannotRenderTheSamePhrase(string text)
+    {
+        var grammar = Engine.Start();
+        var target = grammar.Read<TargetSpec>(NodeKind.Filter, new(text))!;
+        var (branches, controller) = (ObjectFilter.And)((ZoneSelector)target.Filter).Filter;
+        var (first, second) = (ObjectFilter.Or)branches;
+        foreach (var filter in new[] { (first & controller) | second, first | (second & controller) })
+        {
+            var mutant = target with { Filter = Selector.Permanents(filter) };
+            var render = () => grammar.Render(NodeKind.Filter, mutant);
+            render.Should().Throw<InvalidOperationException>();
+        }
+    }
+
     [Fact]
     public void WideningTheMaximumOfASoleAttacker_CannotRenderASingleTarget()
     {
@@ -299,6 +317,12 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
     [InlineData("target enchanted creature or Vehicle")]
     [InlineData("target artifact or tapped creature")]
     [InlineData("target nonattacking creature or Vehicle")]
+    [InlineData("target nonattacking, nonblocking creature or Vehicle")]
+    [InlineData("target legendary creature or Vehicle")]
+    [InlineData("target non-Aura enchantment or artifact")]
+    [InlineData("target green creature or land")]
+    [InlineData("target artifact or creature with flying")]
+    [InlineData("target artifact, enchantment, or creature with flying")]
     public void ATargetPhraseWithUnconsumedTokensOrMixedScope_IsRefused(string text) =>
         Engine.Start().Read<TargetSpec>(NodeKind.Filter, new(text)).Should().BeNull();
 

@@ -106,7 +106,8 @@ public static class TargetEvaluator
         if (chooser.Self is not null ? ReferenceEquals(o, chooser.Self)
             : chooser.SourceIsSpell && chooser.Source is not null
               && o is Majik.Core.Spells.ISpell self && ReferenceEquals(self.Card, chooser.Source)) return false;
-        if (spec.Rules.NotItsSource && chooser.Source is not null && ReferenceEquals(o, chooser.Source)) return false;
+        if (spec.Rules.NotItsSource && (chooser.SourceObject is { } origin && o is Card card
+            ? card.Ref == origin : ReferenceEquals(o, chooser.Source))) return false;
         if (!TargetCandidateService.IsTargetableBy(o, chooser.Controller, chooser.Source)) return false;
         // CR 115.1 — the kind the phrase names. A gathered or fixed pool is the
         // filter itself (a card's own pool may hold what the phrase reader does

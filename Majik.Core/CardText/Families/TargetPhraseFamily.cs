@@ -60,7 +60,7 @@ public sealed class TargetPhraseFamily : INodeFamily<TargetSpec>
         return Prefix(node.Rules.NotItsSource) + body;
     }
 
-    // Post-nominal riders scope over the complete noun phrase. In the noun, "or" joins
+    // In the noun, "or" joins
     // alternatives in the same slot ("red or green creature", "attacking or blocking creature").
     private static readonly (string Text, ObjectFilter Filter)[] Suffixes =
     [
@@ -81,24 +81,55 @@ public sealed class TargetPhraseFamily : INodeFamily<TargetSpec>
     {
         foreach (var (suffix, filter) in Suffixes)
             if (text.EndsWith(suffix, StringComparison.Ordinal))
-                return ReadFilter(text[..^suffix.Length]) is { } noun ? noun & filter : null;
+                return WithRider(text[..^suffix.Length], filter);
         var power = Regex.Match(text, @"^(.+) with power (\d+) or (greater|less)$");
         if (power.Success && int.TryParse(power.Groups[2].Value, out var n))
-            return ReadFilter(power.Groups[1].Value) is { } noun
-                ? noun & new ObjectFilter.PowerCompared(n, power.Groups[3].Value == "greater") : null;
+            return WithRider(power.Groups[1].Value, new ObjectFilter.PowerCompared(n, power.Groups[3].Value == "greater"));
 
         if (text.StartsWith("nonattacking, nonblocking ", StringComparison.Ordinal))
-            return ReadFilter(text["nonattacking, nonblocking ".Length..]) is { } idle
+            return !text.Contains(" or ", StringComparison.Ordinal) && ReadFilter(text["nonattacking, nonblocking ".Length..]) is { } idle
                 ? ((!ObjectFilter.Attacking) & !new ObjectFilter.Blocking()) & idle : null;
 
         var words = text.Split(' ');
-        if (text.Contains(" or ", StringComparison.Ordinal)
-            && words.TakeWhile(word => word != "or").Any(word => IsStatus(Term(word.TrimEnd(',')))))
+        var join = Array.IndexOf(words, "or");
+        if (join >= 0 && ReadIndependentBranches(words, join) is { } independent) return independent;
+        if (join >= 0
+            && words.Take(join).Any(word => IsStatus(Term(word.TrimEnd(',')))))
             return IsStatus(Term(words[0].TrimEnd(','))) ? ReadStatusUnion(text) : null;
         if (!words.Any(word => IsNoun(Term(word)))) return null;
         if (words.Any(word => Term(word) is ObjectFilter.Not { A: ObjectFilter.HasCardSubtype })
             && !words.Any(word => Term(word) is ObjectFilter.HasCardType or ObjectFilter.AnyObject)) return null;
         return ReadTerms(words);
+    }
+
+    // A controller after two complete noun phrases qualifies both. A trailing
+    // characteristic can qualify just the final noun ("artifact or creature with flying").
+    // Leave that wording unread until its scope has a proof.
+    private static ObjectFilter? WithRider(string text, ObjectFilter rider)
+    {
+        var noun = ReadFilter(text);
+        if (noun is null || rider != ObjectFilter.YouControl && HasAlternativeNouns(noun)) return null;
+        return noun & rider;
+    }
+
+    private static bool HasAlternativeNouns(ObjectFilter term) => term switch
+    {
+        ObjectFilter.And(var left, var right) => HasAlternativeNouns(left) || HasAlternativeNouns(right),
+        ObjectFilter.Or(var first, _) => IsNoun(first) || first is ObjectFilter.And || HasAlternativeNouns(first),
+        _ => false,
+    };
+
+    // Independent alternatives have a complete noun on each side and an explicit
+    // modifier on the right: "artifact or non-Aura enchantment", "Saga or enchantment
+    // creature". Two creature subtypes instead share their trailing noun.
+    private static ObjectFilter? ReadIndependentBranches(string[] words, int join)
+    {
+        if (join == 0 || words.Length != join + 3 || !IsNoun(Term(words[join - 1]))
+            || Term(words[^1]) is not ObjectFilter.HasCardType || Term(words[^2]) is not { } modifier) return null;
+        if (modifier is not (ObjectFilter.HasCardType or ObjectFilter.HasColor or ObjectFilter.HasCardSupertype
+            or ObjectFilter.Not { A: ObjectFilter.HasCardSubtype }) && !IsStatus(modifier)) return null;
+        if (IsStatus(modifier) && (join < 2 || words[join - 1] != words[^1])) return null;
+        return ReadTerms(words[..join]) is { } left && ReadTerms(words[(join + 1)..]) is { } right ? left | right : null;
     }
 
     // A leading status shares scope over a list of creature subtypes. A list
@@ -112,10 +143,6 @@ public sealed class TargetPhraseFamily : INodeFamily<TargetSpec>
         if (last.Length > 1 && parts.SkipLast(1).All(part => IsStatus(Term(part))) && IsStatus(Term(last[0]))
             && ReadFilter(string.Join(' ', last.Skip(1))) is { } noun)
             return parts.SkipLast(1).Select(part => Term(part)!).Append(Term(last[0])!).Aggregate(Union) & noun;
-
-        if (parts.Length == 2 && first is [_, "creature"] && last is [_, "creature"]
-            && (IsStatus(Term(last[0])) || Term(last[0]) is ObjectFilter.HasCardType))
-            return ReadTerms(first)! | ReadTerms(last)!;
 
         if (first.Length != 2 || Term(first[0]) is not { } status || !IsCreatureSubtype(Term(first[1]))) return null;
         var names = parts.Skip(1).ToArray();
@@ -142,6 +169,13 @@ public sealed class TargetPhraseFamily : INodeFamily<TargetSpec>
         || IsStatus(first) && IsStatus(next)
         || (first is ObjectFilter.HasColor || first.Equals(Colorless)) && (next is ObjectFilter.HasColor || next.Equals(Colorless));
 
+    private static bool CanModifyNounList(ObjectFilter.Or nouns, ObjectFilter? prefix, bool last)
+    {
+        if (IsCreatureSubtype(nouns.A) && IsCreatureSubtype(nouns.B)) return true;
+        return last && nouns is { A: ObjectFilter.HasCardType, B: ObjectFilter.HasCardType }
+            && prefix is ObjectFilter.Or { A: ObjectFilter.HasColor, B: ObjectFilter.HasColor };
+    }
+
     private static ObjectFilter? ReadTerms(string[] words)
     {
         ObjectFilter? result = null;
@@ -155,6 +189,12 @@ public sealed class TargetPhraseFamily : INodeFamily<TargetSpec>
                 group |= alternative;
                 i += 2;
             }
+            // A modifier on just one side of dissimilar nouns leaves scope open
+            // ("legendary creature or Vehicle"). Creature subtypes share modifiers.
+            // Two parallel lists ("black or green creature or planeswalker") share both slots.
+            if (group is ObjectFilter.Or nouns && IsNoun(first) && (result is not null || i + 1 < words.Length)
+                && !CanModifyNounList(nouns, result, i + 1 == words.Length))
+                return null;
             result = result is null ? group : result & group;
         }
         return result;

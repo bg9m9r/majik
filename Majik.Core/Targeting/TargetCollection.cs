@@ -36,11 +36,11 @@ public static class TargetCollection
     /// </summary>
     private static IReadOnlyList<object> OnlyCompletable(
         IReadOnlyList<object> live, IReadOnlyList<TargetRequest> requests, int index,
-        GameContext ctx, Majik.Core.Players.Player chooser, object? source)
+        GameContext ctx, TargetChooser who)
     {
         var dependents = requests
             .Where((r, j) => j > index && r.ControlledByRequest == index && r.MinTargets > 0)
-            .Select(r => (Request: r, Pool: TargetEvaluator.Candidates(r.Spec, ctx, new TargetChooser(chooser, source))))
+            .Select(r => (Request: r, Pool: TargetEvaluator.Candidates(r.Spec, ctx, who)))
             .ToList();
         if (dependents.Count == 0) return live;
         var kept = live.Where(c =>
@@ -210,7 +210,7 @@ public static class TargetCollection
             // controller ("target creature that player controls") needs a legal
             // choice of its own: offer only the picks it can be completed
             // for, so no seat proposes a player who controls no such creature.
-            live = OnlyCompletable(live, requests, collected.Count, ctx, chooser ?? ctx.Self, card ?? labelSource);
+            live = OnlyCompletable(live, requests, collected.Count, ctx, who);
 
             // CR 601.2f-h — a total that depends on the first target: only the
             // targets whose total can be paid, while there is one.
