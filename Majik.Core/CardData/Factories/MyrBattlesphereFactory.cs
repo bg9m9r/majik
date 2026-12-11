@@ -175,9 +175,12 @@ public static class MyrBattlesphereFactory
                 if (x == 0) return; // "you may" → chose 0; clean no-op.
 
                 // Pay the cost: tap the chosen Myr (CR 701.21).
-                foreach (var myr in untappedMyr)
+                using (Fx.ChangeTogether(rc))
                 {
-                    Fx.Tap(myr, controller, asCost: true);
+                    foreach (var myr in untappedMyr)
+                    {
+                        Fx.Tap(myr, controller, asCost: true);
+                    }
                 }
 
                 // "this creature gets +X/+0 until end of turn" (CR 613.1g;

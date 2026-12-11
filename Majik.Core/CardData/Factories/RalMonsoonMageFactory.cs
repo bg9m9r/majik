@@ -184,12 +184,15 @@ public static class RalMonsoonMageFactory
                 // targets; the share of a target no longer legal is lost.
                 var chosen = rc.ChosenTargets[0];
                 var division = rc.DamageDivisionOrEmpty;
-                for (var i = 0; i < chosen.Count; i++)
+                using (Fx.ChangeTogether(rc))
                 {
-                    if (!legal.Contains(chosen[i])) continue;
-                    var share = division.FirstOrDefault(a => a.TargetSlotPosition == i)?.Amount
-                        ?? DividedDamage / chosen.Count;
-                    Fx.DealDamageFrom(card, chosen[i], share);
+                    for (var i = 0; i < chosen.Count; i++)
+                    {
+                        if (!legal.Contains(chosen[i])) continue;
+                        var share = division.FirstOrDefault(a => a.TargetSlotPosition == i)?.Amount
+                            ?? DividedDamage / chosen.Count;
+                        Fx.DealDamageFrom(card, chosen[i], share);
+                    }
                 }
                 // CR 108.4 — "if you control": whoever owns it.
                 if (SacrificeChoice.Controlled(rc.Controller)

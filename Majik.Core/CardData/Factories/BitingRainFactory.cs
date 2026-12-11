@@ -100,6 +100,7 @@ public static class BitingRainFactory
                 $"{CardName}: all creatures {PumpAmount:+#;-#;0}/{PumpAmount:+#;-#;0} EOT",
                 () =>
                 {
+                    using var change = Majik.Core.Primitives.Fx.ChangeTogether(allPlayers);
                     foreach (var pl in allPlayers)
                     {
                         foreach (var c in pl.Zones.Battlefield.GetCards().Creatures().ToList())

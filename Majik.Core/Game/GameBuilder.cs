@@ -270,7 +270,7 @@ public static class GameBuilder
         var effects = new ContinuousEffectsService(bus) { PlayersProvider = players };
         var stack = new Majik.Core.Stack.Stack(bus);
         var triggers = new TriggerManager(stack, bus);
-        var zones = new ZoneService(bus, replacements);
+        var zones = new ZoneService(bus, replacements) { Effects = effects };
         stack.ZoneService = zones;
         var sba = new StateBasedActions(bus, zones, triggers, replacements);
         var resolver = new StackResolver(bus, zones, sba);

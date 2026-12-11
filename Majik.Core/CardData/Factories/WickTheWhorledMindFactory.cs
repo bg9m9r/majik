@@ -225,6 +225,7 @@ public static class WickTheWhorledMindFactory
                 {
                     // CR 102.1 / 119.3 — "deals damage equal to the sacrificed
                     // creature's power to each opponent."
+                    using var change = Fx.ChangeTogether(rc);
                     foreach (var opponent in rc.Game.Opponents)
                     {
                         Fx.DealDamageAny(opponent, power, card);

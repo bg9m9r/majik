@@ -1,5 +1,4 @@
 # kind	file	count (#5293; shrink-only; MAJIK_UPDATE_ONE_BY_ONE_MOVE_SITES=1)
-loop	CardData/Definitions/CardDefRuntime.cs	1
 loop	CardData/Factories/BedlamRevelerFactory.cs	1
 loop	CardData/Factories/BomatCourierFactory.cs	2
 loop	CardData/Factories/BorborygmosEnragedFactory.cs	1
@@ -22,7 +21,6 @@ loop	CardData/Factories/TheStoneBrainFactory.cs	1
 loop	CardData/Factories/ToothAndNailFactory.cs	1
 loop	CardData/Factories/UginTheSpiritDragonFactory.cs	1
 loop	CardData/Factories/UlamogTheCeaselessHungerFactory.cs	1
-loop	CardData/Factories/VexingDevilFactory.cs	1
 loop	CardData/Factories/WrennAndRealmbreakerFactory.cs	1
 loop	CardData/Factories/WrennAndSevenFactory.cs	1
 loop	CardData/Factories/YavimayaElderFactory.cs	1

@@ -99,6 +99,7 @@ public static class SizzleFactory
                 // CR 800.4 — iterate every opponent and deal 3 damage.
                 // CR 119.3 — damage to a player reduces their life total.
                 // Fx.DealDamage routes Player → Player.LoseLife (CR 119.8).
+                using var change = Fx.ChangeTogether(caster);
                 foreach (var opp in opponents)
                 {
                     Fx.DealDamage(opp, Damage);

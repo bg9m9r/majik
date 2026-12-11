@@ -154,6 +154,7 @@ public static class KrenkoBaronOfTinStreetFactory
                     .Where(c => c.HasSubtype(CardSubtype.Goblin))
                     .ToList();
 
+                using var change = Majik.Core.Primitives.Fx.ChangeTogether(controller);
                 foreach (var goblin in goblins)
                 {
                     CountersService.Add(goblin, CounterType.PlusOnePlusOne); // CR 122

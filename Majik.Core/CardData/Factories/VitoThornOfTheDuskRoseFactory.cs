@@ -145,6 +145,7 @@ public static class VitoThornOfTheDuskRoseFactory
     public static void GrantLifelinkToTeam(Player controller)
     {
         ArgumentNullException.ThrowIfNull(controller);
+        using var change = Fx.ChangeTogether(controller);
         foreach (var creature in controller.Zones.Battlefield.GetCards().Creatures().ToList())
         {
             creature.ActiveEffects?.Register(

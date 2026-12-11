@@ -151,6 +151,7 @@ internal static class DamageSpellFactory
                 return new IEffect[] { Effect.WithContext($"deal X={x} to each {named.Text}", ctx =>
                 {
                     // "... and each player" / "and each planeswalker" too.
+                    using var change = Fx.ChangeTogether(ctx);
                     foreach (var damaged in named.SelectDamaged(ctx.YouOf(caster), p, ctx.Game?.TurnState))
                     {
                         Majik.Core.Primitives.Fx.DealDamageAny(damaged, x);
@@ -175,6 +176,7 @@ internal static class DamageSpellFactory
                 // whoever controls it (the cast flow stamps every player on
                 // ChosenSpellParams).
                 // "... and each player" / "and each planeswalker" too.
+                using var change = Fx.ChangeTogether(ctx);
                 foreach (var damaged in named.SelectDamaged(ctx.YouOf(caster), p, ctx.Game?.TurnState))
                 {
                     Majik.Core.Primitives.Fx.DealDamageAny(damaged, n);
@@ -200,6 +202,7 @@ internal static class DamageSpellFactory
             var allPlayers = p.AllPlayers;
             if (allPlayers == null) return;
             var you = rc.YouOf(caster);
+            using var change = Fx.ChangeTogether(rc);
             foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
             {
                 if (ReferenceEquals(pl, you)) continue;
@@ -350,6 +353,7 @@ internal static class DamageSpellFactory
             return new IEffect[] { Effect.WithContext($"deal {n} divided among {slots.Count}", rc =>
             {
                 if (slots.Count == 0 || n <= 0) return;
+                using var change = Fx.ChangeTogether(rc.Controller ?? caster);
                 for (int i = 0; i < slots.Count; i++)
                 {
                     var share = perSlot[i];
@@ -380,6 +384,7 @@ internal static class DamageSpellFactory
             var slots = p.Targets.Count > 0 ? p.Targets[0] : Array.Empty<object>();
             return new IEffect[] { Effect.WithContext($"deal {n} to each of {slots.Count} targets", rc =>
             {
+                using var change = Fx.ChangeTogether(rc.Controller ?? caster);
                 foreach (var slot in slots)
                 {
                     var target = resolver(slot);
@@ -403,6 +408,7 @@ internal static class DamageSpellFactory
             // CR 800.4a / 104.3a — skip players who have already left the game;
             // LoseLife throws on a lost player.
             if (all == null) { Majik.Core.Primitives.Fx.DealDamage(rc.YouOf(caster), n); return; }
+            using var change = Fx.ChangeTogether(rc);
             foreach (var pl in Majik.Core.Services.ApnapOrdering.PlayersThisTurn(all)) Majik.Core.Primitives.Fx.DealDamage(pl, n);
         }) });
 }

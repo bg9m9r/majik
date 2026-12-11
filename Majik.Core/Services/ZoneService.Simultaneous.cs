@@ -197,7 +197,7 @@ public partial class ZoneService
         if (!returning && triggers is not null) await triggers.DrainReturnsAsync(ctx).ConfigureAwait(false);
         if (moves.Count == 0)
         {
-            beforeCommit?.Invoke();
+            using (Effects?.ChangeTogether()) beforeCommit?.Invoke();
             return;
         }
 
@@ -227,17 +227,20 @@ public partial class ZoneService
             }
         }
 
-        beforeCommit?.Invoke();
-        if (prepared.Length == 1)
+        using (Effects?.ChangeTogether())
         {
-            if (prepared[0] is { } only) AnnounceTogether([Commit(only)]);
-        }
-        else
-        {
-            using var together = new SimultaneousScope(this, awaited: true);
-            _simultaneous = together;
-            foreach (var entry in prepared)
-                if (entry is { } ready) together.Add(ready);
+            beforeCommit?.Invoke();
+            if (prepared.Length == 1)
+            {
+                if (prepared[0] is { } only) AnnounceTogether([Commit(only)]);
+            }
+            else
+            {
+                using var together = new SimultaneousScope(this, awaited: true);
+                _simultaneous = together;
+                foreach (var entry in prepared)
+                    if (entry is { } ready) together.Add(ready);
+            }
         }
         if (!returning && triggers is not null) await triggers.DrainReturnsAsync(ctx).ConfigureAwait(false);
     }
@@ -374,6 +377,7 @@ public partial class ZoneService
     // a synchronous move would not be in the choices the awaited ones were prepared with.
     private sealed class SimultaneousScope(ZoneService zones, bool awaited) : IDisposable
     {
+        private readonly ContinuousEffectsService.SimultaneousChange? _change = zones.Effects?.ChangeTogether();
         private readonly List<PendingMove> _moves = new();
         private readonly HashSet<ICard> _moving = new(ReferenceEqualityComparer.Instance);
         private Dictionary<ICard, PreparedMove>? _prepared;
@@ -427,6 +431,13 @@ public partial class ZoneService
         {
             if (_closed) return;
             _closed = true;
+            using (_change) CommitMoves();
+            if (_after is not null)
+                foreach (var after in _after) after();
+        }
+
+        private void CommitMoves()
+        {
             // Moves the announcements cause are events of their own.
             zones._simultaneous = null;
 
@@ -484,8 +495,6 @@ public partial class ZoneService
             }
 
             zones.AnnounceTogether(made);
-            if (_after is null) return;
-            foreach (var after in _after) after();
         }
     }
 

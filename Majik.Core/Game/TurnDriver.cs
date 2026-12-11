@@ -896,6 +896,7 @@ public sealed class TurnDriver
     private static void AdvanceSagas(Player active)
     {
         // CR 714.3b. All of these placements precede priority and trigger ordering.
+        using var change = Fx.ChangeTogether(active);
         foreach (var permanent in active.Zones.Battlefield.GetCards().OfType<Permanent>().ToList())
         {
             if (permanent.SagaState?.FinalChapter > 0 && CurrentTypes.HasSubtype(permanent, CardSubtype.Saga))
@@ -1570,6 +1571,7 @@ public sealed class TurnDriver
         // 1. Discarding to the maximum hand size (CR 514.1) is done first, by
         // DiscardToMaximumHandSizeAsync, because the active player chooses.
 
+        using var change = _continuousEffects?.ChangeTogether();
         // 2. Remove damage from creatures.
         //    Also drop any remaining regeneration shields (CR 701.15a /
         //    CR 514.2 — shields are "until end of turn"). Done in the

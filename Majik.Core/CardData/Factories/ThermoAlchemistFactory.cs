@@ -131,9 +131,12 @@ public static class ThermoAlchemistFactory
                 // build and made the burn INERT in real games (resolver-null
                 // bug class; mirrors Stormbreath #2540 / Grist #2549).
                 var controller = abilitySource.Controller ?? owner;
-                foreach (var opp in ContextOpponents.Of(ctx, controller))
+                using (Fx.ChangeTogether(ctx))
                 {
-                    Fx.DealDamageAny(opp, TapBurnAmount);
+                    foreach (var opp in ContextOpponents.Of(ctx, controller))
+                    {
+                        Fx.DealDamageAny(opp, TapBurnAmount);
+                    }
                 }
                 return ValueTask.CompletedTask;
             });

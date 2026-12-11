@@ -154,12 +154,15 @@ public static class GlintHornBuccaneerFactory
                 // prod build and make the ping INERT in real games (resolver-null
                 // bug class; mirrors Marauding Blight-Priest / Hired Claw).
                 var controller = ctx.You(card);
-                foreach (var opp in ContextOpponents.Of(ctx, controller))
+                using (Fx.ChangeTogether(ctx))
                 {
-                    // CR 119.3 — Fx.DealDamage routes Player → Player.LoseLife
-                    // (CR 119.8). No nonland gate (CR 701.8 — "discard a card"
-                    // counts every card type).
-                    Fx.DealDamage(opp, DamagePerOpponent);
+                    foreach (var opp in ContextOpponents.Of(ctx, controller))
+                    {
+                        // CR 119.3 — Fx.DealDamage routes Player → Player.LoseLife
+                        // (CR 119.8). No nonland gate (CR 701.8 — "discard a card"
+                        // counts every card type).
+                        Fx.DealDamage(opp, DamagePerOpponent);
+                    }
                 }
                 return ValueTask.CompletedTask;
             });

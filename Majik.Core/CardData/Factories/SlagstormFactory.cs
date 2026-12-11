@@ -145,6 +145,7 @@ public static class SlagstormFactory
             // SBAs (CR 704.5f) move lethal-damaged creatures to graveyards
             // on the next priority pass.
             var seen = new HashSet<Permanent>();
+            using var change = Fx.ChangeTogether(allPlayers);
             foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
             {
                 foreach (var c in pl.Zones.Battlefield.GetCards().Creatures().ToList())
@@ -165,6 +166,7 @@ public static class SlagstormFactory
             // including the caster. CR 119.3 — damage to a player causes
             // that much life loss; Fx.DealDamage routes a Player through
             // Player.LoseLife.
+            using var change = Fx.ChangeTogether(allPlayers);
             foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
             {
                 Fx.DealDamage(pl, Damage);

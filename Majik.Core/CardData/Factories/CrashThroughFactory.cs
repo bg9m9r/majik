@@ -97,15 +97,18 @@ public static class CrashThroughFactory
                         // ActiveEffects service is used when a shared
                         // continuous-effects service was not supplied (mirrors
                         // BorosCharmFactory / TemurBattleRageFactory).
-                        foreach (var creature in caster.Zones.Battlefield
-                            .GetCards()
-                            .Creatures()
-                            .ToList())
+                        using (Fx.ChangeTogether(continuousEffects ?? caster.Game?.Services.Effects))
                         {
-                            var svc = continuousEffects ?? creature.ActiveEffects;
-                            if (svc == null) continue;
-                            svc.Register(
-                                AbilityEffects.GrantUntilEndOfTurn(creature, GrantedTrample));
+                            foreach (var creature in caster.Zones.Battlefield
+                                .GetCards()
+                                .Creatures()
+                                .ToList())
+                            {
+                                var svc = continuousEffects ?? creature.ActiveEffects;
+                                if (svc == null) continue;
+                                svc.Register(
+                                    AbilityEffects.GrantUntilEndOfTurn(creature, GrantedTrample));
+                            }
                         }
 
                         // CR 608.2e step 2 — cantrip rider: draw a card.

@@ -176,12 +176,15 @@ public static class SuppressionRayFactory
                             // snapshot so already-tapped creatures stay
                             // ineligible for a stun counter.
                             var tappedThisWay = new List<Creature>();
-                            foreach (var creature in victim.Zones.Battlefield
-                                         .GetCards().OfType<Creature>().ToList())
+                            using (Fx.ChangeTogether(ctx))
                             {
-                                if (creature.IsTapped) continue;
-                                Fx.Tap(creature, caster);
-                                tappedThisWay.Add(creature);
+                                foreach (var creature in victim.Zones.Battlefield
+                                             .GetCards().OfType<Creature>().ToList())
+                                {
+                                    if (creature.IsTapped) continue;
+                                    Fx.Tap(creature, caster);
+                                    tappedThisWay.Add(creature);
+                                }
                             }
 
                             // "You may pay any amount of {E}. If you do, choose
@@ -235,6 +238,7 @@ public static class SuppressionRayFactory
                             // creature. The untap-step replacement in
                             // TurnDriver consumes one counter instead of
                             // untapping.
+                            using var change = Fx.ChangeTogether(ctx);
                             foreach (var creature in chosenCreatures)
                             {
                                 CountersService.Add(creature, CounterType.Stun, 1);

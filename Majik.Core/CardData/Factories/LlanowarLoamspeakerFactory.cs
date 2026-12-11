@@ -119,6 +119,7 @@ public static class LlanowarLoamspeakerFactory
 
                 var controller = abilitySource.Controller ?? owner;
 
+                using var change = Fx.ChangeTogether(continuousEffectsInPlay);
                 foreach (var land in candidates)
                 {
                     if (land == null) continue;

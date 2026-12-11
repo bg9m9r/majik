@@ -291,7 +291,8 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
     public override bool IsActive() =>
         _def.Duration == DurationDef.UntilYouLoseControl
             ? StillUnderControl()
-            : (!_whileOnBattlefield || _anchor!.Zone == ZoneType.Battlefield) && (Condition?.Holds() ?? true);
+            : (!_whileOnBattlefield || _anchor!.Zone == ZoneType.Battlefield) && (Condition is not { } duration
+                || (_service is null ? duration.Holds(_anchor?.ActiveEffects) : !duration.Ended));
 
     /// <summary>"Until you lose control of it": over once another player controls
     /// the object, even if control comes back. The effect is created while the

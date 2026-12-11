@@ -118,6 +118,7 @@ public static class CauldronOfSoulsFactory
                 if (tapAbility == null) return;
                 if (tapAbility.ChosenTargets.Count == 0) return;
 
+                using var change = Majik.Core.Primitives.Fx.ChangeTogether(tapAbility.ChosenTargets[0].FirstOrDefault());
                 foreach (var raw in tapAbility.ChosenTargets[0])
                 {
                     if (raw is not Permanent target || !target.IsEffectivelyCreature()) continue;

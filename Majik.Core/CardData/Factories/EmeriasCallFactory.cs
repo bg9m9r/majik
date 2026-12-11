@@ -210,6 +210,7 @@ public static class EmeriasCallFactory
     {
         if (continuousEffects == null) return;
 
+        using var change = Majik.Core.Primitives.Fx.ChangeTogether(continuousEffects);
         foreach (var creature in caster.Zones.Battlefield
             .GetCards()
             .Creatures()

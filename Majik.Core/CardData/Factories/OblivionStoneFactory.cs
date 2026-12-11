@@ -134,17 +134,20 @@ public static class OblivionStoneFactory
                 var players = ctx.Game?.AllPlayers
                     ?? (IReadOnlyList<Player>)new[] { owner };
 
-                foreach (var p in ApnapOrdering.PlayersThisTurn(players))
+                using (Fx.ChangeTogether(ctx))
                 {
-                    foreach (var perm in p.Zones.Battlefield.GetCards()
-                                 .OfType<Permanent>()
-                                 .ToList())
+                    foreach (var p in ApnapOrdering.PlayersThisTurn(players))
                     {
-                        if (perm.HasType(CardType.Land)) continue;
-                        // CR 121 — counters are markers, not a stacking
-                        // resource for this card. Skip if already marked.
-                        if (perm.Counters.Count(CounterType.Fate) > 0) continue;
-                        CountersService.Add(perm, CounterType.Fate, 1);
+                        foreach (var perm in p.Zones.Battlefield.GetCards()
+                                     .OfType<Permanent>()
+                                     .ToList())
+                        {
+                            if (perm.HasType(CardType.Land)) continue;
+                            // CR 121 — counters are markers, not a stacking
+                            // resource for this card. Skip if already marked.
+                            if (perm.Counters.Count(CounterType.Fate) > 0) continue;
+                            CountersService.Add(perm, CounterType.Fate, 1);
+                        }
                     }
                 }
 
@@ -217,6 +220,7 @@ public static class OblivionStoneFactory
 
                 // Counter-clear pass — every permanent on every scanned
                 // battlefield drops its Fate counters.
+                using var change = Fx.ChangeTogether(ctx);
                 foreach (var p in players)
                 {
                     foreach (var perm in p.Zones.Battlefield.GetCards()

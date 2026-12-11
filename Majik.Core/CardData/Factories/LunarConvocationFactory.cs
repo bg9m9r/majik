@@ -54,9 +54,12 @@ public static class LunarConvocationFactory
             {
                 var controller = ctx.You(abilitySource);
 
-                foreach (var opp in ContextOpponents.Of(ctx, controller))
+                using (Fx.ChangeTogether(ctx))
                 {
-                    Fx.LoseLife(opp, DrainAmount);
+                    foreach (var opp in ContextOpponents.Of(ctx, controller))
+                    {
+                        Fx.LoseLife(opp, DrainAmount);
+                    }
                 }
                 return ValueTask.CompletedTask;
             });

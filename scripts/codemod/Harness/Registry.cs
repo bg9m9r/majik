@@ -12,5 +12,6 @@ public static class Registry
         new LibraryAction(),
         new SelectBuiltBackFace(),
         new AwaitedDeparture(),
+        new SimultaneousWrites(),
     ];
 }

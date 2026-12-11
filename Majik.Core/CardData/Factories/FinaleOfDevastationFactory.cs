@@ -259,6 +259,7 @@ public static class FinaleOfDevastationFactory
             .Creatures()
             .ToList();
 
+        using var change = Majik.Core.Primitives.Fx.ChangeTogether(controller);
         foreach (var creature in creatures)
         {
             // Shape-only safety — without a live ContinuousEffectsService the

@@ -141,6 +141,7 @@ public static class AjaniNacatlPariahFactory
     private static LoyaltyAbility PlusTwo(Creature card) =>
         new(card, +2, (ResolutionContext rc) =>
         {
+            using var change = Fx.ChangeTogether(rc);
             foreach (var cat in PermanentsOf(rc.Controller)
                 .Where(p => CurrentTypes.HasSubtype(p, CardSubtype.Cat)))
             {
@@ -181,8 +182,11 @@ public static class AjaniNacatlPariahFactory
                     // CR 603.4 — the "if" is checked again on resolution.
                     if (!ControlsOtherRedPermanent(rc.Controller, card)) return ValueTask.CompletedTask;
                     var creatures = PermanentsOf(rc.Controller).Count(p => p.IsEffectivelyCreature());
-                    foreach (var target in rc.ChosenTargets.SelectMany(slot => slot))
-                        Fx.DealDamageFrom(card, target, creatures);
+                    using (Fx.ChangeTogether(rc))
+                    {
+                        foreach (var target in rc.ChosenTargets.SelectMany(slot => slot))
+                            Fx.DealDamageFrom(card, target, creatures);
+                    }
                     return ValueTask.CompletedTask;
                 }),
             },

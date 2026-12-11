@@ -108,6 +108,7 @@ public static class TerrorTideFactory
                         return;
                     }
 
+                    using var change = Majik.Core.Primitives.Fx.ChangeTogether(caster);
                     foreach (var pl in allPlayers)
                     {
                         foreach (var c in pl.Zones.Battlefield.GetCards().Creatures().ToList())

@@ -73,6 +73,7 @@ public static class FlameRiftFactory
                 // CR 109.5 / CR 700 — "each player" reaches every player.
                 // Snapshot to a list before applying so any same-step side
                 // effects don't disturb the enumeration.
+                using var change = Fx.ChangeTogether(allPlayers);
                 foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers).ToList())
                 {
                     Fx.DealDamageAny(pl, Damage);

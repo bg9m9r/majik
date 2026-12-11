@@ -1,0 +1,10 @@
+using Majik.Core.Effects;
+
+class Instruction
+{
+    void Apply(ContinuousEffectsService effects, object[] cards)
+    {
+        using var change = Majik.Core.Primitives.Fx.ChangeTogether(effects);
+        foreach (var card in cards) effects.Register(card);
+    }
+}

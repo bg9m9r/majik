@@ -90,6 +90,7 @@ public static class FlameSweepFactory
                 // priority pass and move lethal-damaged creatures to
                 // graveyards.
                 var seen = new HashSet<Permanent>();
+                using var change = Majik.Core.Primitives.Fx.ChangeTogether(you);
                 foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                 {
                     foreach (var c in pl.Zones.Battlefield.GetCards().Creatures().ToList())

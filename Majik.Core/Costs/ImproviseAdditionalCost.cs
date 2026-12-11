@@ -131,9 +131,12 @@ public sealed class ImproviseAdditionalCost : IPaysPartOfTotal
     {
         if (!CanPay(caster)) return false;
 
-        foreach (var a in Chosen)
+        using (Majik.Core.Primitives.Fx.ChangeTogether(caster))
         {
-            Majik.Core.Primitives.Fx.Tap(a, caster, asCost: true);
+            foreach (var a in Chosen)
+            {
+                Majik.Core.Primitives.Fx.Tap(a, caster, asCost: true);
+            }
         }
 
         return true;

@@ -82,6 +82,7 @@ internal static class AttackDeclaring
 
         combat.DeclareAttackers(attacking);
         context.ReleaseHeld();
+        using var change = Majik.Core.Primitives.Fx.ChangeTogether(context.Effects);
         foreach (var attack in attacking)
         {
             if (!CombatAbilities.HasVigilance(attack.Attacker))

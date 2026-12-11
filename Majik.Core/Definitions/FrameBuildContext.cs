@@ -117,9 +117,11 @@ public sealed class FrameBuildContext
         WhileOnBattlefield(() =>
         {
             var effects = build((Permanent)Card);
+            using var change = Majik.Core.Primitives.Fx.ChangeTogether(Build.Services.Effects);
             foreach (var effect in effects) Build.Services.Effects.Register(effect);
             return () =>
             {
+                using var removal = Build.Services.Effects.ChangeTogether();
                 foreach (var effect in effects) Build.Services.Effects.Unregister(effect);
             };
         }, frame);

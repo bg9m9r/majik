@@ -239,6 +239,7 @@ public static class LathlissDragonQueenFactory
                     .Where(c => c.HasSubtype(CardSubtype.Dragon))
                     .ToList();
 
+                using var change = Majik.Core.Primitives.Fx.ChangeTogether(controller);
                 foreach (var dragon in dragons)
                 {
                     // Shape-only safety — without a live ContinuousEffectsService

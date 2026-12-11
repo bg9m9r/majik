@@ -663,6 +663,8 @@ public partial class Card : ICard
         // CR 611.3a / 400.7 — what the card registered while on the
         // battlefield is undone as it leaves and made as it enters.
         if (!deferEntryNotification && previousZone != value) NotifyZoneChange(previousZone, value);
+        if (previousZone != value && (previousZone == ZoneType.Battlefield || value == ZoneType.Battlefield))
+            (this as Permanent)?.ActiveEffects?.EndFailedDurations();
     }
 
     internal void NotifyZoneChange(ZoneType from, ZoneType to)

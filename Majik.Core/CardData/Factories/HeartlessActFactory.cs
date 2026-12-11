@@ -230,6 +230,7 @@ public static class HeartlessActFactory
                 .Select(kvp => kvp.Key)
                 .ToList();
 
+            using var change = Majik.Core.Primitives.Fx.ChangeTogether(target);
             foreach (var type in present)
             {
                 if (remaining <= 0) break;

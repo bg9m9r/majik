@@ -46,6 +46,7 @@ public abstract partial record EffectDef
                 throw new NotSupportedException($"A {Duration.GetType().Name} duration is not supported.");
             var power = Power.Evaluate(context);
             var toughness = Toughness.Evaluate(context);
+            using var change = (context.Source?.ActiveEffects ?? context.Controller.Game?.Services.Effects)?.ChangeTogether();
             foreach (var affected in group)
             {
                 if (Affecting.Permanent(affected, Who) is not { } creature) continue;

@@ -212,6 +212,7 @@ public static class SimicCharmFactory
             // CR 702.11b / 613.1f / 611.2c — grant Hexproof until end of turn to
             // every permanent the caster controls as it resolves, of every type
             // (#5299).
+            using var change = Majik.Core.Primitives.Fx.ChangeTogether(continuousEffectsInPlay);
             foreach (var permanent in caster.Zones.Battlefield
                 .GetCards()
                 .OfType<Permanent>()

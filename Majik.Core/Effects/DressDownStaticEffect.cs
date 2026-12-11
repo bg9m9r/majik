@@ -120,6 +120,7 @@ public sealed class DressDownStaticEffect
         if (shouldBeActive && !IsActive)
         {
             // Snapshot the creature pool at ETB time (CR 613.6 candidate set).
+            using var change = Majik.Core.Primitives.Fx.ChangeTogether(_effects);
             var pool = _creaturePoolSource().ToList();
 
             // Layer 6 — ability-removing effect (CR 613.6). One instance
@@ -150,6 +151,7 @@ public sealed class DressDownStaticEffect
 
     private void Unregister()
     {
+        using var change = Majik.Core.Primitives.Fx.ChangeTogether(_effects);
         foreach (var strip in _loseAbilities)
         {
             _effects.Unregister(strip);

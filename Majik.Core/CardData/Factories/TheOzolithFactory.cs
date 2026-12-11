@@ -269,6 +269,7 @@ public static class TheOzolithFactory
             .Select(kv => (kv.Key, kv.Value))
             .ToList();
 
+        using var change = Majik.Core.Primitives.Fx.ChangeTogether(to);
         foreach (var (type, amount) in snapshot)
         {
             CountersService.Add(to, type, amount, replacements, eventBus);

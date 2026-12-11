@@ -118,6 +118,7 @@ public static class InspiringCallFactory
                     // CR 702.12 / CR 613.1f Layer 6 — grant indestructible
                     // until end of turn (CR 514.2 cleanup expiry) to exactly
                     // those creatures.
+                    using var change = Fx.ChangeTogether(caster);
                     foreach (var creature in qualifying)
                     {
                         creature.ActiveEffects?.Register(

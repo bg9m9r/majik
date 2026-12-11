@@ -277,6 +277,7 @@ public static class DecreeOfPainFactory
                 $"{CardName}: all creatures {CyclePumpAmount:+#;-#;0}/{CyclePumpAmount:+#;-#;0} EOT",
                 () =>
                 {
+                    using var change = Majik.Core.Primitives.Fx.ChangeTogether(allPlayers);
                     foreach (var pl in allPlayers)
                     {
                         foreach (var c in pl.Zones.Battlefield.GetCards().Creatures())

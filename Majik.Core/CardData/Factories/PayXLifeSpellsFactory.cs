@@ -77,6 +77,7 @@ public static class PayXLifeSpellsFactory
                 new Effect($"{BondOfAgony}: each other player loses {x} life", () =>
                 {
                     if (x <= 0) return;
+                    using var change = Fx.ChangeTogether(ctx.Caster);
                     foreach (var pl in ApnapOrdering.PlayersThisTurn(players).Where(pl => !ReferenceEquals(pl, ctx.Caster))) Fx.LoseLife(pl, x);
                 }),
             },

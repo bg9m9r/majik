@@ -96,9 +96,12 @@ public static class HeartfireHeroFactory
             {
                 var power = ctx.SourceView(card).Power;
                 if (power <= 0) return ValueTask.CompletedTask;
-                foreach (var opponent in ContextOpponents.Of(ctx, ctx.You(card)))
+                using (Fx.ChangeTogether(ctx))
                 {
-                    Fx.DealDamageAny(opponent, power, card);
+                    foreach (var opponent in ContextOpponents.Of(ctx, ctx.You(card)))
+                    {
+                        Fx.DealDamageAny(opponent, power, card);
+                    }
                 }
                 return ValueTask.CompletedTask;
             });

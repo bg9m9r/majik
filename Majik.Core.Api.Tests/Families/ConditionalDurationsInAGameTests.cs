@@ -292,6 +292,121 @@ public sealed class ConditionalDurationsInAGameTests
         target.Controller.Should().BeSameAs(receiving, "both powers increased in the same instruction");
     }
 
+    private static DurationDef.Conditional WhileNoStronger => new(Seq.Of(
+        new DurationCondition(DurationObject.Affected, DurationState.PowerAtMostOther)));
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AllComparisonsReadTheSameBoardBeforeAnyPumpEnds(bool pumpFirst)
+    {
+        using var game = new TestGame();
+        var ruler = game.Place(game.Alice, new Creature("Ruler", "{2}", 3, 3));
+        var target = (Permanent)game.Place(game.Bob, "Grizzly Bears");
+        var pump = PtEffects.Pump(target, 1, 0, WhileNoStronger, ruler, game.Alice);
+        var control = ControlEffects.GainWhile(target, game.Alice, ruler, WhileNoStronger);
+        var layers = game.Services.Effects;
+        layers.Register(pumpFirst ? pump : control);
+        layers.Register(pumpFirst ? control : pump);
+        target.GetEffectivePower().Should().Be(3);
+        target.Controller.Should().BeSameAs(game.Alice);
+
+        layers.Register(PtEffects.PumpUntilEndOfTurn(ruler, -1, 0));
+        target.GetEffectivePower().Should().Be(2);
+        target.Controller.Should().BeSameAs(game.Bob, "both conditions failed at 3 > 2");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void EndingTheSourcesPumpCausesAnotherExpiry(bool simulate)
+    {
+        using var game = new TestGame();
+        var ruler = (Permanent)game.Place(game.Alice, "Grizzly Bears");
+        var target = (Permanent)game.Place(game.Bob, "Grizzly Bears");
+        var sensor = game.Place(game.Alice, new Creature("Sensor", "{2}", 3, 3));
+        var layers = game.Services.Effects;
+        layers.Register(PtEffects.Pump(ruler, 1, 0, WhileNoStronger, sensor, game.Alice));
+        layers.Register(PtEffects.Pump(target, 1, 0, WhileNoStronger, ruler, game.Alice));
+        layers.Register(ControlEffects.GainWhile(target, game.Alice, ruler, WhileNoStronger));
+        target.Controller.Should().BeSameAs(game.Alice);
+        var copy = simulate ? GameStateCloner.Clone(game.Players) : null;
+        if (copy != null)
+        {
+            layers = copy.Effects!;
+            target = (Permanent)copy.CardMap[target.InstanceId];
+            ruler = (Permanent)copy.CardMap[ruler.InstanceId];
+            sensor = (Creature)copy.CardMap[sensor.InstanceId];
+        }
+        layers.Register(PtEffects.PumpUntilEndOfTurn(sensor, -1, 0));
+        ruler.GetEffectivePower().Should().Be(2);
+        target.GetEffectivePower().Should().Be(2);
+        target.Controller.Should().BeSameAs(copy?.PlayerFor(game.Bob) ?? game.Bob, "losing the pump caused the second expiry");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ProliferatingBothPermanentsPreservesControl(bool simulate)
+    {
+        using var game = new TestGame();
+        var ruler = (Permanent)game.Place(game.Alice, "Grizzly Bears");
+        var target = (Permanent)game.Place(game.Bob, "Grizzly Bears");
+        Services.CountersService.Add(ruler, CounterType.PlusOnePlusOne);
+        Services.CountersService.Add(target, CounterType.PlusOnePlusOne);
+        game.Services.Effects.Register(ControlEffects.GainWhile(target, game.Alice, ruler, WhileNoStronger));
+        var copy = simulate ? GameStateCloner.Clone(game.Players) : null;
+        var first = copy == null ? target : (Permanent)copy.CardMap[target.InstanceId];
+        var second = copy == null ? ruler : (Permanent)copy.CardMap[ruler.InstanceId];
+        Proliferate.Apply([first, second], null);
+        first.GetEffectivePower().Should().Be(4);
+        second.GetEffectivePower().Should().Be(4);
+        first.Controller.Should().BeSameAs(second.Controller);
+        if (simulate) target.GetEffectivePower().Should().Be(3);
+    }
+
+    [Fact]
+    public async Task GroupUntapFinishesBothUntapsBeforeTheControlDurationEnds()
+    {
+        using var game = new TestGame();
+        var source = (Permanent)game.Place(game.Alice, "Grizzly Bears");
+        var target = (Permanent)game.Place(game.Bob, "Grizzly Bears");
+        Fx.Tap(source, game.Alice);
+        Fx.Tap(target, game.Bob);
+        game.Services.Effects.Register(ControlEffects.GainWhile(target, game.Alice, source, WhileTapped));
+        bool? targetTappedAtExpiry = null;
+        game.Services.EventBus.Subscribe<Events.ContinuousEffectRemovedEvent>(_ => targetTappedAtExpiry = target.IsTapped);
+        var spell = new CardData.SpellTemplates.Templates.Misc.UntapAllYourCreaturesTemplate().TryBind(
+            new CardData.SpellTemplates.SpellBindContext(new CardEntity { OracleText = "Untap all creatures you control." },
+                game.Alice, value => value, game.Services.Effects, game.Services.Stack))!;
+        var instruction = spell.EffectFactory(new Game.ChosenSpellParams(null, null, [], Payments.PaymentPlan.Empty)).Single();
+        game.PushSpell(game.Alice, new Sorcery("Untap creatures", "{G}"), instruction);
+        await game.ResolveAsync();
+        targetTappedAtExpiry.Should().Be(false);
+        target.Controller.Should().BeSameAs(game.Bob);
+    }
+
+    [Fact]
+    public async Task SeparatePumpsInOneAbilityDoEndControlBetweenInstructions()
+    {
+        using var game = new TestGame();
+        var source = (Permanent)game.Place(game.Alice, "Grizzly Bears");
+        var target = (Permanent)game.Place(game.Bob, "Grizzly Bears");
+        game.Services.Effects.Register(ControlEffects.GainWhile(target, game.Alice, source, WhileNoStronger));
+        var one = new QuantityDef.Fixed(1);
+        var steps = new EffectDef.Sequence(Seq.Of(
+            EffectDef.Pump(new Affected.Target(0), one, one),
+            EffectDef.Pump(new Affected.ThisObject(), one, one)));
+        var activation = new ActivatedAbilityDef(Seq<CostDef>.Empty, Seq.Of(TargetSpec.Target("target creature")),
+            steps, TimingDef.AnyTime);
+        activation.Materialize(new FrameBuildContext(source, new CardBuildContext(game.Alice, null, game.Services), 0));
+        (await game.ActivateAsync(game.Alice, source.Abilities.OfType<IActivatedAbility>().Single(), target)).Should().BeTrue();
+        await game.ResolveAsync();
+        target.GetEffectivePower().Should().Be(3);
+        source.GetEffectivePower().Should().Be(3);
+        target.Controller.Should().BeSameAs(game.Bob);
+    }
+
     [Fact]
     public async Task SimulatedGameObservesItsOwnSourceAndAffectedObject()
     {
@@ -327,7 +442,13 @@ public sealed class ConditionalDurationsInAGameTests
             var player = facade.Seats[0];
             var source = new Creature("Duration source", "{1}", 2, 2);
             facade.Place(player, source, ZoneType.Battlefield);
-            AddBoost(player.Game!, player, source);
+            var other = facade.Seats[1];
+            var ruler = new Creature("Comparison source", "{2}", 2, 2);
+            var target = new Creature("Borrowed creature", "{2}", 2, 2);
+            facade.Place(other, ruler, ZoneType.Battlefield);
+            facade.Place(other, target, ZoneType.Battlefield);
+            player.Game!.Services.Effects.Register(ControlEffects.GainWhile(target, player, ruler, WhileNoStronger));
+            AddBoost(player.Game, player, source, all: true);
             source.AddAbility(new ActivatedAbility(source, player,
                 effects: [new Effect("Untap this creature", () => Fx.Untap(source))],
                 canActivateCheck: () => source.IsTapped));
@@ -338,7 +459,7 @@ public sealed class ConditionalDurationsInAGameTests
         var prompts = Channel.CreateUnbounded<PromptDto>();
         using var subscription = game.SubscribePrompts(p => prompts.Writer.TryWrite(p));
         await game.StartFullGameAsync(firstPlayerSlot: 0, rng: new GameRandom(19)).WaitAsync(HangGuard.Bound);
-        var source = game.Seats[0].Zones.Battlefield.GetCards().OfType<Permanent>().Single();
+        var source = game.Seats[0].Zones.Battlefield.GetCards().OfType<Permanent>().Single(c => c.Name == "Duration source");
         var activated = false;
         var untapActivated = false;
         while (true)
@@ -364,7 +485,9 @@ public sealed class ConditionalDurationsInAGameTests
 
         var snapshot = JsonSerializer.Deserialize<GameSnapshot>(JsonSerializer.Serialize(game.SaveSnapshot()))!;
         using var restored = await GameFacade.FromSnapshot(snapshot, Position).WaitAsync(HangGuard.Bound);
-        var restoredSource = restored.Seats[0].Zones.Battlefield.GetCards().OfType<Permanent>().Single();
+        restored.Seats[0].Zones.Battlefield.GetCards().Should().Contain(c => c.Name == "Borrowed creature",
+            "replaying the group pump preserves the power comparison, including after the pump expires");
+        var restoredSource = restored.Seats[0].Zones.Battlefield.GetCards().OfType<Permanent>().Single(c => c.Name == "Duration source");
         restoredSource.IsTapped.Should().Be(!expireBeforeSave);
         if (expireBeforeSave)
         {

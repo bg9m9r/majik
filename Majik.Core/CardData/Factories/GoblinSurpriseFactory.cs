@@ -180,6 +180,7 @@ public static class GoblinSurpriseFactory
                     .Creatures()
                     .ToList();
 
+                using var change = Majik.Core.Primitives.Fx.ChangeTogether(caster);
                 foreach (var creature in creatures)
                 {
                     // Shape-only safety — without a live

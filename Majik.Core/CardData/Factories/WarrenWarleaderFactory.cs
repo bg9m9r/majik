@@ -241,6 +241,7 @@ public static class WarrenWarleaderFactory
     {
         if (combat == null) return;
 
+        using var change = Majik.Core.Primitives.Fx.ChangeTogether(controller);
         foreach (var atk in combat.AttackingCreatures())
         {
             // CR 508 — Attacker.Creature is Permanent-typed (animated manlands

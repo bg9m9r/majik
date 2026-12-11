@@ -106,6 +106,7 @@ public static class SurgeOfSalvationFactory
         //    the Hexproof keyword for the turn.
         if (continuousEffects != null)
         {
+            using var change = Majik.Core.Primitives.Fx.ChangeTogether(continuousEffects);
             continuousEffects.Register(
                 RuleEffects.PlayersHaveHexproofThisTurn(new[] { caster }));
 

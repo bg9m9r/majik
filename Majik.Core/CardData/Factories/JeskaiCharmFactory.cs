@@ -274,6 +274,7 @@ public static class JeskaiCharmFactory
             // CR 613.7c (Layer 7c +1/+1) + CR 702.15 / 613.1f (Layer 6
             // lifelink grant) until end of turn (CR 514.2) to every creature
             // the caster controls on the battlefield.
+            using var change = Fx.ChangeTogether(continuousEffectsInPlay);
             foreach (var creature in caster.Zones.Battlefield
                 .GetCards()
                 .Creatures()

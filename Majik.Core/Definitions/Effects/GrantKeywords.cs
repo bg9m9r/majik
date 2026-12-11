@@ -40,6 +40,7 @@ public abstract partial record EffectDef
         {
             if (Duration != DurationDef.UntilEndOfTurn && Duration is not DurationDef.Conditional)
                 throw new NotSupportedException($"A {Duration.GetType().Name} duration is not supported.");
+            using var change = (context.Source?.ActiveEffects ?? context.Controller.Game?.Services.Effects)?.ChangeTogether();
             foreach (var affected in group)
             {
                 if (Affecting.Permanent(affected, Who) is not { } creature) continue;

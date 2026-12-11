@@ -112,6 +112,7 @@ public static class ThaliaLieutenantFactory
                     .Where(c => c.HasSubtype(CardSubtype.Human) && !ReferenceEquals(c, abilitySource))
                     .ToList();
 
+                using var change = Majik.Core.Primitives.Fx.ChangeTogether(rc);
                 foreach (var human in humans)
                 {
                     CountersService.Add(human, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements));

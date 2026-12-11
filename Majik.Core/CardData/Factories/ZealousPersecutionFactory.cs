@@ -112,6 +112,7 @@ public static class ZealousPersecutionFactory
                     // to 0 toughness) don't disturb enumeration. CR 109.5 —
                     // the controller's side is "you"; every other player is
                     // "your opponents" (CR 102.1).
+                    using var change = Majik.Core.Primitives.Fx.ChangeTogether(controller);
                     foreach (var pl in allPlayers)
                     {
                         var isController = ReferenceEquals(pl, controller);

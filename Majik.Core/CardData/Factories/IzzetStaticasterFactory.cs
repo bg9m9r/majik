@@ -155,11 +155,14 @@ public static class IzzetStaticasterFactory
                 // the target (copy effect overwrites the Layer-1 name slot) is
                 // counted, not just printed-name twins.
                 var allCreatures = allCreaturesResolver();
-                foreach (var other in allCreatures)
+                using (Majik.Core.Primitives.Fx.ChangeTogether(ctx))
                 {
-                    if (ReferenceEquals(other, targetCreature)) continue;
-                    if (!CardNames.Shared(targetCreature, other)) continue;
-                    Majik.Core.Primitives.Fx.DealDamage(other, 1);
+                    foreach (var other in allCreatures)
+                    {
+                        if (ReferenceEquals(other, targetCreature)) continue;
+                        if (!CardNames.Shared(targetCreature, other)) continue;
+                        Majik.Core.Primitives.Fx.DealDamage(other, 1);
+                    }
                 }
 
                 return ValueTask.CompletedTask;

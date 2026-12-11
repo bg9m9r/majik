@@ -24,12 +24,12 @@ internal sealed class BoundDuration(
             || DurationHistory.Of(_source?.Current) is not { } now || announced.Allows(definition, start, now);
     }
 
-    public void Observe(ContinuousEffectsService service) => Ended |= !Holds(service);
+    public void End() => Ended = true;
 
     // CR 732.1: a rolled-back action never changed the condition.
     public void Resume() => Ended = false;
 
-    public bool Holds(ContinuousEffectsService? powerReader = null)
+    public bool Holds(ContinuousEffectsService? powerReader)
     {
         if (Ended) return false;
         for (var i = 0; i < definition.Conditions.Length; i++)
@@ -39,7 +39,7 @@ internal sealed class BoundDuration(
             if (tracked?.Current is not { Zone: ZoneType.Battlefield } card) return false;
             if (term.State == DurationState.Tapped && card is not Permanent { IsTapped: true }) return false;
             if (term.State == DurationState.ControlledByYou && (you is null || card.Controller != you)) return false;
-            if (powerReader is not null && term.State == DurationState.PowerAtMostOther)
+            if (powerReader != null && term.State == DurationState.PowerAtMostOther)
             {
                 var other = term.Object == DurationObject.Source ? _affected : _source;
                 if (card is not Permanent left || other?.Current is not Permanent { Zone: ZoneType.Battlefield } right

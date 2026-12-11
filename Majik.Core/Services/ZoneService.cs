@@ -23,6 +23,7 @@ public partial class ZoneService
 {
     private readonly IEventBus? _eventBus;
     private readonly ReplacementBus? _replacements;
+    internal ContinuousEffectsService? Effects { get; init; }
 
     public ZoneService(IEventBus? eventBus = null, ReplacementBus? replacements = null)
     {
@@ -889,7 +890,11 @@ public partial class ZoneService
             return;
         }
 
-        if (Prepare(move) is { } prepared) AnnounceTogether([Commit(prepared)]);
+        if (Prepare(move) is { } prepared)
+        {
+            using var change = Effects?.ChangeTogether();
+            AnnounceTogether([Commit(prepared)]);
+        }
     }
 
     private static void RestoreSameZone(ICard card, ZoneType fromZone)

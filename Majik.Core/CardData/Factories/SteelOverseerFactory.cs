@@ -117,9 +117,12 @@ public static class SteelOverseerFactory
                 var controller = (ctx.Source as Permanent)?.Controller
                     ?? abilitySource.Controller ?? owner;
 
-                foreach (var target in FindArtifactCreaturesControlled(controller))
+                using (Majik.Core.Primitives.Fx.ChangeTogether(ctx))
                 {
-                    CountersService.Add(target, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(ctx, replacements));
+                    foreach (var target in FindArtifactCreaturesControlled(controller))
+                    {
+                        CountersService.Add(target, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(ctx, replacements));
+                    }
                 }
 
                 return ValueTask.CompletedTask;

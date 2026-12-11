@@ -158,9 +158,12 @@ public static class BastionOfRemembranceFactory
                 // bug class; mirrors Stormbreath #2540 / Grist #2549). The
                 // lifegain side always fires.
                 var controller = ctx.You(abilitySource); // CR 603.10a, 109.5: its controller as it died
-                foreach (var opp in ContextOpponents.Of(ctx, controller))
+                using (Fx.ChangeTogether(ctx))
                 {
-                    Fx.LoseLife(opp, DrainAmount);
+                    foreach (var opp in ContextOpponents.Of(ctx, controller))
+                    {
+                        Fx.LoseLife(opp, DrainAmount);
+                    }
                 }
                 Fx.GainLife(controller, GainAmount);
                 return ValueTask.CompletedTask;

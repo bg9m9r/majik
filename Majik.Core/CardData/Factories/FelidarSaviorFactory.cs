@@ -174,6 +174,7 @@ public static class FelidarSaviorFactory
 
         var controller = card.Controller ?? etbTrigger.Controller;
 
+        using var change = Majik.Core.Primitives.Fx.ChangeTogether(controller);
         foreach (var target in chosen[0])
         {
             if (target is not Permanent creature || !creature.IsEffectivelyCreature()) continue;
