@@ -177,7 +177,7 @@ public sealed partial class AbilityRun
         var built = game.Game.CreateCard(Owner, _cardName!);
         if (built is not Permanent original)
             throw new InvalidOperationException($"{_cardName}: {built.GetType().Name} cannot provide the printed permanent face {_occurrence?.Face}");
-        PlaceOccurrence(original);
+        PlaceOccurrence(original).GetAwaiter().GetResult();
         return FinishOccurrence(original, _tree).GetAwaiter().GetResult();
     }
 

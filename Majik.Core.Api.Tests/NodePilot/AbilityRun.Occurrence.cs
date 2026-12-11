@@ -42,7 +42,7 @@ public sealed partial class AbilityRun
         var front = print.Faces[0].Printed;
         var requested = line.Face ?? front.Name;
         if (DayboundNightbound.HasDaybound(source)) Game.Game.DayNight.BecomeDay();
-        PlaceOccurrence(source);
+        await PlaceOccurrence(source);
         source.ClearSummoningSickness();
         if (source.IsTapped) source.Untap();
         if (requested != front.Name) await ReachFace(source, print, requested);
@@ -105,7 +105,7 @@ public sealed partial class AbilityRun
         return source;
     }
 
-    private void PlaceOccurrence(Permanent source)
+    private async Task PlaceOccurrence(Permanent source)
     {
         if (_host is not null && source.GetEffectiveSubtypes().Contains(CardSubtype.Aura))
         {
@@ -119,6 +119,14 @@ public sealed partial class AbilityRun
             foreach (var seat in new[] { Owner, You }.Distinct())
                 Game.Services.Effects.Register(PtEffects.EmblemAnthem(seat, null, power: 0, toughness: 1));
             Game.Services.Zones.PutNewObjectOntoBattlefield(source, Owner);
+        }
+        else if (source.GetEffectiveSubtypes().Contains(CardSubtype.Siege))
+        {
+            // CR 310.11a: its controller chooses a protector as it enters, so the entry is awaited.
+            await Game.Services.Zones.PutNewObjectOntoBattlefieldAsync(source, Owner,
+                new ResolutionContext(Owner, null, Game.Context(Owner), []), Zones.ZoneType.None,
+                entersTapped: false, auraEntry: null, onEntered: _ => { });
+            source.Zone.Should().Be(Zones.ZoneType.Battlefield, "the Siege entered with its protector chosen");
         }
         else Game.Place(Owner, source);
     }
