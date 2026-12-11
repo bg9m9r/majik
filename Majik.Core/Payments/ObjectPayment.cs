@@ -51,7 +51,7 @@ internal static class ObjectPayment
         {
             switch (Cost)
             {
-                case ISacrificeChoiceCost sacrifice:
+                case ISacrificeChoiceCost sacrifice when Intent == BotIntent.Sacrifice:
                     sacrifice.ChoosePermanents(cards?.Cast<Permanent>().ToList() ?? []);
                     break;
                 case IObjectSelectionCost selected:
