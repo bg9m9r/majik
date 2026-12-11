@@ -123,6 +123,22 @@ public sealed class FilteredObjectCostProbeTests
     }
 
     [Fact]
+    public void TwoArtifactsRejectDuplicateNominationBeforeMoving()
+    {
+        using var game = new TestGame();
+        var first = game.Place(game.Alice, new Artifact("Mind Stone", "{2}"));
+        var second = game.Place(game.Alice, new Artifact("Sol Ring", "{1}"));
+        var cost = SacrificeFilteredCost.TwoArtifacts();
+        cost.ChoosePermanents([first, first]);
+
+        Action pay = () => cost.Pay(game.Alice);
+
+        pay.Should().Throw<Majik.Core.Domain.Exceptions.InvalidPlayerActionException>();
+        first.Zone.Should().Be(ZoneType.Battlefield);
+        second.Zone.Should().Be(ZoneType.Battlefield);
+    }
+
+    [Fact]
     public async Task TwoDiscardedCardsLeaveTogether()
     {
         using var game = new TestGame();

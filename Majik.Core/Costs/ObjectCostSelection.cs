@@ -213,10 +213,15 @@ internal sealed class ObjectCostSelection
     {
         ArgumentNullException.ThrowIfNull(payer);
         var candidates = Candidates(payer);
-        var chosen = _chosen.IsDefault ? null : _chosen
-            .Select(reference => candidates.FirstOrDefault(card => card.Ref == reference)).OfType<Card>().ToList();
-        var selected = chosen?.Count == Count ? Complete(payer, chosen, []) : null;
-        if (selected is null && (chosen is null || _fallbackIfInvalid) && (allowDefault || candidates.Count == Count))
+        // Each nominated reference must still identify one distinct eligible object (CR 118.10, 400.7).
+        IReadOnlyList<Card>? selected = null;
+        if (!_chosen.IsDefault && _chosen.Length == Count && _chosen.Distinct().Count() == Count)
+        {
+            var chosen = _chosen.Select(reference => candidates.FirstOrDefault(card => card.Ref == reference))
+                .OfType<Card>().ToList();
+            if (chosen.Count == Count) selected = Complete(payer, chosen, []);
+        }
+        if (selected is null && (_chosen.IsDefault || _fallbackIfInvalid) && (allowDefault || candidates.Count == Count))
             selected = Complete(payer, candidates, []);
         Choose(null);
         if (selected is null)
