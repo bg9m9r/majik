@@ -6,62 +6,29 @@ namespace Majik.Core.Api.Tests.Catalog;
 public sealed class CatalogNodePlanTests
 {
     [Fact]
-    public void MostCommon_PutsPoolDemandFirstAndTargetOneOffsBeforeTheTail()
+    public void OrderUsesPoolFrequencyThenTargetAndKeepsGroupedReadingsTogether()
     {
-        var units = new CatalogNodePlan.Priority[]
-        {
-            new("pool-one-off", 1, 0, 1, false),
-            new("target-one-off", 1, 1, 1, false),
-            new("high-target", 2, 2, 15, true),
-            new("pool-leader", 3, 0, 3, true),
-            new("tie-broken-by-target", 2, 1, 100, true),
-        };
+        var order = CatalogNodePlan.Order([
+            new("pool-one-off", ["g"], 1, 1, 0),
+            new("target-one-off", ["f"], 1, 1, 1),
+            new("target-tie", ["c"], 10, 8, 2),
+            new("less-common", ["e"], 9, 9, 3),
+            new("family", ["a", "b"], 11, 3, 0),
+            new("pool-tie", ["d"], 10, 9, 1),
+        ]);
 
-        Assert.Equal(["pool-leader", "high-target", "tie-broken-by-target", "target-one-off", "pool-one-off"],
-            CatalogNodePlan.MostCommon(units).Select(u => u.Id));
-    }
+        Assert.Equal(["family", "target-tie", "pool-tie", "less-common", "target-one-off", "pool-one-off"],
+            order.Select(s => s.Id));
+        var curve = CatalogNodePlan.Coverage([
+            new(["a", "b"], true, false),
+            new(["c"], true, true),
+            new([], false, false),
+            new(["f"], true, false),
+        ], [[0, 1], [0, 3]], order);
 
-    [Fact]
-    public void Greedy_CreditsJointBlockersAndDeckFirstLeavesKnownHoldsOpen()
-    {
-        var needs = new CatalogSetCoverage.Need[]
-        {
-            new(["shared", "z"], 3, false),
-            new(["shared", "y"], 3, false),
-            new(["solo"], 1, false),
-            new(["held"], 1, true),
-            new([], 0, false),
-        };
-        int[][] decks = [[0, 1], [2], [3]];
-
-        var greedy = CatalogSetCoverage.Greedy(needs, decks);
-        Assert.Equal("shared", greedy.Steps[0].Unit);
-        Assert.Equal((1, 0, 0), greedy.At(1));
-        Assert.Equal((4, 3, 2), greedy.At(greedy.Steps.Count));
-
-        var (deckFirst, focused) = CatalogSetCoverage.DeckFirst(needs, decks);
-        Assert.Equal("solo", deckFirst.Steps[0].Unit);
-        Assert.Equal((2, 1, 1), deckFirst.At(1));
-        Assert.Equal([4, 1, -1], deckFirst.DeckCompletedAt);
-        Assert.Equal(1, focused[^1].HeldCards);
-        Assert.Equal(greedy.At(greedy.Steps.Count), deckFirst.At(deckFirst.Steps.Count));
-
-        var switched = CatalogSetCoverage.Greedy(needs, decks, ["solo"]);
-        Assert.Equal(["solo", "shared"], switched.Steps.Take(2).Select(s => s.Unit));
-    }
-
-    [Fact]
-    public void FrozenPilot_RequiresExactTextAndDoesNotTreatAMixedKeyAsPassed()
-    {
-        var pilot = CatalogPilotSnapshot.Read("fixture",
-            ["header", "One\t1\tCreature\tTap.\tgood", "Two\t2\tLand\tTap.\tbad",
-                "Three\t2\tLand\tTap.\tmixed", "Four\t2\tLand\tTap.\tmixed"],
-            ["header", "bad\t1\tReader refused\t#50", "mixed\t1\tReader refused\t#51"]);
-
-        Assert.True(pilot.Find(new("One", 1, "Tap.", default))!.RoundTripped);
-        Assert.Null(pilot.Find(new("One", 1, "Draw.", default)));
-        Assert.Equal(["#50"], pilot.Find(new("Two", 2, "Tap.", default))!.Issues);
-        Assert.False(pilot.Find(new("Three", 2, "Tap.", default))!.RoundTripped);
-        Assert.Empty(pilot.Find(new("Three", 2, "Tap.", default))!.Issues);
+        Assert.Equal(new(0, 1, 0, 0), curve[0]);
+        Assert.Equal(new(2, 2, 1, 0), curve[1]);
+        Assert.Equal(new(3, 2, 1, 0), curve[2]);
+        Assert.Equal(new(7, 3, 2, 1), curve[^1]);
     }
 }
