@@ -691,7 +691,7 @@ public class Permanent : Card
     internal PermanentState? OnBecameNewObject(
         ZoneType from, ZoneType to, PermanentState? was, int? power, int? toughness,
         IReadOnlyList<Majik.Core.Effects.GrantedTrigger> grantedTriggers,
-        IReadOnlySet<Majik.Core.Abilities.IAbility>? lost)
+        IReadOnlySet<Majik.Core.Abilities.IAbility>? lost, IReadOnlyList<string>? names)
     {
         if (from != ZoneType.Battlefield)
         {
@@ -708,6 +708,7 @@ public class Permanent : Card
         gone.Toughness = toughness;
         gone.GrantedTriggers = grantedTriggers;
         gone.LostAbilities = lost;
+        gone.LeftWithNames = names;
         gone.Counters.OnMutated = null;
         _hasBeenOnTheBattlefield = true;
         // CR 301.5c, 303.4 — no attachment in either direction; state-based
@@ -755,12 +756,13 @@ public class Permanent : Card
     /// <summary>What a permanent was on the pre-event battlefield (CR 603.10a, 608.2h).</summary>
     internal readonly record struct Departure(
         (int? Power, int? Toughness) Body, IReadOnlyList<Effects.GrantedTrigger> Granted, Effects.CopyEffects.Snapshot Copiable,
-        IReadOnlySet<Majik.Core.Abilities.IAbility>? Lost);
+        IReadOnlySet<Majik.Core.Abilities.IAbility>? Lost, IReadOnlyList<string> Names);
 
     private Departure? _heldAsItLeaves;
 
     private Departure ReadDeparture() =>
-        new(CurrentCreatureBody(), GrantedTriggersAsItLeaves(), Effects.CopyEffects.CopiableValuesOf(this), LostAbilitiesNow());
+        new(CurrentCreatureBody(), GrantedTriggersAsItLeaves(), Effects.CopyEffects.CopiableValuesOf(this), LostAbilitiesNow(),
+            CardNames.Of(this));
 
     private IReadOnlySet<Majik.Core.Abilities.IAbility>? LostAbilitiesNow() =>
         CurrentAbilityLoss() is { } loss

@@ -36,8 +36,13 @@ internal interface IDefinedEffect
 /// is being worked out, and the legacy service has no half of it to give
 /// (CR 613.8; the layer engine reads its view so far).</param>
 internal readonly record struct LiveScope(
-    Permanent? Source, Player? You, ContinuousEffectsService? Effects, bool BeforeTypeLayer = false, PermanentState? AttachmentState = null)
+    Permanent? Source, Player? You, ContinuousEffectsService? Effects, bool BeforeTypeLayer = false, PermanentState? AttachmentState = null,
+    bool SourceHasLeft = false)
 {
+    /// <summary>The source's names (CR 201.2a): the ones it left with when the effect is of a source that has gone (CR 608.2h),
+    /// else the ones it has now; none for an effect with no source.</summary>
+    public IReadOnlyList<string> NamesOfSource => AttachmentState?.LeftWithNames ?? (Source is null ? [] : CardNames.Of(Source));
+
     /// <summary>What the source is attached to: the host an effect of a source that has left was given (CR 608.2h), else what it is
     /// attached to now.</summary>
     public Permanent? HostOfSource => AttachmentState is { } state ? state.CurrentHost : Source?.AttachedTo;

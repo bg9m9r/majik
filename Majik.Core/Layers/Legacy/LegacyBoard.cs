@@ -433,6 +433,7 @@ internal static class LegacyBoard
                 IsToken = permanent is { IsToken: true },
                 Attacking = onBattlefield && Entry is null && permanent!.IsAttacking(),
                 Blocking = onBattlefield && Entry is null && permanent!.IsBlocking(),
+                Blocked = onBattlefield && Entry is null && permanent!.IsBlocked(),
                 FaceDown = onBattlefield && permanent!.IsFaceDown,
             };
         }

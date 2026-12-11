@@ -121,6 +121,9 @@ public sealed record BoardObject(
     public bool Attacking { get; init; }
     public bool Blocking { get; init; }
 
+    /// <summary>CR 509.1h — it is a blocked creature.</summary>
+    public bool Blocked { get; init; }
+
     /// <summary>CR 613.2b — face down on the battlefield: no copy effect shows through.</summary>
     public bool FaceDown { get; init; }
 

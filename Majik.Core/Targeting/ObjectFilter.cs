@@ -70,6 +70,22 @@ public abstract record ObjectFilter
     /// <summary>"Attacking" (CR 508.1k).</summary>
     public static ObjectFilter Attacking { get; } = new IsAttackingNow();
 
+    /// <summary>"Blocked" (CR 509.1h): an attacking creature a creature was declared as a blocker for, whatever happened to that
+    /// blocker since.</summary>
+    public static ObjectFilter Blocked { get; } = new IsBlockedNow();
+
+    /// <summary>"Named [name]": one of the object's names now is <paramref name="name"/> (CR 201.2a). An object with no name
+    /// has no name in common with anything.</summary>
+    public static ObjectFilter Named(string name) => new HasName(name);
+
+    /// <summary>"With the same name as it", "it" being the effect's source: they have a name in common now (CR 201.2a), the
+    /// source's last known one once it has left (CR 608.2h). A nameless object shares none.</summary>
+    public static ObjectFilter SharesNameWithSource { get; } = new SharesTheSourcesName();
+
+    /// <summary>"Equipped", "enchanted": something that matches <paramref name="attachment"/> is attached to the object
+    /// (CR 301.5, 303.4).</summary>
+    public static ObjectFilter HasAttached(ObjectFilter attachment) => new WithAttached(attachment);
+
     /// <summary>"During your turn": the active player is the effect's controller.</summary>
     public static ObjectFilter DuringYourTurn { get; } = new InYourTurn();
 
@@ -220,6 +236,47 @@ public abstract record ObjectFilter
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => obj.Blocking;
         internal override CharacteristicSet Reads => CharacteristicSet.None;
     }
+
+    internal sealed record IsBlockedNow : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => obj.Blocked;
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+    }
+
+    internal sealed record HasName(string Name) : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => SameName(now.Name, Name);
+        internal override CharacteristicSet Reads => CharacteristicSet.Name;
+    }
+
+    internal sealed record SharesTheSourcesName : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) =>
+            scope.View.Board.Find(scope.Source) is not null && SameName(now.Name, scope.View[scope.Source].Name);
+
+        internal override CharacteristicSet Reads => CharacteristicSet.Name;
+    }
+
+    internal sealed record WithAttached(ObjectFilter Attachment) : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now)
+        {
+            foreach (var index in scope.View.Board.IndexesIn(ZoneType.Battlefield))
+            {
+                var attached = scope.View.Board.Objects[index];
+                if (attached.AttachedTo == obj.Ref && Attachment.Matches(scope, attached, scope.View.Row(index))) return true;
+            }
+            return false;
+        }
+
+        // What it reads is read of the attachments: an effect that changes one of those may change the answer (CR 613.8a).
+        internal override CharacteristicSet Reads => Attachment.Reads;
+    }
+
+    // CR 201.2a: no name is no name in common.
+    private static bool SameName(string one, string other) =>
+        one.Length > 0 && string.Equals(CardData.CardNameAliases.Resolve(one), CardData.CardNameAliases.Resolve(other),
+            StringComparison.OrdinalIgnoreCase);
 
     internal sealed record ExactPt(int Power, int Toughness) : ObjectFilter
     {

@@ -1,11 +1,12 @@
 using System.Text.RegularExpressions;
 using Majik.Core.CardData;
+using Majik.Core.Cards.Types;
 
 namespace Majik.Core.CardText;
 
 /// <summary>
-/// How a printed line names its own card (line-shape proof design 2.1, "Row"): the card's name, or
-/// "this &lt;one of its own types or subtypes&gt;" (CR 201.5). The catalog uses <see cref="Mark"/> to group equivalent self-references. The grammar
+/// How a printed line names its own card (line-shape proof design 2.1, "Row"): the card's name, a legendary card's shortened
+/// name (CR 201.5c), or "this &lt;one of its own types or subtypes&gt;" (CR 201.5). The catalog uses <see cref="Mark"/> to group equivalent self-references. The grammar
 /// keeps the validated spelling on each leaf for the printed round trip.
 /// </summary>
 public static class SelfReference
@@ -21,8 +22,13 @@ public static class SelfReference
         ArgumentNullException.ThrowIfNull(card);
         var text = line;
         // A whole name only: "Ral" is not read inside "Rally".
-        foreach (var name in Names(card).OrderByDescending(n => n.Length).ThenBy(n => n, StringComparer.Ordinal))
-            text = Regex.Replace(text, $@"(?<![\p{{L}}\p{{N}}]){Regex.Escape(name)}(?![\p{{L}}\p{{N}}])", Mark, RegexOptions.CultureInvariant);
+        foreach (var (name, beforeATitle) in Names(card).OrderByDescending(n => n.Name.Length).ThenBy(n => n.Name, StringComparer.Ordinal))
+        {
+            // A name cut before its title is not read where more of a name follows ("Tuktuk the Returned" is no Tuktuk the
+            // Explorer) or where the words ask for a card by name.
+            var (before, after) = beforeATitle ? (@"(?<!named )", @"(?! (?:(?:the|of) )?\p{Lu})") : ("", "");
+            text = Regex.Replace(text, $@"(?<![\p{{L}}\p{{N}}]){before}{Regex.Escape(name)}(?![\p{{L}}\p{{N}}]){after}", Mark, RegexOptions.CultureInvariant);
+        }
         var words = string.Join('|', Nouns(card).Select(Regex.Escape));
         return words.Length == 0
             ? text
@@ -33,17 +39,46 @@ public static class SelfReference
     public static bool IsWholeReference(string words, CardEntity? card) =>
         words == Mark || (card is not null && Normalise(words, card) == Mark);
 
-    private static IEnumerable<string> Names(CardEntity card) =>
-        new[] { card.Name }.Concat(card.Name.Split(" // ")).Concat(card.Faces.Select(f => f.Name))
-            .SelectMany(ShortForms).Where(n => n.Length > 0).Distinct();
+    private static IEnumerable<(string Name, bool BeforeATitle)> Names(CardEntity card) =>
+        new[] { (card.Name, TypeLine: card.TypeLine ?? string.Empty) }
+            .Concat(card.Name.Split(" // ").Zip((card.TypeLine ?? string.Empty).Split(" // ")))
+            .Concat(card.Faces.Select(f => (f.Name, f.TypeLine ?? string.Empty)))
+            .SelectMany(face => ShortForms(face.Item1, face.Item2))
+            .Where(n => n.Name.Length > 0).Distinct();
 
-    /// <summary>A legendary card's text may use the part of its name before the comma ("Akroma" for "Akroma, Angel of Fury"; CR 201.4).</summary>
-    private static IEnumerable<string> ShortForms(string name)
+    private static readonly string[] Titles = [" the ", " of "];
+
+    /// <summary>
+    /// A legendary card's text may use a shortened version of its name (CR 201.5c): the part before the comma ("Akroma" for
+    /// "Akroma, Angel of Fury"), or, for a legendary creature or planeswalker with no comma, the part before its title ("Crovax"
+    /// for "Crovax the Cursed", "Veldrane" for "Veldrane of Sengir"). A word that is a type of the game is none: "Scion" of a
+    /// "Scion of ..." says the creature type (CR 205.3). A first name with no title after it ("Zurgo Helmsmasher") is not read:
+    /// nothing in the name tells it from a rank or a type.
+    /// </summary>
+    private static IEnumerable<(string Name, bool BeforeATitle)> ShortForms(string name, string typeLine)
     {
-        yield return name;
+        yield return (name, false);
         var comma = name.IndexOf(", ", StringComparison.Ordinal);
-        if (comma > 0) yield return name[..comma];
+        if (comma > 0)
+        {
+            yield return (name[..comma], false);
+            yield break;
+        }
+
+        var types = typeLine.Split('—')[0];
+        if (!types.Contains("Legendary", StringComparison.Ordinal)
+            || !types.Contains("Creature", StringComparison.Ordinal) && !types.Contains("Planeswalker", StringComparison.Ordinal)) yield break;
+        var title = Titles.Select(t => name.IndexOf(t, StringComparison.Ordinal)).Where(i => i > 0).DefaultIfEmpty(-1).Min();
+        if (title < 0) yield break;
+        var given = name[..title];
+        if (given is "The" or "A" or "An" || IsATypeWord(given)) yield break;
+        yield return (given, true);
     }
+
+    private static bool IsATypeWord(string word) =>
+        Enum.GetNames<CardSubtype>().Contains(word, StringComparer.Ordinal)
+        || Enum.GetNames<CardType>().Contains(word, StringComparer.Ordinal)
+        || Enum.GetNames<CardSupertype>().Contains(word, StringComparer.Ordinal);
 
     private static IEnumerable<string> Nouns(CardEntity card)
     {

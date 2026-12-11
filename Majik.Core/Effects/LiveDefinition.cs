@@ -51,7 +51,8 @@ internal static class LiveDefinition
         ObjectFilter.PowerCompared f => obj is Permanent strong && strong.IsEffectivelyCreature() // a noncreature has no power (CR 208.3)
             && (f.AtLeast ? strong.GetEffectivePower() >= f.Value : strong.GetEffectivePower() <= f.Value),
         ObjectFilter.ControlledByYou => ReferenceEquals(obj.Controller, scope.You),
-        ObjectFilter.NotTheSource => !ReferenceEquals(obj, scope.Source),
+        // CR 400.7: a source that left and came back is another object than the one the ability is from.
+        ObjectFilter.NotTheSource => scope.SourceHasLeft || !ReferenceEquals(obj, scope.Source),
         ObjectFilter.And f => Matches(f.A, scope, obj) && Matches(f.B, scope, obj),
         ObjectFilter.Or f => Matches(f.A, scope, obj) || Matches(f.B, scope, obj),
         ObjectFilter.Not f => !Matches(f.A, scope, obj),
@@ -59,6 +60,10 @@ internal static class LiveDefinition
         ObjectFilter.IsTappedNow => obj is Permanent { IsTapped: true },
         ObjectFilter.IsAttackingNow => obj is Permanent permanent && permanent.IsAttacking(),
         ObjectFilter.Blocking => obj is Permanent blocker && blocker.IsBlocking(),
+        ObjectFilter.IsBlockedNow => obj is Permanent blocked && blocked.IsBlocked(),
+        ObjectFilter.HasName f => CardNames.Has(obj, f.Name),
+        ObjectFilter.SharesTheSourcesName => scope.NamesOfSource.Any(name => CardNames.Has(obj, name)),
+        ObjectFilter.WithAttached f => obj is Permanent bearer && AnyMatches(bearer.Attachments, f.Attachment, scope),
         ObjectFilter.ExactPt f => obj is Permanent creature && creature.IsEffectivelyCreature()
             && creature.GetEffectivePower() == f.Power && creature.GetEffectiveToughness() == f.Toughness,
         ObjectFilter.InYourTurn => scope.Effects?.ActivePlayer is { } active && ReferenceEquals(active, scope.You),
@@ -71,6 +76,13 @@ internal static class LiveDefinition
         ObjectFilter.SharesTypeWithHost => SharesCreatureType(scope.HostOfSource, obj),
         _ => throw Refused(filter),
     };
+
+    private static bool AnyMatches(IReadOnlyList<Permanent> attachments, ObjectFilter filter, in LiveScope scope)
+    {
+        foreach (var attached in attachments)
+            if (Matches(filter, scope, attached)) return true;
+        return false;
+    }
 
     public static int Evaluate(Quantity quantity, in LiveScope scope) => quantity switch
     {
