@@ -420,4 +420,30 @@ public sealed partial class LostAbilitiesInAGameTests
         game.Leave(second, ZoneType.Graveyard);
         second.Zone.Should().Be(ZoneType.Exile);
     }
+
+    /// <summary>CR 707.2: an artifact that copies the creature has the replacement effect, and loses it itself.</summary>
+    [Fact]
+    public async Task ACopiedReplacementEffectGoesWithTheCopiersAbilities()
+    {
+        using var game = new TestGame();
+        game.SetTurn(game.Alice);
+        var constrictor = await Enter(game, "Winding Constrictor", copy: false);
+        var ingot = await Enter(game, "Darksteel Ingot", copy: false);
+        var bears = await Enter(game, "Grizzly Bears", copy: false);
+        int Added()
+        {
+            var before = bears.Counters.Count(CounterType.PlusOnePlusOne);
+            using (game.Game.EnterScope()) Majik.Core.Services.CountersService.Add(bears, CounterType.PlusOnePlusOne, 1);
+            return bears.Counters.Count(CounterType.PlusOnePlusOne) - before;
+        }
+
+        Added().Should().Be(2);
+        using (game.Game.EnterScope()) CopyEffects.RegisterCopy(game.Services.Effects, ingot, constrictor);
+        Added().Should().Be(3);
+        var loses = Lose(game, ingot);
+        Added().Should().Be(2, "only the real one still adds");
+        End(game, loses);
+        Lose(game, constrictor);
+        Added().Should().Be(2, "only the copy still adds");
+    }
 }
