@@ -28,7 +28,11 @@ public sealed record CombatDamageChoice(
     Permanent Source,
     int Total,
     IReadOnlyList<CombatDamageRecipient> Recipients,
-    bool Trample);
+    bool Trample)
+{
+    /// <summary>The seat assigning damage when banding overrides its source's controller (CR 702.22j-k).</summary>
+    public Player? AssigningPlayer { get; init; }
+}
 
 /// <summary>Asks a creature's controller for a division (one amount per
 /// recipient, in recipient order). The answer is used as given: a chooser asks
@@ -49,8 +53,9 @@ public delegate Task<IReadOnlyList<int>> CombatDamageChooser(CombatDamageChoice 
 /// two or more, divides its damage among them as its controller chooses
 /// (CR 510.1c, 510.1d). Only trample constrains the division: lethal to every
 /// blocker before any reaches the player, planeswalker or battle (CR 702.19b).
-/// The active player announces every attacker's division first, then the
-/// defending players every blocker's, in APNAP order (CR 510.1, 802.5). The
+/// Attackers' divisions come first, then blockers' in defending-seat order
+/// (CR 510.1, 802.5). Banding can give the choice to the seat receiving the
+/// damage (CR 702.22j-k). The
 /// decisions channel judges each division (CR 510.1e): a bot's illegal one is
 /// replaced by the default, a remote seat is asked again.
 /// </para>
@@ -81,7 +86,8 @@ public static class CombatDamageAssignment
         CombatDamageChooser? attackingPlayerChooses = null,
         CombatDamageChooser? defendingPlayerChooses = null,
         CancellationToken ct = default,
-        IReadOnlyList<Player>? defendingPlayers = null)
+        IReadOnlyList<Player>? defendingPlayers = null,
+        Func<Permanent, Player?>? defendingPlayerOf = null)
     {
         var result = new List<AssignedCombatDamage>();
 
@@ -90,8 +96,16 @@ public static class CombatDamageAssignment
         {
             var attacker = a.Attacker;
             if (attacker.Zone != ZoneType.Battlefield || !dealsDamage(attacker)) continue;
-            if (AttackerChoice(a) is { } choice)
+            if (AttackerChoice(a) is not { } choice) continue;
+            if (a.Blockers.Count != 0 && Banding.AssignsIncomingDamage(a.Blockers))
+            {
+                var defender = defendingPlayerOf?.Invoke(attacker) ?? a.Blockers[0].Controller;
+                result.AddRange(await DivideAsync(choice with { AssigningPlayer = defender }, defendingPlayerChooses, ct).ConfigureAwait(false));
+            }
+            else
+            {
                 result.AddRange(await DivideAsync(choice, attackingPlayerChooses, ct).ConfigureAwait(false));
+            }
         }
 
         // CR 510.1d — then each defending player, each of their blockers',
@@ -119,9 +133,14 @@ public static class CombatDamageAssignment
             var power = b.GetEffectivePower();
             var targets = blocked[b];
             if (power <= 0 || targets.Count == 0) continue;
+            var active = Banding.AssignsIncomingDamage(targets) ? targets[0].Controller : null;
             var choice = new CombatDamageChoice(b, power,
-                targets.Select(t => new CombatDamageRecipient(t, Lethal(b, t))).ToList(), Trample: false);
-            result.AddRange(await DivideAsync(choice, defendingPlayerChooses, ct).ConfigureAwait(false));
+                targets.Select(t => new CombatDamageRecipient(t, Lethal(b, t))).ToList(), Trample: false)
+            {
+                AssigningPlayer = active,
+            };
+            var chooser = active is null ? defendingPlayerChooses : attackingPlayerChooses;
+            result.AddRange(await DivideAsync(choice, chooser, ct).ConfigureAwait(false));
         }
 
         return result;
@@ -219,6 +238,13 @@ public static class CombatDamageAssignment
         var n = choice.Recipients.Count;
         var division = new int[n];
         if (n == 0) return division;
+        // CR 702.22j — when the defending seat divides the attacker's damage,
+        // its default assigns the whole amount to a blocker and stops trample.
+        if (choice is { Trample: true, AssigningPlayer: not null } && choice.Recipients[0].Lethal is not null)
+        {
+            division[0] = choice.Total;
+            return division;
+        }
         var remaining = choice.Total;
         var lastCreature = -1;
         for (var i = 0; i < n; i++)

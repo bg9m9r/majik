@@ -773,7 +773,7 @@ public sealed partial class ContinuousEffectsService
         foreach (var kw in permanent.AbilitiesOnUpFace.OfType<KeywordAbility>())
         {
             if (granted?.Contains(kw) == true) continue;
-            chars.Keywords.Add(kw.Keyword);
+            chars.Keywords.AddInstance(kw.Keyword);
             if (kw.Arg is { } value) chars.KeywordValues.Add((kw.Keyword, value));
         }
         // A back face's keywords, also when its card has no controller yet to
@@ -809,7 +809,7 @@ public sealed partial class ContinuousEffectsService
         foreach (var kw in permanent.AbilitiesOnUpFace.OfType<KeywordAbility>())
         {
             if (own?.Contains(kw) != true || granted?.Contains(kw) == true) continue;
-            chars.Keywords.Add(kw.Keyword);
+            chars.Keywords.AddInstance(kw.Keyword);
             if (kw.Arg is { } value) chars.KeywordValues.Add((kw.Keyword, value));
         }
         return chars;

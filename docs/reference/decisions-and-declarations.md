@@ -12,6 +12,14 @@ Every answer a seat gives is judged by the game's `DecisionChannel` against its 
 
 "Defending player" is about one attacking creature (CR 508.5, 802.2a; #4781). Card behaviour reads `ResolutionContext.DefendingPlayer` as it resolves, or `TriggeredAbility.DefendingPlayer` for per-firing targets and intervening ifs (`DefendingPlayerTargets`): the firing keeps the attack it triggered on (`TriggeringAttack`). Never keep an attack's defender in a variable or field; `DefendingPlayerGuardTests` fails on it, and on a member that names a defending player without an attacker.
 
+## Banding and flanking (CR 702.22, 702.25)
+
+An attack declaration may give each attacker a band number. The shared attack request checks its members and their common target. The attack record keeps that number through the combat, including copies of the game. Removing an attacker removes it from the band. A declared block is checked against the attacker the defending player picked. At commit, it also blocks that attacker's bandmates (CR 702.22h).
+
+The live abilities on the recipients of combat damage determine which seat assigns that damage (CR 702.22j-k). The same division prompt and legality check apply for that seat. A defending player assigning a trampler's damage may assign all of it to blockers. Any damage assigned to the attacked player or permanent still requires lethal assignment to the blockers (CR 702.19b).
+
+Flanking sees each new attacker/blocker pair from a declaration, banding, or an entering blocker (CR 509.3d). The trigger manager puts each effective instance on the stack, with the blocker from that firing.
+
 ## APNAP order (CR 101.4, 603.3b)
 
 `Majik.Core/Services/ApnapOrdering.cs` is the one place players, and what belongs to them, are put in APNAP order (the active player, then each other player in turn order), at any number of seats: `Players`, `Opponents`, `By` (anything that has a player) and `Triggers` (CR 603.3b: each player's pending triggers in APNAP order, then, in a second pass, the abilities whose condition is another ability triggering, `IAbilityTriggeredCondition`). Do not sort or group by the active player, and do not find a seat by arithmetic on the number of players, anywhere else.

@@ -286,13 +286,13 @@ public sealed class CombatFlow
             Majik.Core.Decisions.AgentDecisions.Of(agents[combat.AttackingPlayer]), _ => combat.AttackingPlayer, ctx);
         CombatDamageChooser defendingChooses = (choice, c) =>
         {
-            var controller = ((Permanent)choice.Source).Controller!;
+            var controller = choice.AssigningPlayer ?? choice.Source.Controller!;
             return CombatDamageAssignment.Asking(
                 Majik.Core.Decisions.AgentDecisions.Of(agents[controller]), _ => controller, ctx)(choice, c);
         };
         var assigned = await CombatDamageAssignment.AssignAsync(
             attackers, c => CreatureDealsDamageThisStep(c, step), attackingChooses, defendingChooses, ct,
-            combat.DefendingPlayers).ConfigureAwait(false);
+            combat.DefendingPlayers, combat.DefendingPlayerOf).ConfigureAwait(false);
 
         // CR 510.2 — all combat damage of the step is dealt at once: one
         // lifelink gain per source (CR 119.9, 702.15b).

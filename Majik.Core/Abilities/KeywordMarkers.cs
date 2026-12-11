@@ -29,7 +29,7 @@ public static class KeywordMarkers
     private static readonly HashSet<string> ReadFromMarker = new(StringComparer.OrdinalIgnoreCase)
     {
         "Flying", "Reach", "Trample", "Deathtouch", "Vigilance", "Haste", "Lifelink",
-        "Indestructible", "Menace", "Defender", "First strike", "Double strike",
+        "Indestructible", "Menace", "Defender", "First strike", "Double strike", "Banding", "Flanking",
         "Shadow", "Horsemanship", "Fear", "Intimidate", "Skulk",
         "Plainswalk", "Islandwalk", "Swampwalk", "Mountainwalk", "Forestwalk", "Desertwalk",
         "Wither", "Infect", "Toxic",

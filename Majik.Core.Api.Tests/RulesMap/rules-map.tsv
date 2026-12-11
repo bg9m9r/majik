@@ -989,7 +989,7 @@ rule	status	mechanism	owner
 509.3a	cited elsewhere		
 509.3b	not started		
 509.3c	proved in a game	BlockDeclaring; BlockersDeclaredEvent	
-509.3d	not started		
+509.3d	proved in a game	AttackerBlockedByCreature	
 509.3e	not started		
 509.3f	not started		
 509.3g	not started		
@@ -1677,7 +1677,7 @@ rule	status	mechanism	owner
 701.72a	not started		
 701.72b	not started		
 701.72c	not started		
-702.1	proved in a game	GrantEffectFamily; GrantedKeywordFamily; LineSplitter; ...	
+702.1	proved in a game	GrantEffectFamily; GrantedKeywordFamily; KeywordSet; ...	
 702.1a	not started		
 702.1b	not started		
 702.1c	not started		
@@ -1794,18 +1794,18 @@ rule	status	mechanism	owner
 702.21	proved in a game	WardEffect; ManlandBinder; CreatureGrantPhrase; ...	
 702.21a	proved in a game	WardTriggerWiring; TokenFactory; GrantedAbility; ...	
 702.21b	implemented	GrantedAbility	#5337
-702.22	proved in a game	KeywordNames	
+702.22	proved in a game	Banding; KeywordNames	
 702.22a	not started		
-702.22b	not started		
-702.22c	not started		
-702.22d	not started		
-702.22e	not started		
-702.22f	not started		
+702.22b	proved in a game	BandingKeywords	
+702.22c	implemented	AttackOptionDto; AttackRequest; AttackerDeclaration; ...	
+702.22d	implemented	AttackRequest	
+702.22e	implemented	CardSnapshotDto; CombatState	
+702.22f	implemented	CardSnapshotDto; CombatState	
 702.22g	not started		
-702.22h	not started		
-702.22i	not started		
-702.22j	not started		
-702.22k	not started		
+702.22h	tested only		
+702.22i	proved in a game	CombatState	
+702.22j	proved in a game	CombatDamageAssignment; Banding; CombatDamageChoice	
+702.22k	implemented	Banding; CombatDamageAssignment; CombatDamageChoice	
 702.22m	not started		
 702.23	not started		
 702.23a	not started		
@@ -1814,7 +1814,7 @@ rule	status	mechanism	owner
 702.24	implemented	EchoFactory; ManaSpendContext	
 702.24a	not started		
 702.24b	not started		
-702.25	not started		
+702.25	proved in a game	Flanking	
 702.25a	not started		
 702.25b	not started		
 702.26	cited elsewhere		#5326

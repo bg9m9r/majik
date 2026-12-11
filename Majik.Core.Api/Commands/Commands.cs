@@ -155,7 +155,11 @@ public sealed record OrderTriggersCommand(IReadOnlyList<Guid> StackObjectIdsInOr
 public sealed record DeclareAttackersCommand(
     IReadOnlyList<AttackerDeclarationDto> Attackers) : GameCommand;
 
-public sealed record AttackerDeclarationDto(Guid AttackerInstanceId, Guid DefenderId);
+public sealed record AttackerDeclarationDto(Guid AttackerInstanceId, Guid DefenderId)
+{
+    /// <summary>A grouping number for the attackers declared together (CR 702.22c).</summary>
+    public int? Band { get; init; }
+}
 
 public sealed record DeclareBlockersCommand(
     IReadOnlyList<BlockerDeclarationDto> Blockers) : GameCommand;

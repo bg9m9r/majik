@@ -20,4 +20,8 @@ public sealed record CombatPlan(IReadOnlyList<AttackerDeclaration> Attackers)
 /// <c>animated-noncreature-as-combatant</c>, 4B). A real <see cref="Creature"/>
 /// is a <see cref="Permanent"/>, so existing callers assign unchanged.
 /// </summary>
-public sealed record AttackerDeclaration(Permanent Attacker, object DefendingPlayerOrPlaneswalker);
+public sealed record AttackerDeclaration(Permanent Attacker, object DefendingPlayerOrPlaneswalker)
+{
+    /// <summary>CR 702.22c — attackers bearing the same number are declared as one band.</summary>
+    public int? Band { get; init; }
+}

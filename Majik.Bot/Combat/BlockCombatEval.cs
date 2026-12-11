@@ -178,10 +178,13 @@ internal static class BlockCombatEval
         int defenderLife,
         ArchetypeWeights weights)
     {
-        // Group blockers by attacker InstanceId for gang-block handling.
-        var blockersByAttackerId = plan.Blockers
+        // CR 702.22h — blocking any member stops an unblocked hit from the entire band.
+        // The plan keeps just the pairs that were legal to declare.
+        var blockersByAttackerId = plan.Blockers.SelectMany(d =>
+                (Majik.Core.Combat.CombatStatus.Of(d.Attacker)?.BandmatesOf(d.Attacker) ?? [])
+                    .Select(a => new BlockerDeclaration(d.Blocker, a)).Prepend(d))
             .GroupBy(d => d.Attacker.InstanceId)
-            .ToDictionary(g => g.Key, g => g.Select(d => d.Blocker).ToList());
+            .ToDictionary(g => g.Key, g => g.Select(d => d.Blocker).Distinct().ToList());
 
         int unblockedDamage = 0;
         int attackersKilledPower = 0; // sum of P+T of attackers killed

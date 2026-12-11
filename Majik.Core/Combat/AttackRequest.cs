@@ -91,7 +91,10 @@ public sealed class AttackRequest
     {
         ArgumentNullException.ThrowIfNull(plan);
         return CombatDeclarationRules.ValidateAttacks(plan, Eligible, Attacker, Players, Effects, _costs)
-            ?? Unpayable(plan);
+            ?? (plan.Attackers.Any(a => a.Band is not null)
+                && plan.Attackers.Where(a => a.Band is not null).GroupBy(a => a.Band).Any(b => !Banding.Legal(b))
+                ? "Each band must have compatible banding abilities and attack the same player, planeswalker or battle (CR 702.22c-d)."
+                : Unpayable(plan));
     }
 
     private string? Unpayable(CombatPlan plan)
@@ -132,7 +135,12 @@ public sealed class AttackRequest
     private CombatPlan Settle(CombatPlan plan)
     {
         var repaired = CombatDeclarationRules.RepairAttacks(plan, Eligible, Attacker, Players, Effects, _costs);
-        return repaired.Attackers.Count == 0 ? CombatPlan.None : repaired;
+        if (repaired.Attackers.Count == 0) return CombatPlan.None;
+        if (!repaired.Attackers.Any(a => a.Band is not null)) return repaired;
+        var invalid = repaired.Attackers.Where(a => a.Band is not null).GroupBy(a => a.Band)
+            .Where(b => !Banding.Legal(b)).Select(b => b.Key).ToHashSet();
+        return invalid.Count == 0 ? repaired
+            : new CombatPlan(repaired.Attackers.Select(a => invalid.Contains(a.Band) ? a with { Band = null } : a).ToArray());
     }
 
     internal static string Names(CombatPlan plan) => string.Join(", ", plan.Attackers.Select(d => d.Attacker.Name));

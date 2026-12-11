@@ -48,6 +48,7 @@ public class DefinitionRecordsTests
             EffectDef.Grant(new Affected.ThisObject(), "Flying")))),
         (typeof(EffectDef.Modal), () => new EffectDef.Modal(1, 1, Seq.Of(Mode("a"), Mode("b", "target Pirate")))),
         (typeof(Affected.ThisObject), () => new Affected.ThisObject()),
+        (typeof(Affected.TriggeringPermanent), () => new Affected.TriggeringPermanent()),
         (typeof(Affected.Target), () => new Affected.Target(0)),
         (typeof(Affected.Linked), () => new Affected.Linked(new LinkDef.Chosen(ChoiceSlot.Creature))),
         (typeof(Affected.Each), () => new Affected.Each(Selector.Permanents(ObjectFilter.Is(CardType.Creature) & ObjectFilter.YouControl))),

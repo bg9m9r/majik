@@ -103,14 +103,19 @@ internal static class LiveDefinition
                     // The view's other kinds have no place in the working set:
                     // their ability objects are on the permanent (step 9.1).
                     if (added is not AbilityDef.Keyword keyword) continue;
-                    chars.Keywords.Add(keyword.Name);
+                    // A grant with an attached ability object can already be in the seed.
+                    if (keyword.Name.Equals(Combat.Flanking.Keyword, StringComparison.OrdinalIgnoreCase))
+                        chars.Keywords.AddInstance(keyword.Name);
+                    else
+                        chars.Keywords.Add(keyword.Name);
                     // The seed has the number already while the granted object is on the permanent.
                     if (keyword.Value is { } value && !chars.KeywordValues.Contains((keyword.Name, value)))
                         chars.KeywordValues.Add((keyword.Name, value));
                 }
                 break;
             case AbilityChange.RemoveKeywordAbility remove:
-                chars.Keywords.Remove(remove.Keyword);
+                foreach (var keyword in chars.Keywords.Where(k => BandingKeywords.RemovalMatches(remove.Keyword, k)).ToArray())
+                    chars.Keywords.Remove(keyword);
                 break;
             case AbilityChange.RemoveAllAbilities:
                 chars.ClearKeywords();
@@ -138,7 +143,7 @@ internal static class LiveDefinition
         // CR 707.2, 707.9a — the copied keywords are the object's own; what the copy
         // effect's exceptions add is added, by the object the effect came from.
         foreach (var keyword in values.Keywords)
-            if (!copy.ExceptionKeywords.Contains(keyword, StringComparer.OrdinalIgnoreCase)) chars.Keywords.Add(keyword);
+            if (!copy.ExceptionKeywords.Contains(keyword, StringComparer.OrdinalIgnoreCase)) chars.Keywords.AddInstance(keyword);
         chars.Keywords.Applying = exceptionsFrom;
         foreach (var keyword in copy.ExceptionKeywords) chars.Keywords.Add(keyword);
         chars.Keywords.Applying = null;

@@ -235,7 +235,8 @@ public static class EventPayloadBuilder
                 AttackerId: StateSnapshotter.IdFor(a, viewer),
                 AttackerName: DisplayName(a, viewer),
                 DefendingPlayerId: x.Combat.DefenderOf(a) is Player attacked ? attacked.Id : null,
-                DefendingPermanentId: Id(x.Combat.DefenderOf(a) as ICard, viewer))).ToList())),
+                DefendingPermanentId: Id(x.Combat.DefenderOf(a) as ICard, viewer))
+            { Band = x.Combat.AttackOf(a)?.Band }).ToList())),
         BlockersDeclaredEvent x => Serialize(new BlockersDeclaredPayload(
             DefendingPlayerId: OnlyDefendingPlayerId(x.Combat),
             Blockers: x.Combat.BlockingCreatures().SelectMany(b => x.Combat.AttackersBlockedBy(b)

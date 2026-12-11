@@ -225,7 +225,10 @@ public sealed record RecordedUnit(string Mana, Guid SourceId, int Incarnation, b
     public bool Snow { get; init; }
 }
 
-public sealed record AttackerPair(Guid AttackerId, RefTag Defender);
+public sealed record AttackerPair(Guid AttackerId, RefTag Defender)
+{
+    public int? Band { get; init; }
+}
 
 public sealed record AttackersPayload(IReadOnlyList<AttackerPair> Attackers) : BotDecisionPayload;
 

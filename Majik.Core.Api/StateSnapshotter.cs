@@ -379,7 +379,10 @@ public static class StateSnapshotter
             ChosenCreatureType: card.Zone == ZoneType.Battlefield ? Majik.Core.Effects.CreatureTypes.ChosenFor(card) : null,
             ChosenCardName: card.Zone == ZoneType.Battlefield ? Majik.Core.CardData.CardNameChoice.ChosenFor(card) : null,
             BattleProtectorId: card is Permanent { Zone: ZoneType.Battlefield, IsFaceDown: false, IsBattle: true } battle
-                ? battle.BattleProtectorId : null);
+                ? battle.BattleProtectorId : null)
+        {
+            CombatBand = card is Permanent attacker ? CombatBandOf(attacker) : null,
+        };
     }
 
     private static CardSnapshotDto ConcealedPrint(Permanent card)
@@ -479,8 +482,14 @@ public static class StateSnapshotter
             UnprovenKeywords: keywords.Unproven,
             KeywordDetails: keywords.Details,
             FaceDownCard: looks ? ReferenceEquals(represented, perm)
-                ? ConcealedPrint(perm) : SnapshotCard(represented, includeImprints: false, viewer: null) : null);
+                ? ConcealedPrint(perm) : SnapshotCard(represented, includeImprints: false, viewer: null) : null)
+        {
+            CombatBand = CombatBandOf(perm),
+        };
     }
+
+    private static int? CombatBandOf(Permanent creature) =>
+        Majik.Core.Combat.CombatStatus.Of(creature)?.AttackOf(creature)?.Band;
 
     /// <summary>
     /// CR 613.1c / 613.7b — the card's EFFECTIVE (layer-computed) card types,

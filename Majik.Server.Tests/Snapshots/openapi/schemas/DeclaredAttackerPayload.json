@@ -7,6 +7,15 @@
     "attackerName": {
       "type": "string"
     },
+    "band": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "null",
+        "integer",
+        "string"
+      ]
+    },
     "defendingPermanentId": {
       "format": "uuid",
       "type": [

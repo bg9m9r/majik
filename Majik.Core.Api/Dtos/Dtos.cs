@@ -299,7 +299,11 @@ public sealed record CardSnapshotDto(
     IReadOnlyList<KeywordDto>? KeywordDetails = null,
     IReadOnlyList<PrintedFaceDto>? PrintedFaces = null,
     FaceStatusDto? FaceStatus = null,
-    Guid? BattleProtectorId = null);
+    Guid? BattleProtectorId = null)
+{
+    /// <summary>The live attacker's band number, while that attacker remains in this combat (CR 702.22e-f).</summary>
+    public int? CombatBand { get; init; }
+}
 
 /// <summary>
 /// #5351 — one keyword of a card and where it comes from (CR 613.1f, 707.2).
@@ -867,7 +871,14 @@ public sealed record AttackOptionDto(
     IReadOnlyList<Guid> DefenderIds,
     bool MustAttack,
     bool CantAttackAlone,
-    IReadOnlyList<int>? RequirementsByDefender = null);
+    IReadOnlyList<int>? RequirementsByDefender = null)
+{
+    /// <summary>Whether this attacker has ordinary banding (CR 702.22c).</summary>
+    public bool HasBanding { get; init; }
+
+    /// <summary>The qualities of this attacker's live "bands with other" abilities (CR 702.22c).</summary>
+    public IReadOnlyList<string>? BandsWithOther { get; init; }
+}
 
 /// <summary>Body of <see cref="PromptDto.BlockOptions"/>.</summary>
 /// <param name="BlockerId">The creature.</param>
