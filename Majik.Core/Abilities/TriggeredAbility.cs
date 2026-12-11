@@ -450,6 +450,12 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         }
     }
 
+    /// <summary>The object the firing on the stack as entry <paramref name="entryId"/> is about.</summary>
+    internal ObjectRef? SourceObjectOf(Guid entryId)
+    {
+        lock (_firingStamps) return _entryStamps.TryGetValue(entryId, out var stamp) ? stamp.Object : SourceObject;
+    }
+
     /// <summary>A firing was put on the stack as entry <paramref name="entryId"/>.</summary>
     internal void OnPutOnStack(Guid entryId)
     {

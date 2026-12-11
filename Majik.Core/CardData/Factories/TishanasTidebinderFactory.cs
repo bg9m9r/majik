@@ -123,6 +123,7 @@ public static class TishanasTidebinderFactory
                 }
 
                 var raw = chosen[0][0];
+                var itsObject = Majik.Core.Stack.StackEntry.SourceObjectOf(raw);
 
                 // CR 608.2b — recheck legality at resolution.
                 // Legal targets: activated or triggered ability still on
@@ -135,13 +136,13 @@ public static class TishanasTidebinderFactory
                         if (!stackInPlay.Contains((Majik.Core.Stack.IStackObject)raw)) return;
                         OracleSpellBinder.RemoveFromStack(stackInPlay, (Majik.Core.Stack.IStackObject)raw);
                         // CR 701.5b — countered ability ceases to exist.
-                        StripItsPermanent(rc, abilitySource, triggered.Source);
+                        StripItsPermanent(rc, abilitySource, triggered.Source, itsObject);
                         return;
 
                     case IActivatedAbility activated:
                         if (!stackInPlay.Contains((Majik.Core.Stack.IStackObject)raw)) return;
                         OracleSpellBinder.RemoveFromStack(stackInPlay, (Majik.Core.Stack.IStackObject)raw);
-                        StripItsPermanent(rc, abilitySource, activated.Source);
+                        StripItsPermanent(rc, abilitySource, activated.Source, itsObject);
                         return;
 
                     // Any other shape (spell, off-stack object) is
@@ -170,10 +171,10 @@ public static class TishanasTidebinderFactory
 
     // "If an ability of an artifact, creature, or planeswalker is countered this way, that permanent loses
     // all abilities for as long as this creature remains on the battlefield" (CR 611.2b: if this creature
-    // has left already, there is no effect).
-    private static void StripItsPermanent(ResolutionContext rc, Permanent tidebinder, object? source)
+    // has left already, there is no effect). A permanent that left and came back is another one (CR 400.7).
+    private static void StripItsPermanent(ResolutionContext rc, Permanent tidebinder, object? source, ObjectRef? itsObject)
     {
-        if (source is not Permanent { Zone: ZoneType.Battlefield } permanent
+        if (source is not Permanent permanent || !ResolutionContext.IsStillThatPermanent(permanent, itsObject)
             || tidebinder.Zone != ZoneType.Battlefield || !rc.SourceIsStillThatPermanent(tidebinder)
             || !(CurrentTypes.HasType(permanent, CardType.Artifact) || CurrentTypes.HasType(permanent, CardType.Creature)
                 || CurrentTypes.HasType(permanent, CardType.Planeswalker))) return;

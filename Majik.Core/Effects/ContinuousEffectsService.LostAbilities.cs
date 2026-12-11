@@ -56,9 +56,43 @@ public sealed partial class ContinuousEffectsService
         foreach (var effect in _abilityTakers)
         {
             if (!DefinedEffects.RemovesAllAbilities(effect) || !effect.IsLive() || !effect.AppliesTo(permanent)) continue;
-            if (latest is not { } seen || effect.Timestamp.CompareTo(seen) > 0) latest = effect.Timestamp;
+            if (latest is { } seen && effect.Timestamp.CompareTo(seen) <= 0) continue;
+            if (!IsStopped(effect)) latest = effect.Timestamp;
         }
         return latest;
+    }
+
+    /// <summary>CR 613.8a: a removal that is a static ability's effect does not exist once another removal,
+    /// applied first, has taken that ability.</summary>
+    private bool IsStopped(ContinuousEffect removal) => CanBeStopped(removal) && !RemovalsThatApply().Contains(removal);
+
+    // CR 613.6: an effect that began in an earlier layer goes on, and one a spell or ability made is its own.
+    private static bool CanBeStopped(ContinuousEffect removal) =>
+        removal.Layer >= Layer.Abilities && removal.StaticAbilityOf is not null;
+
+    /// <summary>
+    /// The "loses all abilities" effects that apply, in the order of CR 613.8: one waits for every other that
+    /// could take the ability it comes from, unless the two are in a loop (613.8b), and otherwise the
+    /// timestamps decide. One that takes its own source's ability has begun to apply and goes on (613.6).
+    /// </summary>
+    private List<ContinuousEffect> RemovalsThatApply()
+    {
+        var waiting = _abilityTakers.Where(e => DefinedEffects.RemovesAllAbilities(e) && e.IsLive())
+            .OrderBy(e => e.Timestamp).ToList();
+        var applied = new List<ContinuousEffect>();
+        while (waiting.Count > 0)
+        {
+            var next = waiting.First(e => waiting.All(other => !Stops(other, e) || DependsOn(other, e, [])));
+            applied.Add(next);
+            waiting.RemoveAll(e => ReferenceEquals(e, next) || Stops(next, e));
+        }
+        return applied;
+
+        static bool Stops(ContinuousEffect by, ContinuousEffect effect) =>
+            !ReferenceEquals(by, effect) && CanBeStopped(effect) && by.AppliesTo(effect.StaticAbilityOf!);
+
+        bool DependsOn(ContinuousEffect effect, ContinuousEffect on, HashSet<ContinuousEffect> seen) =>
+            seen.Add(effect) && (Stops(on, effect) || waiting.Any(by => Stops(by, effect) && DependsOn(by, on, seen)));
     }
 
     /// <summary>
@@ -69,12 +103,12 @@ public sealed partial class ContinuousEffectsService
     /// <see cref="ContinuousEffect.Source"/> says. And only one that starts in
     /// layer 6 or later: an effect that already applied in layers 1-5 goes on
     /// applying after its ability is removed (Magus of the Moon under Dress
-    /// Down). A "loses all abilities" is never lost this way.
+    /// Down). A "loses all abilities" may take its own source's ability and
+    /// goes on; another that is applied first stops it (<see cref="RemovalsThatApply"/>).
     /// </summary>
     private bool IsLost(ContinuousEffect effect) =>
         CanTakeAbilities
         && effect.Layer >= Layer.Abilities
         && effect.StaticAbilityOf is Permanent bearer
-        && !DefinedEffects.RemovesAllAbilities(effect)
-        && LatestRemovalOf(bearer) is not null;
+        && (DefinedEffects.RemovesAllAbilities(effect) ? IsStopped(effect) : LatestRemovalOf(bearer) is not null);
 }

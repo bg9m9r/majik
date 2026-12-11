@@ -25,7 +25,7 @@ namespace Majik.Core.Tests.Layers;
 /// later effect gives it stays (CR 613.7), what it had when it left is what looks back (CR 603.10a), and an
 /// ability already on the stack resolves (CR 113.7a).
 /// </summary>
-public sealed class LostAbilitiesInAGameTests
+public sealed partial class LostAbilitiesInAGameTests
 {
     private const string Pump = "{1}: Target creature you control gets +1/+0 until end of turn.";
     private const string Turns = "At the beginning of your end step, if you gained 1 or more life this turn, transform ";

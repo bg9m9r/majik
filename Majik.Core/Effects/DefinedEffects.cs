@@ -200,9 +200,13 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
     /// longer the object it is now ("for as long as [source] remains on the battlefield").</summary>
     internal DefinedEffect AndWhileRemains(Permanent source)
     {
+        _whileRemains = source;
         Tracks(source);
         return this;
     }
+
+    // Held so that a copy of the game tracks its own copy of it.
+    private Permanent? _whileRemains;
 
     /// <summary>Rule 613.2a: the behaviour owned by this layer 1 copy effect.</summary>
     internal CopyGifts? Copy { get; set; }
@@ -339,12 +343,15 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
 
     /// <summary>The same effect in a simulated copy of the game: the definition
     /// is data and shared; the objects it is bound to are the copy's.</summary>
-    internal DefinedEffect ForCopy(Permanent? anchor, Player? you) =>
-        new(_def, _layer, anchor, you, _fromItself, _whileOnBattlefield, _tracking, Grant)
+    internal DefinedEffect ForCopy(Permanent? anchor, Player? you)
+    {
+        var copy = new DefinedEffect(_def, _layer, anchor, you, _fromItself, _whileOnBattlefield, _tracking, Grant)
         {
             Control = Control?.ForCopy(),
             Rule = Rule,
         };
+        return _whileRemains is { } source ? copy.AndWhileRemains(source) : copy;
+    }
 
     /// <summary>A player named by the effect itself (an emblem's "you").</summary>
     internal Player? NamedPlayer => _you;

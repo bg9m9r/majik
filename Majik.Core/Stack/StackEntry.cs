@@ -1,3 +1,4 @@
+using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -36,6 +37,16 @@ public sealed record StackEntry(IStackObject Object, Guid EntryId) : IStackObjec
 
     /// <summary>The object a target names: the object of a <see cref="StackEntry"/>, otherwise the target itself.</summary>
     public static object Unwrap(object target) => target is StackEntry e ? e.Object : target;
+
+    /// <summary>CR 113.7, 400.7: the object the ability <paramref name="target"/> names came from, for this
+    /// firing while it is on the stack. Null for a spell or an unnamed source.</summary>
+    internal static ObjectRef? SourceObjectOf(object target) => Unwrap(target) switch
+    {
+        Abilities.TriggeredAbility triggered when target is StackEntry e => triggered.SourceObjectOf(e.EntryId),
+        Abilities.TriggeredAbility triggered => triggered.SourceObject,
+        Abilities.ActivatedAbility activated => activated.SourceObject,
+        _ => null,
+    };
 
     /// <summary>
     /// Whether <paramref name="candidate"/> (from a fresh candidate pool) is
