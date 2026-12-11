@@ -8136,7 +8136,6 @@ node id	kind	reading	family	source	cards	record cards	completes	examples	status
 4d0ad864a1e4	effect	The first <F> you cast during each of your turns costs {M} less to cast	unique	crude split	1	0	0	Momo, Friendly Flier	not started
 4d0fbc5393ce	filter	black or red creature you control	candidate:4d0fbc5393ce	crude split	2	0	0	Lava Zombie | Razing Snidd	not started
 4d1075b35d37	quantity	equal to the number of eon counters on it	unique	crude split	1	0	0	Out of the Tombs	not started
-4d165096ea00	effect	Sacrifice after III.)	unique	crude split	1	0	0	Those Old Scientists	not started
 4d1a39e95d15	effect	Put a +N/+N counter on each Soldier you control	unique	crude split	1	0	0	Valiant Veteran	not started
 4d1b66404a6e	trigger	Whenever you cast a <F> other than your first <F> each turn	unique	crude split	1	0	0	Arcbound Tracker	not started
 4d1bbf32ffe2	effect	<F> costs {X} less to cast, where X is the greatest number of <F>	unique	crude split	1	0	0	Cavern-Hoard Dragon	not started
@@ -14718,7 +14717,6 @@ node id	kind	reading	family	source	cards	record cards	completes	examples	status
 8d43f31c41ca	effect	You may move a loyalty counter from this <F> onto that <F>	unique	crude split	1	0	0	Gatewatch Beacon	not started
 8d43f814e294	condition	damage from a <F> source is prevented this way	unique	crude split	1	0	0	Comeuppance	not started
 8d45aa413a43	effect	Zombies you control get +N/+N <DUR>	candidate:8d45aa413a43	crude split	2	0	0	In Oketra's Name | Temmet, Naktamun's Will	not started
-8d46939889ac	effect	Step, add a lore counter	unique	crude split	1	0	0	Those Old Scientists	not started
 8d49ca436386	effect	You may copy the other	unique	crude split	1	0	0	Spellweaver Helix	not started
 8d4af4d6c7dc	effect	You may put a power and toughness sticker on a <F>	unique	crude split	1	0	0	Lineprancers	not started
 8d4b8d00f9c2	effect	Chandra deals X damage to each of up to N targets	unique	crude split	1	0	0	Chandra, Hope's Beacon	not started
@@ -16606,7 +16604,6 @@ node id	kind	reading	family	source	cards	record cards	completes	examples	status
 9f9d31f965b0	quantity	for each velocity counter on this <F>	unique	crude split	1	0	0	Tornado	not started
 9f9eeff9de96	effect	You may sacrifice a <F> rather than pay this <F>'s mana cost	candidate:9f9eeff9de96	crude split	5	3	0	Flare of Cultivation | Flare of Denial | Flare of Duplication	implemented
 9fa3a4a3c931	effect	Switch target <F>'s power and toughness <DUR>	candidate:9fa3a4a3c931	crude split	9	0	9	About Face | Crookclaw Transmuter | Dwarven Thaumaturgist	not started
-9faa8138f8b1	effect	(As this Saga enters and after your draw	unique	crude split	1	0	0	Those Old Scientists	not started
 9faaa3022da1	effect	You may return it to your hand	candidate:9faaa3022da1	crude split	2	0	0	Infesting Radroach | Zodiac Dragon	not started
 9fab561257f7	effect	<F> may put an <F> from their hand onto the battlefield	candidate:9fab561257f7	crude split	3	1	3	Braids, Conjurer Adept | Metamorphose | Show and Tell	implemented
 9facaf82c725	trigger	Whenever you claim the prize of an Attraction	unique	crude split	1	0	0	The Most Dangerous Gamer	not started

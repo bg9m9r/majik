@@ -27,9 +27,10 @@ public static class LineSplitter
     {
         var paragraphs = new List<string>();
         if (string.IsNullOrWhiteSpace(oracle)) return paragraphs;
-        foreach (var raw in oracle.Split('\n'))
+        // Taken from the whole text first: the card data breaks one reminder across two lines (Those Old Scientists).
+        foreach (var raw in Reminder.Replace(oracle, "").Split('\n'))
         {
-            var text = WithoutReminderText(raw);
+            var text = raw.Trim();
             if (text.Length > 0) paragraphs.Add(text);
         }
         return paragraphs;

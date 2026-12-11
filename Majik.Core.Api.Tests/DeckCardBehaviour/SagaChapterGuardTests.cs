@@ -127,7 +127,8 @@ public sealed class SagaChapterGuardTests
         sites.Where(f => Regex.IsMatch(f.Source, @"\bnew\s+SagaChapter\s*\(")).Select(f => f.Path)
             .Should().Equal("Majik.Core/CardData/Sagas/SagaState.cs");
         sites.Where(f => Regex.IsMatch(f.Source, @"\bSagaState\s*\.\s*Chapter\b")).Select(f => f.Path)
-            .Should().Equal("Majik.Core/CardData/SagaBinder.cs");
+            // The legacy bodies, and the definition's chapter data (effects the grammar read, never a body by name).
+            .Should().Equal("Majik.Core/CardData/SagaBinder.cs", "Majik.Core/Definitions/Frames/ChapterDef.cs");
         sites.SelectMany(f => DirectEnqueues(f.Source).Select(_ => f.Path)).Should().BeEquivalentTo([
             "Majik.Core/Abilities/ReflexiveTrigger.cs", "Majik.Core/Combat/Declarations/AttackDeclaring.cs"]);
     }
