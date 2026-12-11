@@ -5,6 +5,7 @@ using Majik.Core.Counters;
 using Majik.Core.Costs;
 using Majik.Core.Mana;
 using Majik.Core.Payments;
+using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.TestSupport;
@@ -33,6 +34,27 @@ public sealed class RepeatableManaPaymentProbes
         var plan = Payment.PlanFrom(cost, context, [petal, opal]);
         plan.Activations.Select(a => a.Source).Should().Equal(opal.Ref, petal.Ref);
         (await Payment.ExecuteAsync(cost, plan, context, game.Context())).Paid.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(true, 4)]
+    [InlineData(false, 3)]
+    public async Task TreasureReadsItsMultiplierAtItsOwnActivation(bool treasureFirst, int demand)
+    {
+        using var game = new TestGame();
+        var dragon = game.Place(game.Alice, "Goldspan Dragon");
+        var altar = game.Place(game.Alice, "Phyrexian Altar");
+        var gold = TokenFactory.CreatePredefined(PredefinedToken.Gold, game.Alice)[0];
+        var treasure = TokenFactory.CreateTreasure(game.Alice);
+        var cost = TotalCost.OfMana(ManaCost.Parse(demand.ToString()), ManaSpendContext.None);
+        var context = PaymentContext.For(game.Alice);
+        var sacrifice = ManaAbilityUse.Of(altar, 0) with { CostObjects = [dragon] };
+        var coins = ManaAbilityUse.Of(gold, 0);
+        var doubled = ManaAbilityUse.Of(treasure, 0);
+        var plan = Payment.PlanWith(cost, context, treasureFirst ? [coins, doubled, sacrifice] : [sacrifice, coins, doubled]);
+
+        (await Payment.ExecuteAsync(cost, plan, context, game.Context())).Paid.Should().BeTrue();
+        game.Alice.ManaPool.Total.Should().Be(0);
     }
 
     [Fact]

@@ -2,10 +2,12 @@ using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
+using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Rules;
+using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Xunit;
 using Xunit.Abstractions;
@@ -40,6 +42,22 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
     private static readonly HashSet<string> KnownMisbound = new(StringComparer.Ordinal)
     {
     };
+
+    [Fact]
+    public void GeneratedManaTokensDeclareTheirActivationAndOutputReads()
+    {
+        using var game = new TestGame();
+        var tokens = PredefinedToken.All.Where(t => t.MakesMana)
+            .SelectMany(t => TokenFactory.CreatePredefined(t, game.Alice))
+            .Append(TokenFactory.CreateEldraziSpawn(game.Alice))
+            .Append(EldraziSkyspawnerFactory.CreateEldraziScionToken(game.Alice));
+        foreach (var token in tokens)
+        {
+            var abilities = token.Abilities.OfType<ManaAbility>();
+            abilities.Should().NotBeEmpty().And.OnlyContain(a => !a.HasOpaqueCondition && !a.HasOpaqueOutput,
+                "the payment transition must know what each mana ability of {0} reads", token.Name);
+        }
+    }
 
     [Fact]
     public void EveryManaAbilityWithACostBeyondTapping_DeclaresIt_AsPrinted()

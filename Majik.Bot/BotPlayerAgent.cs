@@ -351,7 +351,7 @@ public sealed class BotPlayerAgent : IPlayerAgent
             var preferred = sources.Count == 0 ? Majik.Core.Payments.PaymentAnswer.Proposed : request.AnswerFrom(sources);
             if (request.Check(preferred) is null) return preferred;
             if (request.Proposal is not null) return Majik.Core.Payments.PaymentAnswer.Proposed;
-            var payable = request.Context.Search.SelectSourcesAllowing(_self, cost, a => a.CostSacrificesOrDiscards,
+            var payable = request.Context.Search.SelectSourcesAllowing(_self, cost, MadeToBeSpent,
                 spent, spend);
             return payable is null ? Majik.Core.Payments.PaymentAnswer.Cancelled : request.OrBackOut(request.AnswerFrom(payable));
         }, ct);
@@ -398,7 +398,7 @@ public sealed class BotPlayerAgent : IPlayerAgent
     internal static bool CanPay(Player self, ManaCost cost, Majik.Core.Mana.ManaSpendContext? spend = null) =>
         PoolFor(self, spend).CanPay(cost)
         || Resolver(self).CanAutoPay(self, cost, exclude: null, spend)
-        || Resolver(self).SelectSourcesAllowing(self, cost, a => a.CostSacrificesOrDiscards, exclude: null, spend) is not null;
+        || Resolver(self).SelectSourcesAllowing(self, cost, MadeToBeSpent, exclude: null, spend) is not null;
 
     private static Majik.Core.Effects.ContinuousEffectsService? Layers(Player self) =>
         self.Zones.Battlefield.GetCards().OfType<Permanent>()
