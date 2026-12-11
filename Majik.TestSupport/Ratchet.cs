@@ -5,7 +5,7 @@ using System.Text;
 namespace Majik.TestSupport;
 
 /// <summary>
-/// #4869 â€” a count that only falls, with no checked-in total. A guard counts
+/// #4869 — a count that only falls, with no checked-in total. A guard counts
 /// something in the tree it runs in and in the tree of <c>main</c> it was
 /// branched from (read through git), and fails when a count is higher than
 /// there. So the committed value is main's own, two changes that each lower a

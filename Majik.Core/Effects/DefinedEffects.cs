@@ -81,7 +81,7 @@ internal static class DefinedEffects
             new LiveScope(effect.Anchor, effect.You, effects, ((ContinuousEffect)effect).Layer <= Layer.Type),
             permanent);
 
-    /// <summary>CR 613.11 â€” what the effect changes about the rules; null for
+    /// <summary>CR 613.11 — what the effect changes about the rules; null for
     /// an effect on characteristics.</summary>
     public static RuleChange? RuleOf(ContinuousEffect effect) =>
         effect is IDefinedEffect { Def.Parts: [LayerPart.Rule rule, ..] } ? rule.Change : null;
@@ -94,7 +94,7 @@ internal static class DefinedEffects
         _ => null,
     };
 
-    /// <summary>CR 613.1f â€” whether the effect is a "loses all abilities".</summary>
+    /// <summary>CR 613.1f — whether the effect is a "loses all abilities".</summary>
     public static bool RemovesAllAbilities(ContinuousEffect effect)
     {
         if (effect is not IDefinedEffect data) return false;
@@ -166,7 +166,7 @@ internal static class DefinedEffects
 }
 
 /// <summary>
-/// CR 611.2 â€” an effect a resolving spell or ability (or an emblem) created,
+/// CR 611.2 — an effect a resolving spell or ability (or an emblem) created,
 /// as data. Its set is locked to <see cref="Anchor"/> when it has one
 /// (CR 611.2c, 400.7).
 /// </summary>
@@ -203,7 +203,7 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
         if (anchor is not null) Tracks(anchor, tracking);
     }
 
-    /// <summary>CR 611.2b, 400.7 â€” the effect also ends once <paramref name="source"/> is no
+    /// <summary>CR 611.2b, 400.7 — the effect also ends once <paramref name="source"/> is no
     /// longer the object it is now ("for as long as [source] remains on the battlefield").</summary>
     internal DefinedEffect AndWhileRemains(Permanent source)
     {
@@ -370,7 +370,7 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
         DefinedEffects.RuleOf(this) is null or RuleChange.Saddled ? ForCopy(clonedSource, _you) : null;
 }
 
-/// <summary>CR 611.3 â€” the effect of a static ability of a permanent, as data.</summary>
+/// <summary>CR 611.3 — the effect of a static ability of a permanent, as data.</summary>
 public sealed class DefinedStaticEffect : StaticAbilityEffect, IDefinedEffect
 {
     private readonly ContinuousEffectDef _def;
