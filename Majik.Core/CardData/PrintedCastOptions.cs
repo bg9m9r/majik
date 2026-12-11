@@ -69,6 +69,15 @@ internal static class PrintedCastOptions
                 PrintedCastCostParser.Spectacle(costText),
                 // CR 702.138a — escape, on any card type that prints it.
                 PrintedCastCostParser.Escape(costText));
+            var maxSpeedCast = Keywords.SpeedRules.MaxSpeedPrefix + Majik.Core.Definitions.GraveyardCastPermissionDef.Wording;
+            if (costText.Contains(maxSpeedCast, StringComparison.Ordinal)
+                && costText.Split('\n').Any(line => line.Trim() == maxSpeedCast)
+                && !withCosts.CopiableAbilitiesOnUpFace.Any(a => a is Majik.Core.Definitions.GraveyardCastPermissionDef.GraveyardCastPermission))
+            {
+                var ability = new Majik.Core.Definitions.GraveyardCastPermissionDef.GraveyardCastPermission();
+                withCosts.RequireMaxSpeed(ability);
+                withCosts.AddAbility(ability);
+            }
             // CR 601.3, 118.8 — "You may cast this card from your graveyard
             // by [cost] in addition to paying its other costs".
             withCosts.PrintedGraveyardCastCost = Majik.Core.Costs.AdditionalCostSentence.FindGraveyardCast(costText);

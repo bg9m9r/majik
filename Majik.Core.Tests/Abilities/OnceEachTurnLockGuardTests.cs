@@ -45,6 +45,7 @@ public sealed class OnceEachTurnLockGuardTests
             "the guard reads the cards it was written for");
 
         var missing = new List<string>();
+        var missingBoast = new List<string>();
         foreach (var row in cards)
         {
             using var game = new TestGame();
@@ -52,8 +53,14 @@ public sealed class OnceEachTurnLockGuardTests
             var limited = card.Abilities.OfType<ActivatedAbility>().Count(a => a.OnceEachTurn)
                 + card.Abilities.OfType<ManaAbility>().Select(a => a.OnceEachTurnLine).OfType<string>().Distinct().Count();
             if (limited < LimitedLines(row)) missing.Add(row.Name);
+
+            var boastLines = (row.OracleText ?? "").Split('\n')
+                .Count(line => line.StartsWith(Majik.Core.Keywords.BoastAbility.Keyword + " — ", StringComparison.Ordinal));
+            if (card.Abilities.OfType<ActivatedAbility>().Count(a => a.IsBoast) < boastLines)
+                missingBoast.Add(row.Name);
         }
 
+        missingBoast.Should().BeEmpty("CR 702.142: a printed boast uses the same restriction and activation identity");
         missing.Should().BeEmpty(
             "\"activate only once each turn\" is ActivatedAbility.OnceEachTurn (a mana ability: ManaAbility.OnceEachTurnLine), "
             + "never a flag, counter or event handler of the card's own");

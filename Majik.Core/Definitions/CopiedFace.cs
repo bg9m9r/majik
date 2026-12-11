@@ -45,9 +45,10 @@ internal static class CopiedFace
             gifts.Add(ability);
         }
 
-        public void Replace<TIntent>(IReplacementEffect<TIntent> replacement) where TIntent : class
+        public void Replace<TIntent>(IReplacementEffect<TIntent> replacement, IAbility? requirement) where TIntent : class
         {
-            if (flipFace is { } ordinal) replacement = new FaceReplacement<TIntent>(target, ordinal, replacement, copiedFlip: true);
+            if (flipFace is { } ordinal) replacement = new FaceReplacement<TIntent>(target, ordinal, replacement, copiedFlip: true, requirement: requirement);
+            else if (requirement is not null) replacement = new FaceReplacement<TIntent>(target, target.UpFaceOrdinal, replacement, requirement: requirement);
             gifts.RecordReplacement(replacement);
             gifts.Add(() => bus.Register(replacement), () => bus.Unregister(replacement));
         }

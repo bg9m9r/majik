@@ -361,7 +361,10 @@ public abstract class ContinuousEffect : IHoldsObjects
 
     /// <summary>What the service asks: the effect applies now and its objects
     /// are still the objects it was created for.</summary>
-    public bool IsLive() => IsActive() && TrackedObjectsPresent();
+    public bool IsLive() => IsActive() && TrackedObjectsPresent()
+        && (MaxSpeedSource is null || Keywords.SpeedRules.HasMaxSpeed(MaxSpeedSource));
+
+    internal Card? MaxSpeedSource { get; set; }
 
     /// <summary>The objects this effect tracks, for the sim clone and tests.</summary>
     internal IEnumerable<Card> TrackedCards => _tracked?.Select(t => t.Card) ?? Enumerable.Empty<Card>();

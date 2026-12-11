@@ -168,6 +168,8 @@ public static class GameBuilder
         // once the players are seated and their existing registrations have been carried.
         foreach (var effect in services.Effects.RegisteredEffects.OfType<DefinedEffect>().Where(e => e.Copy is not null).ToArray())
             effect.Copy!.RestoreInGameCopy(services.Effects);
+        foreach (var player in game.Players)
+            if (player.Speed > 0) Keywords.SpeedRules.RegisterTrigger(player, services.Triggers);
         // CR 903.9b — the copy's own, over its own Commander state.
         CommanderReturnReplacement.Register(game);
         if (source is not null) CarryDefeats(source, services, state);
@@ -270,6 +272,7 @@ public static class GameBuilder
         var effects = new ContinuousEffectsService(bus) { PlayersProvider = players };
         var stack = new Majik.Core.Stack.Stack(bus);
         var triggers = new TriggerManager(stack, bus);
+        bus.Subscribe<Domain.DomainEvents.TriggeredAbilityTriggeredEvent>(Keywords.SpeedRules.NoteTrigger);
         var zones = new ZoneService(bus, replacements);
         stack.ZoneService = zones;
         var sba = new StateBasedActions(bus, zones, triggers, replacements);

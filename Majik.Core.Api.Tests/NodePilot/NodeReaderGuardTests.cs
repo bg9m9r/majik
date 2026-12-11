@@ -149,7 +149,6 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
 
     [Theory]
     [InlineData("Visit")]    // CR 702.159: a keyword the first list of the frame did not have
-    [InlineData("Boast")]    // CR 702.142
     [InlineData("Threshold")]
     public void ALineWithARulesWord_IsNotRead(string word)
     {

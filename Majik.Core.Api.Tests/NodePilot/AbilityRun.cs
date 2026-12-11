@@ -526,6 +526,15 @@ public sealed partial class AbilityRun
             Source = await BuildOccurrence(line, tree);
         else BuildSource(tree);
         if (_occurrence?.Section.Kind == CardText.SectionKind.LevelBand) ExerciseBand();
+        if (_tree.MaxSpeed)
+        {
+            var inactive = Source.AbilitiesOfEveryFace.OfType<ActivatedAbility>().Where(a => a.Definition is ActivatedAbilityDef { MaxSpeed: true });
+            foreach (var ability in inactive)
+                Source.Abilities.Should().NotContain(ability, "CR 702.178a: the source lacks the ability below max speed");
+            if (_cardName is null)
+                inactive.Should().ContainSingle("the max speed frame materializes one conditional ability");
+            Majik.Core.Keywords.SpeedRules.Change(You, 4);
+        }
         Ability = AbilityOf(Source);
         // A phrase that does not say "another" may name the source itself (CR 115.1): it is the target where it matches.
         for (var slot = 0; slot < _tree.Targets.Count; slot++)
@@ -547,6 +556,16 @@ public sealed partial class AbilityRun
         var activationHost = Source.AttachedTo;
         var targets = _chosen.Cast<object>().ToArray();
         await PayAndRefuse(targets);
+        if (_tree.Boast)
+        {
+            await Refused("the source has not attacked this turn", targets);
+            // In the three-seat scenario the active player attacks with the source, then the third
+            // seat gets the same object and activates it during that turn (CR 602.5b, 702.142a).
+            var borrowed = ReferenceEquals(Active, You) ? null : ControlEffects.Gain(Source, Active);
+            if (borrowed is not null) Game.Services.Effects.Register(borrowed);
+            LiveAttack.Declare(Active, Game.Players.First(p => !ReferenceEquals(p, Active)), Source);
+            if (borrowed is not null) Game.Services.Effects.Unregister(borrowed);
+        }
         Zoo.Fight();
         if (_noLegalTarget)
         {

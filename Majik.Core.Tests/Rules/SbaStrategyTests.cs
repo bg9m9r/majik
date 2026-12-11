@@ -36,7 +36,8 @@ public class SbaStrategyTests
             "SpellWithNoCard",
             "CreatureDeath",
             "PlaneswalkerDeath",
-            "LegendRule");
+            "LegendRule",
+            Majik.Core.Keywords.SpeedRules.Start);
     }
 
     [Fact]

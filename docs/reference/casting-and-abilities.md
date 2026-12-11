@@ -26,6 +26,12 @@ Tapped-for-mana abilities fire once on the originating tap. Mana-added abilities
 
 Payment commands echo the option number from the prompt. A distinct number identifies each selectable triggered-mana output so the plan and replay keep the player's choice even when the payment spends only base mana. Priority and bot X estimates count the largest total of each independent firing. Independent copies with the same bonus choices share one payment option per color distribution. Each option retains its concrete source units and trigger choices. Offers, auto-pay and the manual source list use the same payment search. A filter activation spends specific floating units before producing its output. Another filter may spend those units. Plans that omit the activation inputs are reconstructed against their ordered activations and final unit assignments. When no activation costs mana, the search can match the remaining typed and generic pips directly. The budget limits the number of visited states retained for reuse. A full cache still searches the remaining choices.
 
+### Boast and speed
+
+Boast (CR 702.142) uses the activated ability's keyword identity. The source object's attack history and its own uses of that ability are checked by the normal activation stages. An effect like Birgi's alters the number of uses. The activation announcement identifies a boast for triggered abilities that ask.
+
+Start your engines! starts a player at speed 1 during state-based actions (CR 704.5z). The player keeps their own speed and advances through a triggered ability when an opponent loses life on their turn (CR 702.179). Max speed (CR 702.178) grants an ability while the player's speed is 4. The card's ability-presence checks apply this to ordinary activations, mana abilities, triggers and the static abilities read from the card, including abilities that work in the graveyard.
+
 ## Paying mana (CR 601.2g–h, 605.3a)
 
 `ManaPaymentResolver` uses the same ordered activation plan for an offer, a payment proposal, a named-source answer and the bot. An occurrence records the chosen ability, mana spent on it, any objects it takes, and the mana it produces. `ManaPaymentState` projects those costs against the resources still available and reserves what the spell itself needs. A tap cost and a sacrifice can use one creature in that order. A second tap or a second sacrifice cannot reuse it. The compact suffix search applies to independent one-use sources. Repeatable and competing sources use the remaining resources and spend restrictions to prune the search.

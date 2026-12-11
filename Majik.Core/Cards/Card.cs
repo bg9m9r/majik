@@ -2808,7 +2808,7 @@ public partial class Card : ICard
 
     // Apart from the getter, which is read constantly: a lambda there would allocate on every read.
     private IReadOnlyList<IAbility> AbilitiesLeftBy(Majik.Core.Effects.AbilityLoss loss) =>
-        _abilities.Where(a => IsOnShownFace(a) && !loss.Takes(a)).ToList().AsReadOnly();
+        _abilities.Where(a => IsOnShownFace(a) && HasThisAbilityAtCurrentSpeed(a) && !loss.Takes(a)).ToList().AsReadOnly();
 
     /// <summary>
     /// Attach an ability to this card. Used during card construction or by effects

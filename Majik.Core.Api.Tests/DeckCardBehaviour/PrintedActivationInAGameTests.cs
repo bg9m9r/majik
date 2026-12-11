@@ -90,7 +90,7 @@ public sealed class PrintedActivationBindingGuardTests(ITestOutputHelper output)
                 .Select(p => (p.Text, Frame: Grammar.Engine.ReadLine<ActivatedAbilityDef>(p.Text, row, out _)))
                 .Where(p => p.Frame is not null).ToList();
             if (expected.Count == 0 || game.Game.CreateCard(game.Alice, row.Name) is not Permanent source) continue;
-            var actual = source.Abilities.OfType<ActivatedAbility>().Where(a => a.Definition is ActivatedAbilityDef)
+            var actual = source.CopiableAbilitiesOnUpFace.OfType<ActivatedAbility>().Where(a => a.Definition is ActivatedAbilityDef)
                 .Select(a => (a.Label!, Frame: (ActivatedAbilityDef?)a.Definition));
             actual.Should().Equal(expected, row.Name);
             checkedCards++;

@@ -1,11 +1,8 @@
 Grouping key	Unread occurrences	Failed reader and phrase	Issue
-Boast — {1}{W}: Creatures you control get +1/+1 until end of turn.	1	Activated frame cannot enforce Boast	#5455
-Boast — {2}{R}: ~ gets +2/+0 until end of turn.	1	Activated frame cannot enforce Boast	#5455
 Discard a creature card: ~ gets +2/+2 until end of turn.	2	Cost reader refused Discard a creature card	#5454
 Discard a historic card: ~ gains indestructible until end of turn.	1	Cost reader refused Discard a historic card	#5454
 Discard a land card: ~ gets +1/+1 until end of turn.	1	Cost reader refused Discard a land card	#5454
-Max speed — Sacrifice ~: Creatures and Vehicles you control gain haste until end of turn.	1	Activated frame cannot enforce Max speed	#5455
-Max speed — {T}: Target creature gains haste until end of turn.	1	Activated frame cannot enforce Max speed	#5455
+Max speed — Sacrifice ~: Creatures and Vehicles you control gain haste until end of turn.	1	Subject reader refused Creatures and Vehicles you control	#5455
 Sacrifice a Saproling: Each creature you control that's a Fungus or a Saproling gets +1/+1 until end of turn.	1	Subject reader refused Each creature you control that's a Fungus or a Saproling	#5456
 Sacrifice ~: The chosen creature gains indestructible until end of turn.	1	Subject reader refused The chosen creature	#5458
 Wind Walk — {8}: Up to two target creatures each get +2/+2 and gain flying until end of turn.	1	Subject reader refused Up to two target creatures each	#5458

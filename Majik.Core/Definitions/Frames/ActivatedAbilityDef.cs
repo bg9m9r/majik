@@ -40,6 +40,15 @@ public sealed record ActivatedAbilityDef : FrameDef
     /// does what its costs and effect say, and a word that stands for a rule is no flavor word.</summary>
     public string? FlavorWord { get; }
 
+    /// <summary>CR 702.142. This activated ability is a boast ability.</summary>
+    public bool Boast { get; init; }
+
+    /// <summary>The reader's activated form of a CR 702.178 conditional grant.</summary>
+    public bool MaxSpeed { get; init; }
+
+    /// <summary>CR 113.6c. The zone specified by the ability, if its costs do not specify it.</summary>
+    public Zones.ZoneType? ActivatedFrom { get; init; }
+
     internal override IEnumerable<LinkDef> Reads => Effect.Links;
 
     internal override void Materialize(FrameBuildContext context)
@@ -51,7 +60,7 @@ public sealed record ActivatedAbilityDef : FrameDef
     {
         var cost = new CostContext(card, owner);
         var effect = Effect;
-        return new ActivatedAbility(
+        var ability = new ActivatedAbility(
             source: card,
             controller: owner,
             costs: Costs.Select(part => part.Bind(cost)).ToList(),
@@ -61,8 +70,12 @@ public sealed record ActivatedAbilityDef : FrameDef
             rebindSafe: true)
         {
             Definition = this,
+            ActivatedFrom = ActivatedFrom,
             Label = printedLine ?? FlavorWord,
+            KeywordName = Boast ? Keywords.BoastAbility.Keyword : null,
         };
+        if (MaxSpeed) ((Cards.Card)card).RequireMaxSpeed(ability);
+        return ability;
     }
 
     internal sealed class BoundEffect(EffectDef node, Cards.ICard card, string description) : IEffect

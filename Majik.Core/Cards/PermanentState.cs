@@ -181,6 +181,7 @@ public sealed class PermanentState
     /// <summary>CR 603.10a, 716.2b — the level of a Class as it left the battlefield; 1 for a permanent with
     /// none (716.2d). Set as it leaves.</summary>
     internal int LeftAtClassLevel { get; set; } = 1;
+    internal bool LeftAtMaxSpeed { get; set; }
 
     /// <summary>A copy for a simulated game. The attachment links are re-made
     /// against the copied cards (<see cref="Permanent.RelinkReferences"/>).</summary>

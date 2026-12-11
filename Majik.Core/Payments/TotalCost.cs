@@ -147,6 +147,13 @@ public sealed record TotalCost
         };
     }
 
+    internal TotalCost ReduceGeneric(int amount)
+    {
+        if (amount <= 0) return this;
+        var mana = Mana.WithGeneric(Mana.Generic - Math.Min(amount, Mana.PlainGeneric));
+        return this with { Mana = mana, ManaToPay = mana };
+    }
+
     /// <summary>
     /// A cost that is only mana: a part of a spell's cost paid in its own
     /// step (escalate's extra modes, a cost increase on a spell cast without

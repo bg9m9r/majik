@@ -51,6 +51,7 @@ public sealed class MutableFieldTripwireTests
             "_frontFaceAbilities",                  // COPIED (CopyFaceStateFrom: a new set of the same ability refs; CR 712.8d)
             "_backFaceAbilities",                   // COPIED (CopyFaceStateFrom, as above; CR 712.8e)
             "_sectionAbilities",                    // COPIED (CopyFaceStateFrom: the same ability refs with their Class level or Case gate)
+            "_maxSpeedAbilities",                   // COPIED (CopyFaceStateFrom), then the ability keys are rebound to the copied card.
             "_cardTypes",                           // COPIED (AddRange — definition)
             "_controller",                          // COPIED (set null; re-linked via RelinkReferences)
             "_pendingBehaviour",                    // NOT COPIED: set on a copy by GameStateCloner pass 2d (#4148), the copy's own rebinder until first use
@@ -151,6 +152,7 @@ public sealed class MutableFieldTripwireTests
             "Power",                    // SKIPPED: set only on a record of an object that left
             "Toughness",                // SKIPPED: as Power
             "LeftWithBackFaceUp",       // SKIPPED: as Power
+            "LeftAtMaxSpeed",           // COPIED (MemberwiseClone preserves the condition as the permanent left).
             "LeftAtClassLevel",         // SKIPPED: as Power
             "GrantedTriggers",          // SKIPPED: as Power; the ability objects and trigger manager of the live game, so CopyFor leaves a copy none (#5237)
             "LostAbilities",            // SKIPPED: as GrantedTriggers; ability objects of the live game, read only as the departure is announced (CR 603.10a)
@@ -188,6 +190,8 @@ public sealed class MutableFieldTripwireTests
             "HasNoMaximumHandSizeForRestOfGame", // COPIED (clone.HasNoMaximumHandSizeForRestOfGame = ...)
             "Id",                       // COPIED (clone.Id = Id — stable identity)
             "LifeGainedThisTurn",       // COPIED (clone.LifeGainedThisTurn = LifeGainedThisTurn)
+            "Speed",                    // COPIED (CloneEmpty preserves the player's speed).
+            "LastSpeedTriggerTurn",      // COPIED (CloneEmpty preserves the turn that already used the speed trigger).
             "LifeLostThisTurn",         // COPIED (clone.LifeLostThisTurn = LifeLostThisTurn)
             "Name",                     // SHARED-IMMUT (passed as ctor arg)
             "PoisonCounters",           // COPIED (clone.PoisonCounters = PoisonCounters)

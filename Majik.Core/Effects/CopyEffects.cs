@@ -247,7 +247,7 @@ public static class CopyEffects
 
         // "AttacksThisCombat" represents an instruction for this combat, outside the copiable values.
         var granted = source.ActiveEffects?.GrantedAbilityObjects(source);
-        var keywords = source.AbilitiesOnUpFace.OfType<KeywordAbility>()
+        var keywords = source.CopiableAbilitiesOnUpFace.OfType<KeywordAbility>().Where(k => !source.RequiresMaxSpeed(k))
             .Where(k => k.Keyword != "AttacksThisCombat" && granted?.Contains(k) != true).ToList();
         var numbers = source.PrintedPowerToughness;
         var faces = SelectedFaces.Physical(source);
@@ -336,9 +336,9 @@ public static class CopyEffects
         var current = source.ActiveEffects is { } service ? CopyGifts.Latest(service, source) : null;
         var fromCopy = current?.Copy?.Abilities;
         var granted = fromCopy is null ? source.ActiveEffects?.GrantedAbilityObjects(source) : null;
-        return (fromCopy ?? source.AbilitiesOnUpFace)
+        return (fromCopy ?? source.CopiableAbilitiesOnUpFace)
             .Where(a => granted?.Contains(a) != true)
-            .Where(a => a is not KeywordAbility)
+            .Where(a => a is not KeywordAbility || source.RequiresMaxSpeed(a))
             .ToList();
     }
 
@@ -377,7 +377,7 @@ public static class CopyEffects
         if (build is not null) return BindPrinted(build.Printed, target, controller, build.Binding);
 
         if (copied.CreateAbilities is { } make)
-            return make(target, controller).Where(a => a is not KeywordAbility);
+            return make(target, controller).Where(a => a is not KeywordAbility || target.RequiresMaxSpeed(a));
 
         return BindPrinted(source, target, controller,
             Simulation.SimRebinder.ForCopiedAbility(source, target, source.Owner ?? controller, controller));
@@ -398,9 +398,15 @@ public static class CopyEffects
                 case TriggeredAbility trigger: trigger.StartAsCopiedAbility(); break;
                 case ActivatedAbility activated: activated.StartAsCopiedAbility(); break;
             }
-            if (copy is not null) yield return copy;
-            else if (ability is ManaAbility { RebuildFor: { } rebuild }) yield return rebuild(target, controller);
-            else if (ability is ActivatedAbility { RebindSafe: true } safe) yield return safe.RebindTo(target, controller);
+            copy ??= ability switch
+            {
+                ManaAbility { RebuildFor: { } rebuild } => rebuild(target, controller),
+                ActivatedAbility { RebindSafe: true } safe => safe.RebindTo(target, controller),
+                _ => null,
+            };
+            if (copy is null) continue;
+            if (source.RequiresMaxSpeed(ability)) target.RequireMaxSpeed(copy);
+            yield return copy;
         }
     }
 }
