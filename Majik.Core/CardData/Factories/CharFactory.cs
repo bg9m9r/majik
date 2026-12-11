@@ -91,6 +91,7 @@ public static class CharFactory
                 {
                     Fx.Inline("Char: 4 damage to any target, 2 damage to you", () =>
                     {
+                        using var damage = Effects.DamageFunnel.Simultaneously();
                         Fx.DealDamageAny(target, TargetDamage);
                         Fx.DealDamage(caster, SelfDamage);
                     }),

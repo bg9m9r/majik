@@ -295,6 +295,58 @@ public sealed class ConditionalDurationsInAGameTests
     private static DurationDef.Conditional WhileNoStronger => new(Seq.Of(
         new DurationCondition(DurationObject.Affected, DurationState.PowerAtMostOther)));
 
+    [Fact]
+    public async Task EntryTriggerBelongsToTheWardenControllerAfterTheSimultaneousMove()
+    {
+        using var game = new TestGame();
+        var keeper = game.Place(game.Alice, new Artifact("Keeper", "{1}"));
+        var warden = (Permanent)game.Place(game.Bob, "Soul Warden");
+        var entrant = game.Place(game.Alice, "Grizzly Bears", ZoneType.Hand);
+        game.Services.Effects.Register(ControlEffects.GainWhileOnBattlefield(warden, game.Alice, keeper));
+        warden.Controller.Should().BeSameAs(game.Alice);
+
+        game.Services.Zones.MoveCardsTo([
+            new(keeper, ZoneType.Hand, game.Alice),
+            new(entrant, ZoneType.Battlefield, game.Alice),
+        ]);
+        await game.ResolveAsync();
+
+        warden.Controller.Should().BeSameAs(game.Bob);
+        (game.Alice.LifeTotal, game.Bob.LifeTotal).Should().Be((20, 21),
+            "the Warden checks for the entrant after the keeper leaves (CR 603.10)");
+    }
+
+    [Theory]
+    [InlineData("Char", 8, 7)]
+    [InlineData("Arc Trail", 9, 5)]
+    public async Task OneDamageInstructionKeepsBothShadowsInTheSameComparison(string name, int life, int finalPower)
+    {
+        using var game = new TestGame(alice: new TestSeat(Life: life), bob: new TestSeat(Life: 10));
+        var source = (Creature)game.Place(game.Alice, "Death's Shadow");
+        var target = (Creature)game.Place(game.Bob, "Death's Shadow");
+        game.Services.Effects.Register(PtEffects.Pump(target, 0, 1, WhileNoStronger, source, game.Alice));
+        target.GetEffectiveToughness().Should().Be(4);
+
+        if (name == "Char")
+        {
+            var burn = CardData.Factories.CharFactory.Create(game.Alice);
+            var spell = CardData.Factories.CharFactory.BuildSpellDefinition(game.Alice, target => target);
+            var chosen = new Game.ChosenSpellParams(null, null, [[game.Bob]], Payments.PaymentPlan.Empty);
+            game.PushSpell(game.Alice, burn, spell.EffectFactory(chosen).Single());
+        }
+        else
+        {
+            var burn = game.Place(game.Alice, name, ZoneType.Hand);
+            game.AddMana(game.Alice, "1R");
+            (await game.CastAsync(game.Alice, burn, game.Bob, game.Alice)).Should().BeTrue();
+        }
+        await game.ResolveAsync();
+
+        target.GetEffectivePower().Should().Be(finalPower);
+        source.GetEffectivePower().Should().Be(finalPower);
+        target.GetEffectiveToughness().Should().Be(finalPower + 1, "the spell deals its two damage amounts simultaneously");
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -365,15 +417,27 @@ public sealed class ConditionalDurationsInAGameTests
         if (simulate) target.GetEffectivePower().Should().Be(3);
     }
 
-    [Fact]
-    public async Task GroupUntapFinishesBothUntapsBeforeTheControlDurationEnds()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GroupUntapFinishesBothUntapsBeforeTheControlDurationEnds(bool replaceTargetsUntap)
     {
         using var game = new TestGame();
         var source = (Permanent)game.Place(game.Alice, "Grizzly Bears");
         var target = (Permanent)game.Place(game.Bob, "Grizzly Bears");
         Fx.Tap(source, game.Alice);
         Fx.Tap(target, game.Bob);
+        if (replaceTargetsUntap) Services.CountersService.Add(target, CounterType.Stun);
         game.Services.Effects.Register(ControlEffects.GainWhile(target, game.Alice, source, WhileTapped));
+        // CR 603.3a, 603.10. The trigger sees the controller after this group,
+        // including when removing a stun counter replaces one of its untaps.
+        ITriggerCondition condition = replaceTargetsUntap
+            ? new EventTriggerCondition<Events.CountersRemovedEvent>((e, _) => e.Target == target)
+            : new EventTriggerCondition<Domain.DomainEvents.PermanentUntappedEvent>((e, _) => e.Permanent == target);
+        Player? triggeredFor = null;
+        var trigger = new TriggeredAbility(target, game.Bob, condition,
+            effects: [Effect.WithContext("Remember the trigger's controller", rc => triggeredFor = rc.Controller)]);
+        game.Services.Triggers.RegisterTriggeredAbility(trigger);
         bool? targetTappedAtExpiry = null;
         game.Services.EventBus.Subscribe<Events.ContinuousEffectRemovedEvent>(_ => targetTappedAtExpiry = target.IsTapped);
         var spell = new CardData.SpellTemplates.Templates.Misc.UntapAllYourCreaturesTemplate().TryBind(
@@ -382,8 +446,9 @@ public sealed class ConditionalDurationsInAGameTests
         var instruction = spell.EffectFactory(new Game.ChosenSpellParams(null, null, [], Payments.PaymentPlan.Empty)).Single();
         game.PushSpell(game.Alice, new Sorcery("Untap creatures", "{G}"), instruction);
         await game.ResolveAsync();
-        targetTappedAtExpiry.Should().Be(false);
+        targetTappedAtExpiry.Should().Be(replaceTargetsUntap);
         target.Controller.Should().BeSameAs(game.Bob);
+        triggeredFor.Should().BeSameAs(game.Bob, "the control duration ended in the event that triggered the ability");
     }
 
     [Fact]
