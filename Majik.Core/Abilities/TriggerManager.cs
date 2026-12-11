@@ -126,6 +126,24 @@ public class TriggerManager
         }
     }
 
+    /// <summary>
+    /// CR 732.1 — the action returned undoes what has triggered, what is owed (CR 610.3) and
+    /// which delayed abilities have been used up since now. The cards are back already.
+    /// </summary>
+    internal Action<IEnumerable<ICard>> RememberForReversal()
+    {
+        var mark = _pending.Count;
+        var delayed = _abilities.OfType<DelayedTriggeredAbility>().ToList();
+        return restored =>
+        {
+            Withdraw(QueuedSince(mark));
+            _returns.Clear();
+            foreach (var ability in delayed) AddAbility(ability);
+            foreach (var card in restored)
+                if (_boundCards.Contains(card)) SyncCardRegistration(card);
+        };
+    }
+
     public bool IsRegistered(ITriggeredAbility ability) => _abilities.Contains(ability);
 
     /// <summary>Add to the registered set, marking the snapshot dirty if membership changed.</summary>

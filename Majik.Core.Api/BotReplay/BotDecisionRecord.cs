@@ -34,7 +34,26 @@ public enum BotDecisionKind
 /// (InstanceId for cards/permanents, Player.Id for players, scalars verbatim) —
 /// never object references; rebinding resolves against the rebuilt facade under
 /// the same DeterministicIdScope that minted the original ids.</summary>
-public sealed record BotDecisionRecord(int BotSeq, BotDecisionKind Kind, BotDecisionPayload Payload);
+public sealed record BotDecisionRecord(int BotSeq, BotDecisionKind Kind, BotDecisionPayload Payload)
+{
+    /// <summary>The version written now: a bot's answers to entry questions are recorded
+    /// (<see cref="BotDecisionKind.Entry"/>).</summary>
+    public const int CurrentVersion = 1;
+
+    /// <summary>The version this answer was recorded with. A record without one (0) was made
+    /// before entry questions existed: it has no answer for any of them.</summary>
+    public int Version { get; init; }
+}
+
+/// <summary>
+/// A match recorded before bots were asked how a permanent enters cannot be resumed past such
+/// a question: what the bot did then was never written down, and a new answer could make a
+/// different game.
+/// </summary>
+public sealed class OutdatedBotStreamException(int botSeq)
+    : InvalidOperationException(
+        $"This match was recorded by an older version of the game and cannot be resumed: at bot decision {botSeq} " +
+        "a permanent enters with a choice, and that version did not record the bot's answers to entry choices.");
 
 /// <summary>
 /// Kind-specific payload union. Serialized polymorphically with a string

@@ -1,0 +1,94 @@
+using Majik.Core.Cards;
+using Majik.Core.Costs;
+using Majik.Core.Effects;
+using Majik.Core.Payments;
+using Majik.Core.Zones;
+
+namespace Majik.Core.Game.Proposals;
+
+/// <summary>
+/// CR 601.2h, 602.2b, 732.1 — the game as it was before the first cost of a cast or an
+/// activation was paid. When a later cost cannot be paid, <see cref="Undo"/> takes everything
+/// back: each object that left is in its zone again, at its place and as the same object (CR
+/// 400.7), with its counters, attachments and controller; so is what returned because of it
+/// (CR 610.3); life, energy and mana are what they were, and nothing triggers. It is not an
+/// event, so no replacement effect applies and no move is announced.
+/// </summary>
+internal sealed class PaidCosts
+{
+    private readonly Game _game;
+    private readonly List<(Zone Zone, ICard[] Cards)> _zones = new();
+    private readonly Dictionary<Card, Card.ObjectBefore> _objects = new(ReferenceEqualityComparer.Instance);
+    private readonly List<Action> _restore = new();
+    private readonly Action<IEnumerable<ICard>> _triggers;
+    private readonly List<ContinuousEffect> _ended = new();
+    private readonly List<object> _used = new();
+
+    private PaidCosts(Game game)
+    {
+        _game = game;
+        foreach (var player in game.Players)
+        {
+            _restore.Add(player.RememberForReversal());
+            foreach (var type in Enum.GetValues<ZoneType>())
+            {
+                if (type == ZoneType.None || player.Zones.GetZone(type) is not Zone zone) continue;
+                var cards = zone.CardsView.ToArray();
+                _zones.Add((zone, cards));
+                foreach (var card in cards.OfType<Card>()) _objects[card] = card.RememberObject();
+            }
+        }
+        _restore.Add(game.Services.TurnState.RememberForReversal());
+        _triggers = game.Services.Triggers.RememberForReversal();
+        game.Services.Effects.EndedSince = _ended;
+        if (game.Services.Replacements is { } replacements) replacements.UsedSince = _used;
+    }
+
+    /// <summary>The game as it is now; null when nothing of <paramref name="cost"/> but its mana,
+    /// or a source that taps, would have to be taken back.</summary>
+    public static PaidCosts? Remember(TotalCost cost, PaymentPlan plan, PaymentContext context)
+    {
+        if (context.Payer.Game is not { } game) return null;
+        var parts = cost.Parts.Where(part => part is not ManaCostCost).ToList();
+        var simple = cost.Additional.IsEmpty && cost.Alternative is null && plan.LifePips.Count == 0
+            && (parts.Count == 0 || parts is [AdditionalCost { CostType: AdditionalCostType.Tap }]);
+        return simple ? null : new PaidCosts(game);
+    }
+
+    /// <summary>Every cost has been paid.</summary>
+    public void Paid()
+    {
+        if (ReferenceEquals(_game.Services.Effects.EndedSince, _ended)) _game.Services.Effects.EndedSince = null;
+        if (_game.Services.Replacements is { } replacements && ReferenceEquals(replacements.UsedSince, _used))
+            replacements.UsedSince = null;
+    }
+
+    public void Undo()
+    {
+        Paid();
+        var moved = _objects.Values.Where(was => was.Card.Ref != was.Object || was.Card.Zone != was.Zone).ToList();
+        // Made by what is undone (a token): it is in no zone.
+        var made = _zones.SelectMany(z => z.Zone.CardsView).OfType<Card>().Where(c => !_objects.ContainsKey(c)).ToList();
+
+        // What a permanent registered as it entered ends, and is made again by the one it was.
+        foreach (var card in moved.Select(was => was.Card).Concat(made))
+            if (card.Zone == ZoneType.Battlefield) card.NotifyZoneChange(ZoneType.Battlefield, ZoneType.None);
+
+        foreach (var (zone, cards) in _zones) zone.HoldAgain(cards);
+        foreach (var was in _objects.Values)
+            if (was.Zone == ZoneType.Battlefield || was.Card.Ref != was.Object || was.Card.Zone != was.Zone)
+                was.Card.BecomeAgain(was);
+        foreach (var card in made) card.KeepIdentityWhile(() => card.Zone = ZoneType.None);
+        foreach (var was in moved)
+            if (was.Zone == ZoneType.Battlefield) was.Card.NotifyZoneChange(ZoneType.None, ZoneType.Battlefield);
+
+        var effects = _game.Services.Effects;
+        effects.Prune();
+        foreach (var effect in _ended) effects.Resume(effect);
+        foreach (var effect in _used) _game.Services.Replacements?.Resume(effect);
+        effects.SyncAbilityGrants();
+        foreach (var restore in _restore) restore();
+        _triggers(moved.Select(was => (ICard)was.Card));
+        foreach (var was in moved) _game.Services.Zones.NoteMoveTakenBack(was.Card);
+    }
+}

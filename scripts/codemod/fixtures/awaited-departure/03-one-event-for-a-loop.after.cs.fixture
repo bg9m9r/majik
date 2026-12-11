@@ -1,0 +1,22 @@
+static class Sweep
+{
+    static Effect Every(Player you) => new Effect("sweep", async rc =>
+    {
+        await Fx.MoveToGraveyardAsync(you.Creatures.Where(creature => creature.Name != "Wall").ToList<ICard>(), "destroy", rc).ConfigureAwait(false);
+        Fx.CreateMap(you);
+    });
+
+    static Effect Counted(Player you) => new Effect("sweep", async rc =>
+    {
+        var reason = "destroy";
+        var count = 0;
+        var leaving = new List<ICard>();
+        foreach (var creature in you.Creatures)
+        {
+            count++;
+            leaving.Add(creature);
+        }
+        await Fx.MoveToGraveyardAsync(leaving, reason, rc).ConfigureAwait(false);
+        if (count > 1) Fx.CreateMap(you);
+    });
+}

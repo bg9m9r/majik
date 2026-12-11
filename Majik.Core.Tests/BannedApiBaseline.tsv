@@ -1603,7 +1603,7 @@ CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/GoldveinPickF
 new ContinuousEffectsService	CardData/Factories/GoldveinPickFactoryTests.cs	1
 new Player	CardData/Factories/GoldveinPickFactoryTests.cs	2
 new ZoneService	CardData/Factories/GoldveinPickFactoryTests.cs	1
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/GorgonRecluseFactoryTests.cs	6
+CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/GorgonRecluseFactoryTests.cs	2
 new EventBus	CardData/Factories/GorgonRecluseFactoryTests.cs	1
 new Player	CardData/Factories/GorgonRecluseFactoryTests.cs	2
 new Player	CardData/Factories/GrandAbolisherFactoryTests.cs	1
@@ -2081,8 +2081,8 @@ CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/KutzilsFlanke
 new EventBus	CardData/Factories/KutzilsFlankerFactoryTests.cs	1
 new Player	CardData/Factories/KutzilsFlankerFactoryTests.cs	3
 new Stack	CardData/Factories/KutzilsFlankerFactoryTests.cs	1
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/LairOfTheHydraFactoryTests.cs	6
-new ContinuousEffectsService	CardData/Factories/LairOfTheHydraFactoryTests.cs	4
+CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/LairOfTheHydraFactoryTests.cs	5
+new ContinuousEffectsService	CardData/Factories/LairOfTheHydraFactoryTests.cs	3
 new Player	CardData/Factories/LairOfTheHydraFactoryTests.cs	1
 new ReplacementBus	CardData/Factories/LairOfTheHydraFactoryTests.cs	1
 Card.Zone.set	CardData/Factories/LathlissDragonQueenFactoryTests.cs	12

@@ -174,9 +174,14 @@ public sealed class LiveTable
         // announced again.
         facade.EventBus.Subscribe<Majik.Core.Domain.DomainEvents.CastReversedEvent>(e =>
         {
-            if (e.Card is not Card card) return;
-            lock (_announced) _announced.RemoveWhere(a => a.Item1 == card.InstanceId && a.Item2 > card.ZoneChangeCount);
+            TakenBack(e.Card);
         });
+        facade.Zones.MoveTakenBack += TakenBack;
+        void TakenBack(ICard back)
+        {
+            if (back is not Card card) return;
+            lock (_announced) _announced.RemoveWhere(a => a.Item1 == card.InstanceId && a.Item2 > card.ZoneChangeCount);
+        }
         facade.Zones.ZoneChangedOutsideCommit += (card, from, to) =>
         {
             lock (Problems)

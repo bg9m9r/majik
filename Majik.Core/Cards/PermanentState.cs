@@ -181,6 +181,16 @@ public sealed class PermanentState
         return copy;
     }
 
+    /// <summary>A copy for the same permanent in the same game: every link stays.</summary>
+    internal PermanentState CopyInPlace(Permanent owner)
+    {
+        var copy = (PermanentState)MemberwiseClone();
+        copy.Counters = Counters.Copy();
+        copy.BelongsTo(owner);
+        copy.AttachmentList = [.. AttachmentList];
+        return copy;
+    }
+
     /// <summary>Point this copy's links at the copied cards for what
     /// <paramref name="source"/> was linked to.</summary>
     internal void RelinkFrom(PermanentState source, Func<Card, Card> copyOf, IReadOnlyDictionary<Players.Player, Players.Player> players)

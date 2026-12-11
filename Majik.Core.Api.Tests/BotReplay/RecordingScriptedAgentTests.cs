@@ -52,6 +52,34 @@ public class RecordingScriptedAgentTests
         await wrong.Should().ThrowAsync<InvalidOperationException>().WithMessage("*chooser*");
     }
 
+    /// <summary>A stream recorded before entry questions existed is refused at the first one,
+    /// in its middle and at its end; past its end, once the live bot has answered, the bot is
+    /// asked as in any game.</summary>
+    [Theory]
+    [InlineData(false, 1, false)]
+    [InlineData(false, 2, false)]
+    [InlineData(false, 3, true)]
+    [InlineData(true, 2, true)]
+    public async Task AnEntryQuestionAnOldStreamHasNoAnswerFor_IsRefused(bool current, int answered, bool asked)
+    {
+        var (self, opponent) = BuildPlayers();
+        var bear = SeedCreature(opponent, "Grizzly Bears", 2, 2);
+        var ctx = Ctx(self, opponent);
+        var prompt = new ChooseOne<ICard>(self, new DecisionContext(DecisionReason.FromPile, "Copy")
+            { View = ctx, Entering = SeedCreature(self, "Clone", 0, 0) }, [bear], Optional: true);
+        var old = Enumerable.Range(0, 2).Select(seq => new BotDecisionRecord(seq, BotDecisionKind.Mulligan, new MulliganPayload(true))
+            { Version = current ? BotDecisionRecord.CurrentVersion : 0 }).ToList();
+        var stored = System.Text.Json.JsonSerializer.Deserialize<List<BotDecisionRecord>>(
+            System.Text.Json.JsonSerializer.Serialize(old).Replace(current ? "none" : ",\"Version\":0", ""))!;
+        var replay = new ScriptedPlayerAgent(stored, new Majik.Bot.BotPlayerAgent(self, new Majik.Bot.BotConfig("midrange")));
+        for (var i = 0; i < answered; i++) await replay.ChooseMulliganAsync(ctx, [bear], 0);
+
+        var entry = async () => await ((IEntryDecisionAgent)replay).DecideEntryAsync(prompt, default);
+
+        if (asked) (await entry()).Should().BeSameAs(bear);
+        else await entry.Should().ThrowAsync<OutdatedBotStreamException>().WithMessage("*older version*cannot be resumed*");
+    }
+
     [Fact]
     public async Task Recording_DelegatesVerbatim_AndAppendsMonotonicSeqWithMatchingKinds()
     {

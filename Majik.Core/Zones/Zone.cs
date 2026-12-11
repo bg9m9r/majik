@@ -147,6 +147,22 @@ public class Zone : IZone
         card.HeldBy = to;
     }
 
+    /// <summary>CR 732.1 — this list holds <paramref name="cards"/> again, in their order. Not a
+    /// move: the caller restores the objects themselves.</summary>
+    internal void HoldAgain(IReadOnlyList<ICard> cards)
+    {
+        foreach (var card in _cards)
+            if (card is Card held && ReferenceEquals(held.HeldBy, this)) held.HeldBy = null;
+        _cards.Clear();
+        _cards.AddRange(cards);
+        foreach (var card in cards)
+        {
+            if (card is not Card held) continue;
+            held.HeldBy = this;
+            held.RemovedFrom = null;
+        }
+    }
+
     public bool ContainsCard(ICard card)
     {
         return _cards.Contains(card);

@@ -492,6 +492,7 @@ public sealed class UncalledOverloadCardsHToLInAGameTests
 
         var forest = Put(game, game.Alice, "Forest");
         game.Script(game.Alice).QueueLibraryPick(cards => cards.Single());
+        game.Script(game.Alice).QueueYesNo(false); // the Stomping Ground's 2 life
         (await game.ActivateAsync(game.Alice, Ability(knight))).Should().BeTrue();
         await game.ResolveAsync();
 

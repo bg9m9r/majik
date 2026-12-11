@@ -740,6 +740,37 @@ public partial class Card : ICard
         CurrentObject.Exile = before.Exile?.Copy();
     }
 
+    /// <summary>CR 732.1 — this object as it is now, to become again when what is done next
+    /// is undone (<see cref="Majik.Core.Game.Proposals.PaidCosts"/>).</summary>
+    internal sealed record ObjectBefore(
+        Card Card, ObjectState? State, ObjectRef Object, Majik.Core.Layers.Timestamp Stamp, ZoneType Zone,
+        Player? Controller, Card? BackFaceOf, ObjectSnapshot? LatestCast);
+
+    /// <summary>What <see cref="BecomeAgain"/> needs. The state of a permanent changes in
+    /// place, so it is copied; another card's is replaced when it moves.</summary>
+    internal ObjectBefore RememberObject() => new(this,
+        Zone == ZoneType.Battlefield ? _object?.CopyInPlace(this as Permanent) : _object,
+        new(InstanceId, ZoneChangeCount), Timestamp, Zone, _controller, BackFaceOf, Memory?.LatestCast(InstanceId));
+
+    /// <summary>It is the object <paramref name="before"/> was again, with everything that
+    /// belonged to it. Not a move: nothing is announced (CR 732.1). The caller has put it back
+    /// in its zone list and tells what it registered.</summary>
+    internal void BecomeAgain(ObjectBefore before)
+    {
+        if (ZoneChangeCount != before.Object.Incarnation)
+        {
+            Memory?.ForgetFrom(before.Object);
+            Memory?.RestoreLatestCast(InstanceId, before.LatestCast);
+        }
+        _object = before.State;
+        ZoneChangeCount = before.Object.Incarnation;
+        Timestamp = before.Stamp;
+        BackFaceOf = before.BackFaceOf;
+        _controller = before.Controller;
+        _zone = before.Zone;
+        (this as Permanent)?.ActiveEffects?.BumpGeneration();
+    }
+
     /// <summary>
     /// CR 800.4a — this object has left the game with its owner: it is in no
     /// zone and never comes back (CR 800.4d: an object that would be owned by

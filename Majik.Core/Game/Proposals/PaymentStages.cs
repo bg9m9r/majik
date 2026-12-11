@@ -67,9 +67,12 @@ internal abstract class PayCostsStage<TProposal, TContext> : IStage<TProposal, T
 
     public async Task<TProposal> RunAsync(TProposal proposal, TContext context, CancellationToken ct)
     {
+        var before = PaidCosts.Remember(proposal.ToPay!, proposal.Plan, proposal.Context!);
+        if (before is not null) context.Journal.Record(before.Undo);
         var receipt = await Majik.Core.Payments.Payment.PayActivatedAsync(
             proposal.ToPay!, proposal.Plan, proposal.Context!, proposal.Mana!, ct).ConfigureAwait(false);
         if (!receipt.Paid) throw new InvalidOperationException(receipt.Failure);
+        before?.Paid();
         Paid(proposal, receipt);
         return proposal;
     }

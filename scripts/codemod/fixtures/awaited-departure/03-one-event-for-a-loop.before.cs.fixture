@@ -1,0 +1,21 @@
+static class Sweep
+{
+    static Effect Every(Player you) => new Effect("sweep", () =>
+    {
+        foreach (var creature in you.Creatures)
+            if (creature.Name != "Wall") Fx.MoveToGraveyard(creature, "destroy");
+        Fx.CreateMap(you);
+    });
+
+    static Effect Counted(Player you) => new Effect("sweep", () =>
+    {
+        var reason = "destroy";
+        var count = 0;
+        foreach (var creature in you.Creatures)
+        {
+            count++;
+            Fx.MoveToGraveyard(creature, reason);
+        }
+        if (count > 1) Fx.CreateMap(you);
+    });
+}

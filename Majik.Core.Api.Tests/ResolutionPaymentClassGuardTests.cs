@@ -98,7 +98,7 @@ public sealed class ResolutionPaymentClassGuardTests
     };
 
     private static readonly Regex PoolOnly = new(
-        @"Payment\.PayFromPool\(|\.PayMana\(|\.PayManaUnderSpendContext\(|ManaPool\.CanPay\(|ManaPool\.Pay\(|new\s+(?:[\w.]+\.)?ManaCostCost\([^;]*?\)\.(?:CanPay|Pay)\(|SpendablePool\([^;]*?\)\.(?:CanPay|Pay)\(");
+        @"Payment\.PayFromPool(?:Async)?\(|\.PayMana\(|\.PayManaUnderSpendContext\(|ManaPool\.CanPay\(|ManaPool\.Pay\(|new\s+(?:[\w.]+\.)?ManaCostCost\([^;]*?\)\.(?:CanPay|Pay)\(|SpendablePool\([^;]*?\)\.(?:CanPay|Pay)\(");
 
     /// <summary>
     /// The class inventory, read from the card data: every implemented card
@@ -146,6 +146,7 @@ public sealed class ResolutionPaymentClassGuardTests
     [InlineData("if (!new ManaCostCost(mana).CanPay(payer)) return false;")]
     [InlineData("if (!new Majik.Core.Costs.ManaCostCost(mana).CanPay(payer)) return false;")]
     [InlineData("Payment.PayFromPool(cost, context);")]
+    [InlineData("await Payment.PayFromPoolAsync(cost, context, ct);")]
     [InlineData("payer.PayMana(cost);")]
     [InlineData("payer.PayManaUnderSpendContext(cost, spend);")]
     [InlineData("var ok = Majik.Core.Mana.ManaPool.CanPay(pool, cost);")]

@@ -22,9 +22,9 @@ rule	status	mechanism	owner
 101.2	tested only		#5311
 101.2a	not started		#5311
 101.3	cited elsewhere		
-101.4	proved in a game	EachPlayer; ApnapOrdering; ApnapDecisions; ...	
+101.4	proved in a game	EachPlayer; ApnapOrdering; ZoneService; ...	
 101.4a	proved in a game	ApnapDecisions; EachPlayer	
-101.4b	implemented	ApnapDecisions	
+101.4b	proved in a game	ApnapDecisions; EntryBatch	
 101.4c	not started		
 101.4d	proved in a game	ApnapDecisions; EachPlayer	
 101.4e	not started		
@@ -1007,7 +1007,7 @@ rule	status	mechanism	owner
 510.3a	not started		
 510.4	proved in a game	TurnDriver; CombatDamageAssignment; CombatFlow	
 511.1	implemented	TurnDriver	
-511.2	proved in a game	EntersAttacking; TurnDriver	
+511.2	proved in a game	EndOfCombat; EntersAttacking; TurnDriver	
 511.3	proved in a game	CombatFlow; Game; TurnDriver; ...	
 512.1	not started		
 513.1	proved in a game	AtBeginningOfYourEndStepTriggerDef	
@@ -1200,11 +1200,11 @@ rule	status	mechanism	owner
 609.7c	not started		
 610.1	not started		
 610.2	not started		
-610.3	proved in a game	CardDefRuntime; ExileUntilSourceLeaves; TriggerManager; ...	
+610.3	proved in a game	CardDefRuntime; TriggerManager; ExileUntilSourceLeaves; ...	
 610.3a	not started		
 610.3b	cited elsewhere		
 610.3c	proved in a game	ExileUntilSourceLeaves; CardDefRuntime; ExileUntilLeavesEffectDef; ...	
-610.3d	implemented	TriggerManager	
+610.3d	implemented	TriggerManager; SacrificeCostHelper	
 610.4	not started		
 610.4a	not started		
 610.4b	not started		
@@ -1267,7 +1267,7 @@ rule	status	mechanism	owner
 613.7i	tested only		
 613.7j	tested only		
 613.7k	tested only		
-613.7m	proved in a game	TimestampAuthority; ZoneService; Card; ...	
+613.7m	proved in a game	ZoneService; TimestampAuthority; Card; ...	
 613.7n	proved in a game	LayerEngine	
 613.8	proved in a game	ContinuousEffectsService; LayerEngine; ContinuousEffect; ...	
 613.8a	proved in a game	LayerPart; CharacteristicSet; CharacteristicsView; ...	
@@ -1297,7 +1297,7 @@ rule	status	mechanism	owner
 614.11	not started		
 614.11a	not started		
 614.11b	not started		
-614.12	proved in a game	AsEntersChoiceReplacement; OracleManaBinder; ZoneService; ...	
+614.12	proved in a game	ZoneService; AsEntersChoiceReplacement; OracleManaBinder; ...	
 614.12a	not started		#5316; #5318
 614.12b	implemented	EntryBatch	#5316; #5318
 614.12c	not started		#5316; #5318
@@ -1393,7 +1393,7 @@ rule	status	mechanism	owner
 701.7a	cited elsewhere		
 701.7b	cited elsewhere		
 701.7c	cited elsewhere		
-701.8	proved in a game	DestroyTargetFamily; DiscardCardsAdditionalCost; AlternativeCostAction; ...	
+701.8	proved in a game	Fx; DestroyTargetFamily; DiscardCardsAdditionalCost; ...	
 701.8a	proved in a game	DiscardedEvent; Fx	
 701.8b	tested only		#5313
 701.8c	cited elsewhere		#5313
@@ -1423,7 +1423,7 @@ rule	status	mechanism	owner
 701.12g	not started		
 701.12h	not started		
 701.13	proved in a game	OracleActivatedAbilityBinder; CardDefRuntime; GrappleWithThePastPatternTemplate; ...	
-701.13a	proved in a game	ChooseAndFightTemplate; FightTemplate; MillAction	
+701.13a	proved in a game	ChooseAndFightTemplate; FightTemplate; MillAction; ...	
 701.14	proved in a game	KeywordActionFamilies	
 701.14a	tested only		
 701.14b	proved in a game	Fx	
@@ -1432,7 +1432,7 @@ rule	status	mechanism	owner
 701.15	proved in a game	RemoteAgent; CardDefRuntime; CreatureDeathCheck; ...	
 701.15a	proved in a game	OracleActivatedAbilityBinder; Permanent; RegenerationShieldEffect; ...	
 701.15b	proved in a game	AttackRequirement	
-701.15c	proved in a game	OracleSpellBinder; Permanent; AnnihilatorFactory; ...	
+701.15c	proved in a game	OracleSpellBinder; Permanent; Creature; ...	
 701.15d	not started		
 701.16	proved in a game	LandActivatedAbilityBinder; SacrificeFilteredCost; OracleActivatedAbilityBinder; ...	
 701.16a	proved in a game	SacrificeCostHelper; SacrificeSelfCost; Edict; ...	
@@ -1458,7 +1458,7 @@ rule	status	mechanism	owner
 701.20d	not started		
 701.20e	proved in a game	DecisionReason; EffectQuestions; PromptDto; ...	
 701.21	proved in a game	CardDefRuntime; OracleActivatedAbilityBinder; Permanent; ...	
-701.21a	proved in a game	OracleActivatedAbilityBinder; ZoneService; CostDef; ...	
+701.21a	proved in a game	ZoneService; OracleActivatedAbilityBinder; CostDef; ...	
 701.22	proved in a game	OracleTriggeredAbilityBinder; DecisionReason; EffectQuestions; ...	
 701.22a	tested only		
 701.22b	proved in a game	KeywordActionEvent; LibraryKeywordAction	
@@ -1738,7 +1738,7 @@ rule	status	mechanism	owner
 702.11h	not started		
 702.12	proved in a game	CardDefRuntime; CreatureDeathCheck; GleefulDemolitionTemplate; ...	
 702.12a	not started		
-702.12b	proved in a game	OracleSpellBinder; ZoneMoveReason; AnnihilatorFactory; ...	
+702.12b	proved in a game	OracleSpellBinder; ZoneMoveReason; OracleActivatedAbilityBinder; ...	
 702.12c	not started		
 702.13	implemented	KeywordMarkers	
 702.13a	not started		
@@ -2859,7 +2859,7 @@ rule	status	mechanism	owner
 731.3c	not started		
 731.3d	not started		
 731.3e	not started		
-732.1	proved in a game	ProducedMana; Payment; TurnDriver; ...	
+732.1	proved in a game	ProducedMana; Payment; Card; ...	
 732.1a	not started		
 732.2	tested only		
 732.2a	not started		

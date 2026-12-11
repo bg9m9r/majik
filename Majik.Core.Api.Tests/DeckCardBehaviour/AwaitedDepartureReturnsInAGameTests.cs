@@ -19,11 +19,13 @@ public sealed class AwaitedDepartureReturnsInAGameTests
     [InlineData("Disenchant", false)]
     [InlineData("Disenchant", true)]
     [InlineData("Generous Gift", false)]
+    [InlineData("Beast Within", false)]
+    [InlineData("Get Lost", false)]
     public async Task Resolution_AsksTheOwnerBeforeReturningAndBeforeTheNextInstruction(string removal, bool concedeDuringChoice)
     {
         var table = LiveTable.Create(
             new Seat(Hand: ["Banishing Light"], Battlefield: ["Plains", "Plains", "Plains"]),
-            new Seat(Hand: [removal], Battlefield: ["Plains", "Plains", "Plains"]),
+            new Seat(Hand: [removal], Battlefield: ["Plains", "Plains", removal == "Beast Within" ? "Forest" : "Plains"]),
             new Seat(Battlefield: ["Plague Engineer"]),
             new Seat());
         var light = table.In(table.Alice, ZoneType.Hand, "Banishing Light");
@@ -54,7 +56,7 @@ public sealed class AwaitedDepartureReturnsInAGameTests
         {
             if (ReferenceEquals(move.Card, engineer) && move.ToZone == ZoneType.Battlefield)
                 trace.Add("return");
-            if (move.Card.Name == "Elephant" && move.ToZone == ZoneType.Battlefield)
+            if (move.Card.Name is "Elephant" or "Beast" or "Map" && move.ToZone == ZoneType.Battlefield)
                 trace.Add("create token");
         });
 
@@ -79,9 +81,12 @@ public sealed class AwaitedDepartureReturnsInAGameTests
         light.Zone.Should().Be(ZoneType.Graveyard);
         engineer.Zone.Should().Be(ZoneType.Battlefield);
         recipients.Should().Equal((table.Carol.Id, ZoneType.Exile));
-        trace.Should().Equal(removal == "Generous Gift"
-            ? ["choose", "return", "create token"]
-            : new[] { "choose", "return" });
+        trace.Should().Equal(removal switch
+        {
+            "Disenchant" => ["choose", "return"],
+            "Get Lost" => ["choose", "return", "create token", "create token"],
+            _ => new[] { "choose", "return", "create token" },
+        });
     }
 
     [Theory]

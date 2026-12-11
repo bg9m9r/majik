@@ -80,7 +80,10 @@ public sealed class RecordingPlayerAgent : IPlayerAgent, IEntryDecisionAgent
             return answer;
         }
 
-        await _record(new BotDecisionRecord(_botSeq, kind, payload)).ConfigureAwait(false);
+        await _record(new BotDecisionRecord(_botSeq, kind, payload)
+        {
+            Version = BotDecisionRecord.CurrentVersion,
+        }).ConfigureAwait(false);
         _botSeq++;
         return answer;
     }

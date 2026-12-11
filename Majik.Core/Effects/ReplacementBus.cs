@@ -106,6 +106,16 @@ public sealed class ReplacementBus
     /// <summary>#4006 — undo <see cref="RegisterAny"/>.</summary>
     internal void UnregisterAny(object effect) => _effects.Remove(effect);
 
+    /// <summary>CR 732.1 — while a cost is being paid, the "the next time" effects it used up
+    /// (<see cref="Resume"/>); null otherwise.</summary>
+    internal List<object>? UsedSince { get; set; }
+
+    /// <summary>CR 732.1 — what used <paramref name="effect"/> up is undone.</summary>
+    internal void Resume(object effect)
+    {
+        if (!_effects.Contains(effect)) _effects.Add(effect);
+    }
+
     /// <summary>
     /// Find an already-registered <see cref="IReplacementEffect{TIntent}"/>
     /// whose <see cref="IReplacementEffect{TIntent}.Tag"/> matches
@@ -248,7 +258,9 @@ public sealed class ReplacementBus
                 if (before?.ToZone == Zones.ZoneType.Battlefield && Current is ZoneMoveIntent after)
                     VerifyEntryStep(Effect.Step, before, after, previousCopy);
                 if (Effect.OneShot && !(skipChoices && Effect.RequiresChoice && !Effect.AsksOnEveryPath))
-                    bus._effects.Remove(Effect);
+                {
+                    if (bus._effects.Remove(Effect)) bus.UsedSince?.Add(Effect);
+                }
                 if (prohibited) yield break;
                 (_applied ??= []).Add(Effect.Tag ?? Effect);
             }

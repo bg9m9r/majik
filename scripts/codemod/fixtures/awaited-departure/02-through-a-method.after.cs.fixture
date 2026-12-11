@@ -1,0 +1,10 @@
+static class Wicked
+{
+    static Effect Build(Permanent target) => new Effect("pay", async rc => await ResolveAsync(target, 2, rc).ConfigureAwait(false));
+
+    private static async ValueTask ResolveAsync(Permanent target, int amount, ResolutionContext rc)
+    {
+        await Fx.MoveToGraveyardAsync(target, "sacrifice", rc).ConfigureAwait(false);
+        Fx.CreateMap(target.Controller);
+    }
+}

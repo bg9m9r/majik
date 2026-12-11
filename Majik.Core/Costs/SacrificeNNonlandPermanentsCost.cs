@@ -66,10 +66,7 @@ public sealed class SacrificeNNonlandPermanentsCost : ICost, ISacrificeChoiceCos
         var toSacrifice = Picks(player);
         Targets = null;
 
-        foreach (var pick in toSacrifice)
-        {
-            SacrificeCostHelper.Sacrifice(player, pick);
-        }
+        SacrificeCostHelper.Sacrifice(player, toSacrifice);
     }
 
     /// <summary>The permanents the player chose to sacrifice (null until chosen).</summary>

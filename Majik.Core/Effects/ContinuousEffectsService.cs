@@ -1134,6 +1134,20 @@ public sealed class ContinuousEffectsService
         foreach (var idx in remaining) yield return group[idx];
     }
 
+    /// <summary>CR 732.1 — while a cost is being paid, the effects whose duration ended with
+    /// what was paid (<see cref="Resume"/>); null otherwise.</summary>
+    internal List<ContinuousEffect>? EndedSince { get; set; }
+
+    /// <summary>CR 732.1 — what ended <paramref name="effect"/> is undone: it goes on, about the
+    /// same objects and with the timestamp it had.</summary>
+    internal void Resume(ContinuousEffect effect)
+    {
+        if (_effects.Contains(effect)) return;
+        _effects.Add(effect);
+        if (effect is DefinedEffect { Control: { } control } defined) control.Resume(defined);
+        BumpGeneration();
+    }
+
     /// <summary>
     /// Drop every effect <paramref name="ended"/> picks: all of them end
     /// together, then each one's teardown runs. A teardown may move an object
@@ -1149,6 +1163,7 @@ public sealed class ContinuousEffectsService
             dropped.Add(e);
             return true;
         });
+        EndedSince?.AddRange(dropped);
         if (dropped.Count > 0) BumpGeneration();
         foreach (var effect in dropped)
         {

@@ -1,0 +1,20 @@
+static class GetLost
+{
+    static Effect Build(Permanent target, Player you, ZoneService zones) => new Effect("destroy", async rc =>
+    {
+        if (target.Zone != ZoneType.Battlefield) return;
+        await Fx.MoveToGraveyardAsync(target, "destroy", rc).ConfigureAwait(false);
+        Fx.CreateMap(target.Controller);
+    });
+
+    static Effect Finished(Permanent target, ZoneService zones) => new Effect("exile", async ctx =>
+    {
+        if (target.Zone != ZoneType.Battlefield) return;
+        await zones.MoveCardAsync(target, ZoneType.Battlefield, ZoneType.Exile, ctx).ConfigureAwait(false);
+    });
+
+    static Effect Asked(Permanent target) => new Effect("sacrifice", async ctx =>
+    {
+        if (await Fx.SacrificeIfYouControlAsync(target, ctx.Controller, ctx).ConfigureAwait(false)) Fx.CreateMap(ctx.Controller);
+    });
+}

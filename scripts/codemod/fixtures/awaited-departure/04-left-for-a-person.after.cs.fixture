@@ -1,0 +1,18 @@
+static class Left
+{
+    static Effect Together(Player you, ZoneService zones) => new Effect("exile", () =>
+    {
+        using (zones.Simultaneously())
+            zones.MoveCard(you.Creatures[0], ZoneType.Battlefield, ZoneType.Exile);
+    });
+
+    static Action NoEffect(Permanent target) => () => Fx.MoveToGraveyard(target, "destroy");
+
+    public static void ForAnyCaller(Permanent target) => Fx.MoveToGraveyard(target, "destroy");
+
+    static Effect NotADeparture(Permanent target, ZoneService zones) => new Effect("return", () =>
+    {
+        zones.MoveCard(target, ZoneType.Exile, ZoneType.Battlefield);
+        zones.MoveCard(target, ZoneType.Graveyard, ZoneType.Hand);
+    });
+}

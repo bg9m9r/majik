@@ -233,6 +233,16 @@ public static class Payment
     /// </summary>
     public static PaymentReceipt PayFromPool(TotalCost cost, PaymentContext context) => PayFromPool(cost, context, null);
 
+    /// <summary><see cref="PayFromPool(TotalCost, PaymentContext)"/> while something resolves: what
+    /// the payment returns (CR 610.3) is back before the next instruction.</summary>
+    internal static ValueTask<PaymentReceipt> PayFromPoolAsync(TotalCost cost, PaymentContext context, CancellationToken ct)
+    {
+        var plan = PlanWith(cost, context, []);
+        var check = Validate(cost, plan, context);
+        return check.IsValid ? PayActivatedAsync(cost, plan, context, ProducedMana.None, ct)
+            : new(Failed(ManaFailure(cost), check, ProducedMana.None));
+    }
+
     internal static PaymentReceipt PayFromPool(TotalCost cost, PaymentContext context, IReadOnlyList<ManaUnit>? units)
     {
         var plan = units is null ? PlanWith(cost, context, [])

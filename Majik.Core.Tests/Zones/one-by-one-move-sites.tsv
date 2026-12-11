@@ -30,13 +30,7 @@ loop	CardData/Factories/YavimayaElderFactory.cs	1
 loop	CardData/OracleActivatedAbilityBinder.cs	1
 loop	CardData/SpellTemplates/Templates/Bespoke/RevealNPutAnyNumberOntoBattlefieldTemplate.cs	1
 loop	CardData/SpellTemplates/Templates/Bespoke/RevealUntilLandToBattlefieldTemplate.cs	1
-loop	Costs/PrintedAdditionalCosts.cs	1
 loop	Costs/PrintedAlternativeCost.cs	1
-loop	Costs/SacrificeNNonlandPermanentsCost.cs	1
-loop	Costs/SacrificePermanentsCost.cs	1
-loop	Costs/SacrificeRatherThanPayAlternativeCost.cs	1
-loop	Costs/SacrificeTwoArtifactsCost.cs	1
-loop	Costs/SacrificeTwoFoodsCost.cs	1
 loop	Game/Game.Leaving.cs	2
 loop	Game/OpeningHandLeylineAlternativeCost.cs	1
 loop	Zones/RevealAndChoose.cs	1

@@ -850,6 +850,12 @@ public partial class ZoneService
     internal void NoteZoneChangeOutsideCommit(ICard card, ZoneType from, ZoneType to) =>
         ZoneChangedOutsideCommit?.Invoke(card, from, to);
 
+    /// <summary>Diagnostics: an announced move of a cost was taken back (CR 732.1), so the
+    /// object may make it again. Raised once the object is where it was.</summary>
+    internal event Action<ICard>? MoveTakenBack;
+
+    internal void NoteMoveTakenBack(ICard card) => MoveTakenBack?.Invoke(card);
+
     private void CommitMove(ICard card, ZoneType fromZone, ZoneMoveIntent intent,
         IReadOnlyCollection<Player>? faceDownLookers = null, (Zone Zone, int? Index)? direct = null, Action<Permanent>? onEntered = null,
         Decisions.IDecisions? decisions = null, ZoneType? requested = null)
