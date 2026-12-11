@@ -135,7 +135,6 @@ public sealed class AnnouncedXInAGameTests
     }
 
     [Fact]
-    [Validates("Pernicious Deed", 0)]
     [Validates("Pernicious Deed", 1)]
     public async Task Deed_DestroysThePrintedTypesThroughXIncludingBothSides()
     {
@@ -160,7 +159,6 @@ public sealed class AnnouncedXInAGameTests
     }
 
     [Fact]
-    [Validates("Sigil of Distinction", 0)]
     [Validates("Sigil of Distinction", 1)]
     public async Task Sigil_EntersWithTwoChargeCountersForXTwo()
     {
@@ -178,7 +176,6 @@ public sealed class AnnouncedXInAGameTests
     }
 
     [Fact]
-    [Validates("Engineered Explosives", 0)]
     [Validates("Engineered Explosives", 1)]
     [Validates("Engineered Explosives", 2)]
     public async Task Explosives_CountsColorsAndDestroysNonlandsAtThatManaValue()

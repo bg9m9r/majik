@@ -245,7 +245,7 @@ set-after-add	CardData/Factories/EldritchEvolutionFactory.cs	2
 set-after-add	CardData/Factories/EmberheartChallengerFactory.cs	1
 set-after-add	CardData/Factories/EmperorOfBonesFactory.cs	3
 set-after-add	CardData/Factories/EncroachingWastesFactory.cs	1
-set-after-add	CardData/Factories/EngineeredExplosivesFactory.cs	2
+set-after-add	CardData/Factories/EngineeredExplosivesFactory.cs	1
 set-after-add	CardData/Factories/EphemerateFactory.cs	2
 set-after-add	CardData/Factories/EsperCharmFactory.cs	1
 set-after-add	CardData/Factories/EtaliPrimalStormFactory.cs	1
@@ -363,7 +363,7 @@ set-after-add	CardData/Factories/OmenOfTheSeaFactory.cs	1
 set-after-add	CardData/Factories/OriginSpellbombFactory.cs	1
 set-after-add	CardData/Factories/OtherworldlyJourneyFactory.cs	2
 set-after-add	CardData/Factories/PelakkaPredationFactory.cs	1
-set-after-add	CardData/Factories/PerniciousDeedFactory.cs	2
+set-after-add	CardData/Factories/PerniciousDeedFactory.cs	1
 set-after-add	CardData/Factories/PersistCardFactory.cs	1
 set-after-add	CardData/Factories/PheliaExuberantShepherdFactory.cs	2
 set-after-add	CardData/Factories/PhoenixChickFactory.cs	1

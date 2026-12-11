@@ -1,6 +1,6 @@
 card	line	proved by	text
 Sigil of Distinction	hash	04e76c7746b60cf3	
-Sigil of Distinction	0	AnnouncedXInAGameTests.Sigil_EntersWithTwoChargeCountersForXTwo, CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{X} Artifact — Equipment
+Sigil of Distinction	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{X} Artifact — Equipment
 Sigil of Distinction	1	AnnouncedXInAGameTests.Sigil_EntersWithTwoChargeCountersForXTwo	This Equipment enters with X charge counters on it.
 Sigil of Distinction	2	-	Equipped creature gets +1/+1 for each charge counter on this Equipment.
 Sigil of Distinction	3	-	Equip—Remove a charge counter from this Equipment.

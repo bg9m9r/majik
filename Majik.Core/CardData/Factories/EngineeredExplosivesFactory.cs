@@ -152,7 +152,7 @@ public static class EngineeredExplosivesFactory
                 var players = ctx.Game?.AllPlayers
                     ?? (IReadOnlyList<Player>)new[] { owner };
 
-                var victims = players.SelectMany(p => p.Zones.Battlefield.GetCards()).OfType<Card>()
+                var victims = ApnapOrdering.PlayersThisTurn(players).SelectMany(p => p.Zones.Battlefield.GetCards()).OfType<Card>()
                     .Where(c => !c.HasType(CardType.Land) && c.ManaCostValue.TotalValue == target).ToArray();
                 using var together = Majik.Core.Services.ZoneService.SimultaneouslyIn(ctx.Controller ?? owner);
                 foreach (var victim in victims)

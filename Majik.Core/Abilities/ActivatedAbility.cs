@@ -546,8 +546,8 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
             SourceObject = SourceObject,
             Label = Label,
             KeywordName = KeywordName,
+            _held = HeldTargets.Take(targets),
         };
-        copy.SetChosenTargets(targets);
         return copy;
     }
 

@@ -65,6 +65,8 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
         "target 1/1 creature",
         "target legendary creature",
         "target attacking creature",
+        // AnnouncedXInAGameTests covers the mana-value-X and nontoken restrictions together.
+        "target nontoken artifact you control",
     };
 
     public enum LineKind { Mana, Activated, Triggered, AsItEnters, Keyword, Static }

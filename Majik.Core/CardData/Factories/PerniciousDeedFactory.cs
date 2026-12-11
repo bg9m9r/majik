@@ -147,7 +147,7 @@ public static class PerniciousDeedFactory
                 var players = ctx.Game?.AllPlayers
                     ?? (IReadOnlyList<Player>)new[] { owner };
 
-                var victims = players.SelectMany(p => p.Zones.Battlefield.GetCards()).OfType<Card>()
+                var victims = ApnapOrdering.PlayersThisTurn(players).SelectMany(p => p.Zones.Battlefield.GetCards()).OfType<Card>()
                     .Where(c => c.HasType(CardType.Artifact) || c.HasType(CardType.Creature) || c.HasType(CardType.Enchantment))
                     .Where(c => c.ManaCostValue.TotalValue <= x).ToArray();
                 using var together = Majik.Core.Services.ZoneService.SimultaneouslyIn(ctx.Controller ?? owner);

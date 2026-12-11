@@ -429,7 +429,7 @@ public static class StateSnapshotter
             ColorOrder.Where(colorSet.Contains).Select(c => c.ToString()).ToList(),
             supertypes.Select(s => s.ToString()).ToList(),
             subtypes.Select(s => s.ToString()).ToList(),
-            card.Zone == ZoneType.Stack ? Rules.SpellManaValue.Of(card) : Rules.SpellManaValue.With(card, x: 0),
+            Rules.SpellManaValue.Of(card),
             loyalty);
     }
 
@@ -965,6 +965,12 @@ public static class StateSnapshotter
         };
     }
 
+    private static CardSnapshotDto SnapshotSpellCard(ISpell spell, Player? viewer)
+    {
+        var snapshot = SnapshotCard(spell.Card, includeImprints: false, viewer);
+        return snapshot.IsFaceDown ? snapshot : snapshot with { ManaValue = Rules.SpellManaValue.Of(spell) };
+    }
+
     internal static StackObjectDto SnapshotStackObjectCore(IStackObject obj, Player? viewer) => obj switch
     {
         // CR 113.7 — one entry of an ability on the stack: that ability, under
@@ -972,7 +978,12 @@ public static class StateSnapshotter
         Majik.Core.Stack.StackEntry entry => SnapshotStackObjectCore(entry.Object, viewer) with { Id = entry.EntryId },
         Majik.Core.Spells.Spell { IsCopy: true, CopiedAppearance: CardObservation observation } copy
             when observation.For(viewer) is { } captured => new StackObjectDto(copy.Id, "Spell", copy.Controller.Id,
-                captured.Name, Card: captured with { InstanceId = copy.Id }),
+                captured.Name, Card: captured with
+                {
+                    InstanceId = copy.Id,
+                    ManaValue = captured.IsFaceDown ? 0 : Rules.SpellManaValue.With(
+                        Majik.Core.ValueObjects.ManaCost.Parse(captured.ManaCost), copy.ChosenX ?? 0),
+                }),
         ISpell spell => new StackObjectDto(
             Id: spell.Id,
             Kind: "Spell",
@@ -980,7 +991,7 @@ public static class StateSnapshotter
             Description: DisplayName(spell.Card, viewer),
             // #4118 — the spell's card, with its characteristics on the stack
             // (a face-down spell's are the face-down 2/2's, CR 708.4).
-            Card: SnapshotCard(spell.Card, includeImprints: false, viewer)),
+            Card: SnapshotSpellCard(spell, viewer)),
         ITriggeredAbility t => new StackObjectDto(
             Id: t.Id,
             Kind: "TriggeredAbility",

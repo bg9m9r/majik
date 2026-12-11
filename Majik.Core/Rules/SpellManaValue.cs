@@ -26,6 +26,8 @@ public static class SpellManaValue
             Card concrete => concrete.ManaCostValue,
             _ => ValueObjects.ManaCost.Parse(card.ManaCost),
         };
-        return cost.TotalValue + x * cost.XSymbols;
+        return With(cost, x);
     }
+
+    internal static int With(ValueObjects.ManaCost cost, int x) => cost.TotalValue + x * cost.XSymbols;
 }
