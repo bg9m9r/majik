@@ -24,6 +24,21 @@ public sealed record Traits
     public bool IsSource { get; init; }
     public bool Attacking { get; init; }
     public bool Blocking { get; init; }
+
+    /// <summary>An attacking creature that a creature was declared to block (CR 509.1h).</summary>
+    public bool Blocked { get; init; }
+
+    /// <summary>The attacker it is declared to block, for one that is there to make that creature blocked.</summary>
+    public Majik.Core.Cards.Permanent? Blocks { get; init; }
+
+    /// <summary>The name it must have; null for a name of its own.</summary>
+    public string? Name { get; init; }
+
+    /// <summary>It has the ability's source's name.</summary>
+    public bool SameName { get; init; }
+
+    /// <summary>The types of what is attached to it ("equipped").</summary>
+    public IReadOnlySet<CardSubtype> Attached { get; init; } = new HashSet<CardSubtype>();
     public string? Keyword { get; init; }
     public IReadOnlySet<string> PrintedKeywords { get; init; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     public bool Tapped { get; init; }
@@ -86,7 +101,11 @@ public abstract record Lit
     {
         public override bool Eval(Traits t) => t.Subtypes.Contains(Subtype);
 
-        public override Traits Satisfy(Traits t) => t with { Subtypes = With(t.Subtypes, Subtype) };
+        // Equipment is an artifact type (CR 205.3g): an object asked for it and nothing else is an artifact that is no creature.
+        public override Traits Satisfy(Traits t) =>
+            Subtype == CardSubtype.Equipment && !t.TypeAsked
+                ? t with { Type = CardType.Artifact, TypeAsked = true, Subtypes = With(t.Subtypes, Subtype) }
+                : t with { Subtypes = With(t.Subtypes, Subtype) };
 
         public override Traits Violate(Traits t) => t with { Subtypes = Without(t.Subtypes, Subtype) };
     }
@@ -163,6 +182,45 @@ public abstract record Lit
         public override Traits Satisfy(Traits t) => t with { Blocking = true };
 
         public override Traits Violate(Traits t) => t with { Blocking = false };
+    }
+
+    /// <summary>"Blocked": the near miss is an attacking creature nothing blocked.</summary>
+    public sealed record IsBlocked : Lit
+    {
+        public override bool Eval(Traits t) => t.Blocked;
+
+        public override Traits Satisfy(Traits t) => t with { Attacking = true, Blocked = true };
+
+        public override Traits Violate(Traits t) => t with { Attacking = true, Blocked = false };
+    }
+
+    public sealed record IsNamed(string Name) : Lit
+    {
+        public override bool Eval(Traits t) => t.Name == Name;
+
+        public override Traits Satisfy(Traits t) => t with { Name = Name };
+
+        public override Traits Violate(Traits t) => t with { Name = null };
+    }
+
+    /// <summary>"With the same name as it", "it" being the source.</summary>
+    public sealed record HasSourcesName : Lit
+    {
+        public override bool Eval(Traits t) => t.SameName;
+
+        public override Traits Satisfy(Traits t) => t with { SameName = true };
+
+        public override Traits Violate(Traits t) => t with { SameName = false };
+    }
+
+    /// <summary>"Equipped": something of the type is attached to it.</summary>
+    public sealed record HasAttached(CardSubtype Subtype) : Lit
+    {
+        public override bool Eval(Traits t) => t.Attached.Contains(Subtype);
+
+        public override Traits Satisfy(Traits t) => t with { Attached = With(t.Attached, Subtype) };
+
+        public override Traits Violate(Traits t) => t with { Attached = Without(t.Attached, Subtype) };
     }
 
     public sealed record HasKeyword(string Keyword) : Lit
@@ -320,6 +378,12 @@ public sealed record Dnf(IReadOnlyList<IReadOnlyList<Signed>> Alternatives)
             : kind == Majik.Core.Counters.CounterType.MinusOneMinusOne ? "-1/-1"
             : throw new InvalidOperationException($"{kind} is a counter the pilot's proofs have no object for.")),
         ObjectFilter.PowerCompared p => new Lit.PowerIs(p.Value, p.AtLeast),
+        ObjectFilter.Blocking => new Lit.IsBlocking(),
+        ObjectFilter.IsBlockedNow => new Lit.IsBlocked(),
+        ObjectFilter.ExactPt pt => new Lit.ExactPt(pt.Power, pt.Toughness),
+        ObjectFilter.HasName n => new Lit.IsNamed(n.Name),
+        ObjectFilter.SharesTheSourcesName => new Lit.HasSourcesName(),
+        ObjectFilter.WithAttached { Attachment: ObjectFilter.HasCardSubtype s } => new Lit.HasAttached(s.Subtype),
         ObjectFilter.IsTheAttachedHost => new Lit.IsHost(),
         ObjectFilter.SharesTypeWithHost => new Lit.SharesHostType(),
         _ => throw new InvalidOperationException($"{filter.GetType().Name} is a word the pilot's proofs have no object for."),
