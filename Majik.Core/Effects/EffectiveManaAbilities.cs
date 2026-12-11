@@ -105,9 +105,11 @@ public static class EffectiveManaAbilities
             var holder = controller ?? permanent.Controller
                 ?? throw new InvalidOperationException(
                     $"Cannot synthesize basic mana ability for {permanent.Name}: no controller set.");
+            var granted = layers.GrantedAbilityObjects(permanent, includeCopied: false);
             return effective
                 .Where(BasicLandManaColors.IsBasicLandSubtype)
                 .Select(st => (IManaAbility)BuildBasicMana(permanent, holder, st))
+                .Concat(permanent.Abilities.OfType<IManaAbility>().Where(a => granted?.Contains(a) == true))
                 .ToList();
         }
 

@@ -63,7 +63,7 @@ public class TriggerManager
     /// decrement when it leaves. See <see cref="Effects.TorporOrbStaticEffect"/>.
     /// </summary>
     public int CreatureEtbTriggerSuppressionCount { get; set; }
-    private readonly List<(object Token, Func<object?, bool> Suppressed)> _sourceSuppressions = new();
+    private readonly List<(object Token, Func<ITriggeredAbility, bool> Suppressed)> _sourceSuppressions = new();
 
     /// <summary>
     /// CR 305.7 / 113.10 — suppress the triggered abilities of every source
@@ -75,8 +75,11 @@ public class TriggerManager
     {
         ArgumentNullException.ThrowIfNull(token);
         ArgumentNullException.ThrowIfNull(suppressed);
-        _sourceSuppressions.Add((token, suppressed));
+        AddAbilitySuppression(token, a => suppressed(a.Source));
     }
+
+    internal void AddAbilitySuppression(object token, Func<ITriggeredAbility, bool> suppressed) =>
+        _sourceSuppressions.Add((token, suppressed));
 
     public void RemoveSourceSuppression(object token) =>
         _sourceSuppressions.RemoveAll(e => ReferenceEquals(e.Token, token));
@@ -454,7 +457,7 @@ public class TriggerManager
     }
 
     private bool ActiveMana(TriggeredManaAbility a) => a.Active && !a.Controller.HasLost
-        && !_sourceSuppressions.Any(s => s.Suppressed(a.Source));
+        && !_sourceSuppressions.Any(s => s.Suppressed(a));
 
     private int _onAnotherTriggering;
     private int _triggeringDepth;
@@ -511,7 +514,7 @@ public class TriggerManager
                 continue;
             }
 
-            if (_sourceSuppressions.Count > 0 && _sourceSuppressions.Any(s => s.Suppressed(ability.Source)))
+            if (_sourceSuppressions.Count > 0 && _sourceSuppressions.Any(s => s.Suppressed(ability)))
             {
                 RestoreEarlier();
                 continue;
@@ -646,7 +649,7 @@ public class TriggerManager
                 continue;
             }
 
-            if (_sourceSuppressions.Count > 0 && _sourceSuppressions.Any(s => s.Suppressed(ability.Source)))
+            if (_sourceSuppressions.Count > 0 && _sourceSuppressions.Any(s => s.Suppressed(ability)))
             {
                 continue;
             }

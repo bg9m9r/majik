@@ -53,12 +53,14 @@ public static class LandTypeSetting
             effects.PlayersProvider?.Invoke() is not { } players
             || players.Any(p => ReferenceEquals(p, land.Controller ?? land.Owner));
 
-        bool Loses(object? abilitySource) =>
-            abilitySource is Permanent land && CurrentTypes.HasType(land, CardType.Land) && InThisGame(land) && effects.LosesRulesTextAbilities(land);
+        bool Loses(object? abilitySource, IAbility ability) =>
+            abilitySource is Permanent land && CurrentTypes.HasType(land, CardType.Land) && InThisGame(land)
+            && effects.LosesRulesTextAbilities(land)
+            && effects.GrantedAbilityObjects(land, includeCopied: false)?.Contains(ability) != true;
 
         var token = new object();
-        ActivatedAbilityRestrictions.AddPredicateRestriction(token, a => a is not IManaAbility && Loses(a.Source));
-        triggers?.AddSourceSuppression(token, Loses);
+        ActivatedAbilityRestrictions.AddPredicateRestriction(token, a => a is not IManaAbility && Loses(a.Source, a));
+        triggers?.AddAbilitySuppression(token, a => Loses(a.Source, a));
 
         return () =>
         {
