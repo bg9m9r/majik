@@ -122,10 +122,10 @@ public static class NihilSpellbombFactory
         ActivatedAbility? exileAbility = null;
         var exileEffect = new Effect(
             "Nihil Spellbomb: exile all cards from target player's graveyard + sac self",
-            () =>
+            async rc =>
             {
                 // Sacrifice payment stub: move spellbomb Battlefield → Graveyard.
-                SacrificeSelf(abilitySource, owner);
+                await SacrificeSelfAsync(abilitySource, owner, rc).ConfigureAwait(false);
 
                 // Resolve target player from ChosenTargets; fall back to
                 // controller (v1 deterministic path).
@@ -217,11 +217,9 @@ public static class NihilSpellbombFactory
     /// Move <paramref name="spellbomb"/> from the battlefield to its owner's
     /// graveyard. Idempotent — no-op if the card is already off the battlefield.
     /// </summary>
-    private static void SacrificeSelf(Permanent spellbomb, Player owner)
+    private static async ValueTask SacrificeSelfAsync(Permanent spellbomb, Player owner, ResolutionContext rc)
     {
         if (spellbomb.Zone != ZoneType.Battlefield) return;
-        owner.Zones.Battlefield.RemoveCard(spellbomb);
-        owner.Zones.Graveyard.AddCard(spellbomb);
-        spellbomb.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(spellbomb, rc).ConfigureAwait(false);
     }
 }

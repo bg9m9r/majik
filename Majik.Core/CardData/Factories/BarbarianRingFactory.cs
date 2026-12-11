@@ -110,7 +110,7 @@ public static class BarbarianRingFactory
         ActivatedAbility? sacAbility = null;
         var sacEffect = new Effect(
             $"{CardName} (Threshold): sacrifice self + deal 2 damage to any target",
-            () =>
+            async rc =>
             {
                 // CR 602.5b — "Activate only if ..." restricts activation
                 // only (the canActivateCheck below); once activated, the
@@ -121,7 +121,7 @@ public static class BarbarianRingFactory
                 // Performed before damage for rules fidelity (CR 117.1c —
                 // cost is part of the activation; the sacrifice happens
                 // as part of cost payment, then the effect resolves).
-                SacrificeSelf(abilitySource, owner);
+                await SacrificeSelfAsync(abilitySource, owner, rc).ConfigureAwait(false);
 
                 // Damage resolution — read ChosenTargets set by
                 // ActivationPipeline before Resolve() is called.
@@ -173,11 +173,9 @@ public static class BarbarianRingFactory
     /// graveyard. Idempotent — no-op if already off the battlefield.
     /// Mirrors the closure used by Pyrite Spellbomb / Mogg Fanatic.
     /// </summary>
-    private static void SacrificeSelf(Permanent land, Player owner)
+    private static async ValueTask SacrificeSelfAsync(Permanent land, Player owner, ResolutionContext rc)
     {
         if (land.Zone != ZoneType.Battlefield) return;
-        owner.Zones.Battlefield.RemoveCard(land);
-        owner.Zones.Graveyard.AddCard(land);
-        land.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(land, rc).ConfigureAwait(false);
     }
 }

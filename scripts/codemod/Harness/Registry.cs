@@ -11,5 +11,6 @@ public static class Registry
         new PermanentSource(),
         new LibraryAction(),
         new SelectBuiltBackFace(),
+        new AwaitedDeparture(),
     ];
 }

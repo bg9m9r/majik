@@ -74,15 +74,13 @@ public static class TormodsCryptFactory
         ActivatedAbility? ability = null;
         var exileEffect = new Effect(
             "Tormod's Crypt: exile all cards from target player's graveyard",
-            () =>
+            async rc =>
             {
                 // Self-sacrifice: move Tormod's Crypt from Battlefield →
                 // Graveyard. Guard against double-execution.
                 if (abilitySource.Zone == ZoneType.Battlefield)
                 {
-                    owner.Zones.Battlefield.RemoveCard(abilitySource);
-                    owner.Zones.Graveyard.AddCard(abilitySource);
-                    abilitySource.SetZone(ZoneType.Graveyard);
+                    await Majik.Core.Primitives.Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
                 }
 
                 // Resolve the target player from ChosenTargets; fall back

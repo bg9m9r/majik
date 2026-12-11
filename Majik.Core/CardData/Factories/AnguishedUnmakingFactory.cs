@@ -106,7 +106,7 @@ public static class AnguishedUnmakingFactory
                 {
                     new Effect(
                         $"{CardName}: exile target nonland permanent; you lose 3 life",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             // Exile only fires when the target is still a
@@ -121,13 +121,7 @@ public static class AnguishedUnmakingFactory
                                 // multi-player games (mirrors PathToExile /
                                 // PrismaticEnding). Indestructible
                                 // (CR 702.12) does not prevent exile.
-                                var fromOwner = target.Owner;
-                                if (fromOwner != null)
-                                {
-                                    fromOwner.Zones.Battlefield.RemoveCard(target);
-                                    fromOwner.Zones.Exile.AddCard(target);
-                                }
-                                target.SetZone(ZoneType.Exile);
+                                await Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
                             }
 
                             // CR 119.3 — caster loses 3 life as part of

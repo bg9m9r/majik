@@ -2870,23 +2870,14 @@ public static class OracleActivatedAbilityBinder
                     var resolvedAt = LogicalClockScope.Current.NextTimestamp();
                     var sacEffect = new Effect(
                         "Granted: sacrifice the token copy at the next end step (CR 701.16)",
-                        () =>
+                        async rc =>
                         {
                             // CR 603.7 / 701.16 — only act on the token if it is
                             // still a battlefield permanent its controller controls.
                             if (token.Zone != ZoneType.Battlefield) return;
                             var holder = token.Controller ?? liveController;
                             if (!holder.Zones.Battlefield.GetCards().Contains(token)) return;
-                            var sacZones = ZoneServiceRegistry.Get(holder);
-                            if (sacZones != null)
-                            {
-                                sacZones.MoveCard(token, ZoneType.Battlefield, ZoneType.Graveyard, holder);
-                            }
-                            else
-                            {
-                                holder.Zones.Battlefield.RemoveCard(token);
-                                token.SetZone(ZoneType.Graveyard);
-                            }
+                            await Fx.SacrificeAsync(token, rc).ConfigureAwait(false);
                         });
 
                     var delayed = new DelayedTriggeredAbility(
@@ -3000,7 +2991,7 @@ public static class OracleActivatedAbilityBinder
         ActivatedAbility? ability = null;
         var bounceEffect = new Effect(
             $"Granted: return target {targetFilter} to its owner's hand",
-            () =>
+            async rc =>
             {
                 if (ability == null) return;
                 if (ability.ChosenTargets.Count == 0) return;
@@ -3017,7 +3008,7 @@ public static class OracleActivatedAbilityBinder
 
                 // The bounce lands in the TARGET's OWNER's hand, never the
                 // bearer's controller's — Fx.BounceToHand reads chosen.Owner.
-                Fx.BounceToHand(chosen);
+                await Fx.BounceToHandAsync(chosen, rc).ConfigureAwait(false);
             });
 
         ability = new ActivatedAbility(
@@ -3354,7 +3345,7 @@ public static class OracleActivatedAbilityBinder
         ActivatedAbility? ability = null;
         var effect = new Effect(
             $"Granted: {verb} {description}",
-            () =>
+            async rc =>
             {
                 if (ability == null) return;
                 if (ability.ChosenTargets.Count == 0) return;
@@ -3368,13 +3359,13 @@ public static class OracleActivatedAbilityBinder
 
                 if (exile)
                 {
-                    Fx.MoveToExile(chosen);
+                    await Fx.MoveToExileAsync(chosen, rc).ConfigureAwait(false);
                 }
                 else
                 {
-                    Fx.MoveToGraveyard(
+                    await Fx.MoveToGraveyardAsync(
                         chosen,
-                        noRegen ? ZoneMoveReason.DestroyNoRegeneration : ZoneMoveReason.Destroy);
+                        noRegen ? ZoneMoveReason.DestroyNoRegeneration : ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                 }
             });
 

@@ -64,20 +64,19 @@ public static class ScavengingOozeFactory
         // ----------------------------------------------------------------
         var exileEffect = new Effect(
             "Scavenging Ooze: exile target card from a graveyard; a creature card gives +1/+1 and 1 life",
-            ctx =>
+            async ctx =>
             {
                 var target = ctx.ChosenTargets.SelectMany(slot => slot).OfType<ICard>().FirstOrDefault();
-                if (target is null || target.Zone != ZoneType.Graveyard) return ValueTask.CompletedTask;
+                if (target is null || target.Zone != ZoneType.Graveyard) return;
 
                 // "If it was a creature card" — what it was in the graveyard.
                 var wasCreature = CurrentTypes.IsCreature(target);
-                Fx.MoveToExile(target);
-                if (!wasCreature) return ValueTask.CompletedTask;
+                await Fx.MoveToExileAsync(target, ctx).ConfigureAwait(false);
+                if (!wasCreature) return;
 
                 var subject = (ctx.Source as Permanent) ?? abilitySource;
                 CountersService.Add(subject, Majik.Core.Counters.CounterType.PlusOnePlusOne, 1);
                 Fx.GainLife(ctx.Controller ?? subject.Controller ?? owner, 1);
-                return ValueTask.CompletedTask;
             });
 
         var activated = new ActivatedAbility(

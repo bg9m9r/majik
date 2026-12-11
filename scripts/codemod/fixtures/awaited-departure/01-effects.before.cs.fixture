@@ -1,0 +1,21 @@
+static class GetLost
+{
+    static Effect Build(Permanent target, Player you, ZoneService zones) => new Effect("destroy", () =>
+    {
+        if (target.Zone != ZoneType.Battlefield) return;
+        Fx.MoveToGraveyard(target, "destroy");
+        Fx.CreateMap(target.Controller);
+    });
+
+    static Effect Finished(Permanent target, ZoneService zones) => new Effect("exile", ctx =>
+    {
+        if (target.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
+        zones.MoveCard(target, ZoneType.Battlefield, ZoneType.Exile);
+        return ValueTask.CompletedTask;
+    });
+
+    static Effect Asked(Permanent target) => Effect.WithContext("sacrifice", ctx =>
+    {
+        if (Fx.SacrificeIfYouControl(target, ctx.Controller)) Fx.CreateMap(ctx.Controller);
+    });
+}

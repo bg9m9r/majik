@@ -65,7 +65,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Sacrifice payment side effects</b>: same gap as Goblin Cratermaker /
 ///   the spellbomb family — the generic <see cref="AdditionalCost"/> sacrifice
 ///   payment is a no-op stub, so the effect closure performs the zone move via
-///   <see cref="SacrificeSelf"/> so behaviour is observable. The
+///   <see cref="SacrificeSelfAsync"/> so behaviour is observable. The
 ///   effects-aware overload threads the <c>EventBus</c> so the sacrifice
 ///   publishes a <see cref="PermanentSacrificedEvent"/> (CR 701.16a).
 /// - <b>Mode C land-play through ZoneService</b>: the production
@@ -109,7 +109,7 @@ public static class InsidiousFungusFactory
     /// <summary>
     /// Canonical builder. <paramref name="eventBus"/> (when non-null) is
     /// threaded into all three modes' self-sacrifice <see cref="AdditionalCost"/>
-    /// + the resolve-path <see cref="SacrificeSelf"/> fallback so the sacrifice
+    /// + the resolve-path <see cref="SacrificeSelfAsync"/> fallback so the sacrifice
     /// publishes a <see cref="PermanentSacrificedEvent"/> (CR 701.16a). Null
     /// preserves the publish-nothing posture.
     /// </summary>
@@ -139,9 +139,9 @@ public static class InsidiousFungusFactory
         CardType requiredType, string targetDescription)
     {
         ActivatedAbility? ability = null;
-        var effect = Effect.WithContext(
+        var effect = new Effect(
             $"{CardName} — destroy {targetDescription} + sac self",
-            rc =>
+            async rc =>
             {
                 if (ability != null
                     && ability.ChosenTargets.Count > 0
@@ -153,10 +153,10 @@ public static class InsidiousFungusFactory
                     // CR 701.7 — Destroy. Indestructible (CR 702.12) /
                     // regeneration (CR 701.15) honoured via the Destroy reason;
                     // Insidious Fungus does not print "can't be regenerated".
-                    Fx.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+                    await Fx.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                 }
 
-                SacrificeSelf(card, owner, ResolvingGame.EventBus(rc, eventBus));
+                await SacrificeSelfAsync(card, owner, ResolvingGame.EventBus(rc, eventBus), rc).ConfigureAwait(false);
             });
 
         ability = new ActivatedAbility(
@@ -201,7 +201,7 @@ public static class InsidiousFungusFactory
                 // Arboreal Grazer's shape path).
                 await PutLandFromHandTappedAsync(controller, ctx).ConfigureAwait(false);
 
-                SacrificeSelf(card, owner, ResolvingGame.EventBus(ctx, eventBus));
+                await SacrificeSelfAsync(card, owner, ResolvingGame.EventBus(ctx, eventBus), ctx).ConfigureAwait(false);
             });
 
         var ability = new ActivatedAbility(
@@ -266,18 +266,16 @@ public static class InsidiousFungusFactory
     /// <see cref="PermanentSacrificedEvent"/> (CR 701.16a). In the live
     /// activation path the cost already moved + published, so this no-ops.
     /// </summary>
-    private static void SacrificeSelf(Permanent fungus, Player owner, IEventBus? eventBus)
+    private static async ValueTask SacrificeSelfAsync(Permanent fungus, Player owner, IEventBus? eventBus, ResolutionContext rc)
     {
         if (fungus.Zone != ZoneType.Battlefield) return;
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(fungus);
+            await Fx.SacrificeAsync(fungus, rc).ConfigureAwait(false);
             return;
         }
 
-        owner.Zones.Battlefield.RemoveCard(fungus);
-        owner.Zones.Graveyard.AddCard(fungus);
-        fungus.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(fungus, rc).ConfigureAwait(false);
     }
 }

@@ -190,7 +190,7 @@ public static class RedElementalBlastFactory
     private static IEffect BuildDestroyEffect(
         ChosenSpellParams p,
         Func<object, object> resolver) =>
-        new Effect($"{CardName} — destroy target blue permanent", () =>
+        new Effect($"{CardName} — destroy target blue permanent", async rc =>
         {
             if (p.Targets.Count <= ModeDestroy) return;
             var slot = p.Targets[ModeDestroy];
@@ -208,7 +208,7 @@ public static class RedElementalBlastFactory
             // (CR 701.15) are honoured via the Destroy-reason gate in
             // MoveToGraveyard; Red Elemental Blast does not print "can't be
             // regenerated".
-            OracleSpellBinder.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+            await OracleSpellBinder.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
         });
 
     /// <summary>True when the spell's card is blue (CR 105.2 / CR 202.2).</summary>

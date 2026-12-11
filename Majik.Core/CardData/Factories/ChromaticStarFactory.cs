@@ -106,7 +106,7 @@ public static class ChromaticStarFactory
                                         && (abilitySource.Controller ?? owner).ManaPool.CanPay(OneGeneric)),
                 // #3949 — "{1}, {T}, Sacrifice this artifact": the ability pays
                 // the declared {1} before the sacrifice (CR 602.2b, 601.2h).
-                additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: OneGeneric), _ => SacrificeSelf(abilitySource, owner))) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
+                additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: OneGeneric), _ => ManaAbilityCosts.SacrificeSource(abilitySource))) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
 
         // ----------------------------------------------------------------
@@ -144,14 +144,4 @@ public static class ChromaticStarFactory
     /// this unreachable in practice).
     /// </summary>
     private static readonly ManaCost OneGeneric = ManaCost.Parse("1");
-
-    private static void SacrificeSelf(Permanent star, Player owner)
-    {
-        if (star.Zone != ZoneType.Battlefield) return;
-
-        var controller = star.Controller ?? owner;
-        controller.Zones.Battlefield.RemoveCard(star);
-        owner.Zones.Graveyard.AddCard(star);
-        star.SetZone(ZoneType.Graveyard);
-    }
 }

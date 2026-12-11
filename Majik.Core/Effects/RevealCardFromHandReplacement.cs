@@ -93,9 +93,6 @@ public sealed class RevealCardFromHandReplacement : IReplacementEffect<ZoneMoveI
         var controller = intent.Controller ?? _card.Owner;
         if (controller is null) return Finish(intent);
 
-        var decisions = ctx.DecisionsOf(controller);
-        if (decisions is null) return Finish(intent);
-
         // Engine pre-filters the hand to the matching cards (CR 614.10 — the
         // reveal is from the controller's hand; exclude this card, which is
         // mid-ETB and not in hand, defensively by reference equality).
@@ -103,6 +100,8 @@ public sealed class RevealCardFromHandReplacement : IReplacementEffect<ZoneMoveI
             .Where(c => !ReferenceEquals(c, _card) && _subtypes.Any(x => CurrentTypes.HasSubtype(c, x)))
             .ToList();
         if (matching.Count == 0) return Finish(intent);
+        var decisions = ctx.DecisionsOf(controller);
+        if (decisions is null) return Finish(intent);
 
         try
         {
@@ -119,12 +118,14 @@ public sealed class RevealCardFromHandReplacement : IReplacementEffect<ZoneMoveI
                 // CR 701.20 — the card is shown to every player, briefly:
                 // the reveal is over once the land has entered, so the
                 // card is not left visible in the hand afterwards.
-                Majik.Core.Events.EventBusRegistry.Get(controller)?.Publish(
+                void Publish() => Majik.Core.Events.EventBusRegistry.Get(controller)?.Publish(
                     new Majik.Core.Events.CardRevealedEvent(revealed, controller, ZoneType.Hand, _matchLabel));
+                if (ctx.EntryBatch is { } batch) batch.Defer(controller, Publish);
+                else Publish();
             }
         }
         catch (OperationCanceledException) { throw; }
-        catch
+        catch when (!ctx.IsAwaitedEntry)
         {
             // Defensive: any agent fault → treat as "not revealed".
         }

@@ -149,8 +149,7 @@ public static class InsolentNeonateFactory
                 if (subject.Zone == ZoneType.Battlefield)
                 {
                     var sacrificer = subject.Controller ?? drawer;
-                    if (eventBusInPlay != null) Primitives.Fx.Sacrifice(subject);
-                    else Primitives.Fx.Sacrifice(subject);
+                    await Primitives.Fx.SacrificeAsync(subject, ctx).ConfigureAwait(false);
                 }
 
                 // CR 121.1 — draw one card from the top of the drawer's

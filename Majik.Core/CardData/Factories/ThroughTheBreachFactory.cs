@@ -253,9 +253,9 @@ public static class ThroughTheBreachFactory
         if (triggers == null) return;
 
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        var sacEffect = Effect.WithContext(
+        var sacEffect = new Effect(
             $"Through the Breach: sacrifice {pick.Name} at next end step",
-            rc =>
+            async rc =>
             {
                 var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 if (pick.Zone != ZoneType.Battlefield) return;
@@ -269,14 +269,12 @@ public static class ThroughTheBreachFactory
                 var graveyardOwner = pick.Owner ?? caster;
                 if (zoneServiceInPlay != null)
                 {
-                    zoneServiceInPlay.MoveCard(
-                        pick, ZoneType.Battlefield, ZoneType.Graveyard, bfPlayer);
+                    await zoneServiceInPlay.MoveCardAsync(
+                        pick, ZoneType.Battlefield, ZoneType.Graveyard, rc, bfPlayer).ConfigureAwait(false);
                 }
                 else
                 {
-                    bfPlayer.Zones.Battlefield.RemoveCard(pick);
-                    graveyardOwner.Zones.Graveyard.AddCard(pick);
-                    pick.SetZone(ZoneType.Graveyard);
+                    await Majik.Core.Primitives.Fx.SacrificeAsync(pick, rc).ConfigureAwait(false);
                 }
             });
 

@@ -110,9 +110,9 @@ public static class MindslaverFactory
         // during that player's next turn.
         // ----------------------------------------------------------------
         ActivatedAbility? mindControlAbility = null;
-        var mindControlEffect = Effect.WithContext(
+        var mindControlEffect = new Effect(
             $"{CardName}: control target player next turn + sac self",
-            rc =>
+            async rc =>
             {
                 var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 // Self-sac stub — perform the zone move so visible state
@@ -124,16 +124,7 @@ public static class MindslaverFactory
                 // moved the slaver, so this no-ops (single publish either way).
                 if (abilitySource.Zone == ZoneType.Battlefield)
                 {
-                    if (eventBusInPlay != null)
-                    {
-                        Fx.Sacrifice(abilitySource);
-                    }
-                    else
-                    {
-                        owner.Zones.Battlefield.RemoveCard(abilitySource);
-                        owner.Zones.Graveyard.AddCard(abilitySource);
-                        abilitySource.SetZone(ZoneType.Graveyard);
-                    }
+                    await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
                 }
 
                 // Resolve target.

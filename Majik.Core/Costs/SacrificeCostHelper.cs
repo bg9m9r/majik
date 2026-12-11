@@ -26,6 +26,17 @@ namespace Majik.Core.Costs;
 internal static class SacrificeCostHelper
 {
     /// <summary>
+    /// CR 601.2h, 701.21a — a cost that sacrifices several permanents sacrifices them at the
+    /// same time: one event, with one batch of the returns it causes (CR 610.3d).
+    /// </summary>
+    public static void Sacrifice(Player payer, IReadOnlyList<ICard> permanents)
+    {
+        ArgumentNullException.ThrowIfNull(permanents);
+        using var together = ZoneService.SimultaneouslyIn(payer);
+        foreach (var permanent in permanents) Sacrifice(payer, permanent);
+    }
+
+    /// <summary>
     /// CR 701.16 — sacrifice <paramref name="permanent"/>: move it from the
     /// paying player's battlefield to its owner's graveyard. The game's zone
     /// service announces it (<see cref="PermanentSacrificedEvent"/>, crediting the

@@ -180,7 +180,7 @@ public static class HeartlessActFactory
     private static IEffect BuildDestroyEffect(
         ChosenSpellParams p,
         Func<object, object> resolver) =>
-        new Effect($"{CardName} — destroy target creature with no counters on it", () =>
+        new Effect($"{CardName} — destroy target creature with no counters on it", async rc =>
         {
             if (p.Targets.Count <= ModeDestroyNoCounters) return;
             var slot = p.Targets[ModeDestroyNoCounters];
@@ -199,7 +199,7 @@ public static class HeartlessActFactory
 
             // CR 701.7 — Destroy. Indestructible (CR 702.12) / regeneration
             // (CR 701.15) handled via the Destroy-reason gate.
-            OracleSpellBinder.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+            await OracleSpellBinder.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
         });
 
     private static IEffect BuildRemoveCountersEffect(

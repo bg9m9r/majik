@@ -81,7 +81,6 @@ public sealed class ZoneFunnelScanTests
     /// zone-service move (<c>if (zones != null) … else …</c>).</summary>
     private static readonly Dictionary<string, string> UnpairedOnlyWithoutAZoneService = new(StringComparer.Ordinal)
     {
-        ["CardData/OracleActivatedAbilityBinder.cs"] = "end-step token sacrifice; live: ZoneService.MoveCard",
         ["Rules/Sba/SbaContext.cs"] = "CR 704.5 state-based actions put into a graveyard; live: ZoneService.MoveCardTo, inside the pass's simultaneous move (#5293)",
     };
 

@@ -101,7 +101,7 @@ public static class AetherSpellbombFactory
         ActivatedAbility? bounceAbility = null;
         var bounceEffect = new Effect(
             "Aether Spellbomb: return target creature to owner's hand + sac self",
-            () =>
+            async rc =>
             {
                 if (bounceAbility != null
                     && bounceAbility.ChosenTargets.Count > 0
@@ -109,10 +109,10 @@ public static class AetherSpellbombFactory
                     && bounceAbility.ChosenTargets[0][0] is Creature creature
                     && creature.Owner != null)
                 {
-                    BounceToOwnersHand(creature);
+                    await Fx.BounceToHandAsync(creature, rc).ConfigureAwait(false);
                 }
 
-                SacrificeSelf(abilitySource, owner);
+                await SacrificeSelfAsync(abilitySource, owner, rc).ConfigureAwait(false);
             });
 
         bounceAbility = new ActivatedAbility(
@@ -136,9 +136,9 @@ public static class AetherSpellbombFactory
         // ----------------------------------------------------------------
         var drawEffect = new Effect(
             "Aether Spellbomb: draw a card + sac self",
-            () =>
+            async rc =>
             {
-                SacrificeSelf(abilitySource, owner);
+                await SacrificeSelfAsync(abilitySource, owner, rc).ConfigureAwait(false);
 
                 Fx.DrawCards(owner, 1);
             });
@@ -159,45 +159,15 @@ public static class AetherSpellbombFactory
     }
 
     /// <summary>
-    /// Move <paramref name="creature"/> from its current zone to its
-    /// owner's hand. Mirrors the bounce primitive used by Karakas and
-    /// Teferi, Time Raveler.
-    /// </summary>
-    private static void BounceToOwnersHand(Creature creature)
-    {
-        var ownerOfCreature = creature.Owner;
-        if (ownerOfCreature == null) return;
-
-        var holder = creature.Controller ?? ownerOfCreature;
-        switch (creature.Zone)
-        {
-            case ZoneType.Battlefield:
-                holder.Zones.Battlefield.RemoveCard(creature);
-                break;
-            case ZoneType.Graveyard:
-                ownerOfCreature.Zones.Graveyard.RemoveCard(creature);
-                break;
-            case ZoneType.Exile:
-                ownerOfCreature.Zones.Exile.RemoveCard(creature);
-                break;
-        }
-
-        ownerOfCreature.Zones.Hand.AddCard(creature);
-        creature.SetZone(ZoneType.Hand);
-    }
-
-    /// <summary>
     /// Move the spellbomb from the battlefield to its owner's graveyard.
     /// Defensive against double-execution (idempotent if already
     /// sacrificed). Mirrors the Mishra's Bauble sacrifice closure — the
     /// generic <see cref="AdditionalCost.Pay"/> sacrifice path is a
     /// stub.
     /// </summary>
-    private static void SacrificeSelf(Permanent spellbomb, Player owner)
+    private static async ValueTask SacrificeSelfAsync(Permanent spellbomb, Player owner, ResolutionContext rc)
     {
         if (spellbomb.Zone != ZoneType.Battlefield) return;
-        owner.Zones.Battlefield.RemoveCard(spellbomb);
-        owner.Zones.Graveyard.AddCard(spellbomb);
-        spellbomb.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(spellbomb, rc).ConfigureAwait(false);
     }
 }

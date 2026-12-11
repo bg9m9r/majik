@@ -118,7 +118,7 @@ public static class FumigateFactory
         {
             new Effect(
                 $"{CardName}: destroy all creatures; gain 1 life per creature destroyed this way.",
-                () =>
+                async rc =>
                 {
                     // Snapshot every battlefield up front — MoveToGraveyard
                     // mutates the source zone in place (collection-modified
@@ -137,11 +137,7 @@ public static class FumigateFactory
                     // the binder. We deliberately use ZoneMoveReason.Destroy
                     // (regen-honouring) — matches Day of Judgment / Crux of
                     // Fate, NOT the Wrath/Damnation no-regen reason.
-                    foreach (var c in creatures)
-                    {
-                        OracleSpellBinder.MoveToGraveyard(
-                            c, Majik.Core.Zones.ZoneMoveReason.Destroy);
-                    }
+                    await OracleSpellBinder.MoveToGraveyardAsync(creatures.ToList<ICard>(), Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
 
                     // "You gain 1 life for each creature destroyed this way."
                     // Count only creatures that ACTUALLY landed in the

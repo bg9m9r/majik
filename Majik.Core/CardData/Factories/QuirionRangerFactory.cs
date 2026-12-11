@@ -195,9 +195,7 @@ public sealed class ReturnAForestYouControlCost : ICost
         }
         else
         {
-            holder.Zones.Battlefield.RemoveCard(forest);
-            owner.Zones.Hand.AddCard(forest);
-            forest.SetZone(ZoneType.Hand);
+            Majik.Core.Primitives.Fx.BounceToHand(forest);
         }
     }
 

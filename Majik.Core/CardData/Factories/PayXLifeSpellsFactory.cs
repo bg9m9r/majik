@@ -62,13 +62,13 @@ public static class PayXLifeSpellsFactory
             ViciousRivalry => new IEffect[]
             {
                 // "Destroy all artifacts and creatures with mana value X or less." (CR 701.7)
-                new Effect($"{ViciousRivalry}: destroy all artifacts and creatures with mana value {x} or less", () =>
+                new Effect($"{ViciousRivalry}: destroy all artifacts and creatures with mana value {x} or less", async rc =>
                 {
                     var doomed = ApnapOrdering.PlayersThisTurn(players).SelectMany(pl => pl.Zones.Battlefield.GetCards()).OfType<Permanent>()
                         .Where(p => (p.HasType(CardType.Artifact) || p.IsEffectivelyCreature())
                                     && p.ManaCostValue.TotalValue <= x)
                         .ToList();
-                    foreach (var p in doomed) OracleSpellBinder.MoveToGraveyard(p, ZoneMoveReason.Destroy);
+                    await OracleSpellBinder.MoveToGraveyardAsync(doomed.ToList<ICard>(), ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                 }),
             },
             BondOfAgony => new IEffect[]

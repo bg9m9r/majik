@@ -100,7 +100,7 @@ public static class VendettaFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target nonblack creature (can't regenerate); you lose life equal to its toughness",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             // If the target is illegal the entire spell does
@@ -119,9 +119,9 @@ public static class VendettaFactory
                             // Indestructible (CR 702.12b) still cancels;
                             // regeneration shields are bypassed via
                             // DestroyNoRegeneration rather than consumed.
-                            OracleSpellBinder.MoveToGraveyard(
+                            await OracleSpellBinder.MoveToGraveyardAsync(
                                 target,
-                                Majik.Core.Zones.ZoneMoveReason.DestroyNoRegeneration);
+                                Majik.Core.Zones.ZoneMoveReason.DestroyNoRegeneration, rc).ConfigureAwait(false);
 
                             // CR 119.3 — "You lose life equal to that
                             // creature's toughness." Applied to the caster.

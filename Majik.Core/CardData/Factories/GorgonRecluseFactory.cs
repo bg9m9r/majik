@@ -58,11 +58,7 @@ namespace Majik.Core.CardData.Factories;
 ///   end-of-combat subscribe/unsubscribe shape as
 ///   <see cref="AvatarRokuFactory.AttachFirebending"/>.
 ///
-/// ## No-bus fallback
-/// When no <see cref="IEventBus"/> is supplied (shape / dispatcher tests) the
-/// trigger still attaches and resolves, but the delayed destroy can't be
-/// scheduled (nothing drives the end-of-combat step) — a clean no-op. A live
-/// game always supplies the bus.
+/// The destroy is a delayed triggered ability of the resolving game (CR 603.7).
 /// </summary>
 [CardName("Gorgon Recluse")]
 public static class GorgonRecluseFactory
@@ -82,9 +78,7 @@ public static class GorgonRecluseFactory
     /// Construct Gorgon Recluse with optional runtime services.
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="eventBus">When supplied, the resolved combat trigger
-    /// subscribes a one-shot <see cref="StepStateType.EndOfCombat"/> handler
-    /// that performs the delayed destroy (CR 603.7).</param>
+    /// <param name="eventBus">Not used: the delayed trigger waits in the trigger manager.</param>
     /// <param name="triggers">When supplied, registers the combat trigger so a
     /// matching <see cref="CreatureBlocksEvent"/> lands it on the stack
     /// automatically.</param>
@@ -106,12 +100,9 @@ public static class GorgonRecluseFactory
         // (carrying both creatures). The condition matches when Gorgon Recluse
         // is EITHER the blocker (it blocks) OR the blocked attacker (it becomes
         // blocked by), and "that creature" (the OTHER creature) is nonblack.
-        // The captured "that creature" is stashed so the resolved effect knows
-        // which creature to destroy (mirrors Brimaz's captured-event pattern).
+        // Each trigger keeps its own "that creature".
         // ----------------------------------------------------------------
-        Permanent? capturedThatCreature = null;
-
-        var condition = new EventTriggerCondition<CreatureBlocksEvent>((e, _) =>
+        var condition = new EventTriggerCondition<CreatureBlocksEvent>((e, ability) =>
         {
             Permanent thatCreature;
             if (ReferenceEquals(e.Blocker, abilitySource))
@@ -125,7 +116,7 @@ public static class GorgonRecluseFactory
             // triggers the ability (CR 105.2 / CR 202.3).
             if (IsBlack(thatCreature)) return false;
 
-            capturedThatCreature = thatCreature;
+            (ability as TriggeredAbility)?.SetTriggeringObject(thatCreature);
             return true;
         });
 
@@ -133,36 +124,11 @@ public static class GorgonRecluseFactory
             $"{CardName}: destroy that creature at end of combat",
             rc =>
             {
-                var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
-                var thatCreature = capturedThatCreature;
-                if (thatCreature == null) return;
-
-                // CR 603.7 — delayed effect. Don't destroy now; schedule the
-                // destroy for the controller's end-of-combat step. Without a
-                // bus there's nothing to drive the step — clean no-op.
-                if (eventBusInPlay == null) return;
-
-                var controller = rc.You(abilitySource);
-
-                Action<StepStartedEvent>? handler = null;
-                handler = ev =>
-                {
-                    if (ev.StepType != StepStateType.EndOfCombat) return;
-                    if (!ReferenceEquals(ev.Player, controller)) return;
-
-                    // CR 608.2b — resolution-time legality re-check: only
-                    // destroy if "that creature" is still on the battlefield.
-                    if (thatCreature.Zone == ZoneType.Battlefield)
-                    {
-                        // CR 701.7 — plain destroy (no "can't be regenerated"
-                        // rider): indestructible (CR 702.12) and an active
-                        // regeneration shield (CR 701.15) both still apply.
-                        Fx.MoveToGraveyard(thatCreature, ZoneMoveReason.Destroy);
-                    }
-
-                    if (handler != null) eventBusInPlay.Unsubscribe(handler);
-                };
-                eventBusInPlay.Subscribe(handler);
+                // CR 603.7 — a delayed triggered ability for the next end of combat step.
+                if (ResolvingGame.Triggers(rc, triggers) is { } inPlay
+                    && rc.TriggeringObject?.Card is Permanent thatCreature)
+                    EndOfCombat.Do($"{CardName}: destroy that creature", abilitySource, rc.You(abilitySource)!,
+                        inPlay, thatCreature, Fx.MoveToGraveyardAsync);
             });
 
         var trigger = new TriggeredAbility(

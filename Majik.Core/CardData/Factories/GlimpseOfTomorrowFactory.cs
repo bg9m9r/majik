@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -131,7 +132,7 @@ public static class GlimpseOfTomorrowFactory
             {
                 new Effect(
                     $"{CardName}: shuffle permanents into library + reveal-until-N + shuffle",
-                    () => Resolve(caster)),
+                    async rc => await ResolveAsync(caster, rc).ConfigureAwait(false)),
             });
     }
 
@@ -140,7 +141,7 @@ public static class GlimpseOfTomorrowFactory
     /// the class xmldoc for the four-step sequence. Exposed for direct
     /// invocation by tests / bots without driving the full cast flow.
     /// </summary>
-    public static GlimpseOfTomorrowResolution Resolve(Player caster)
+    public static async ValueTask<GlimpseOfTomorrowResolution> ResolveAsync(Player caster, ResolutionContext rc)
     {
         ArgumentNullException.ThrowIfNull(caster);
 
@@ -151,11 +152,7 @@ public static class GlimpseOfTomorrowFactory
         var snapshot = caster.Zones.Battlefield.GetCards().OfType<Permanent>().ToList();
         var n = snapshot.Count;
 
-        foreach (var perm in snapshot)
-        {
-            caster.Zones.Battlefield.RemoveCard(perm);
-            caster.Zones.Library.AddCard(perm);
-        }
+        await Fx.MoveToLibraryAsync(snapshot, rc).ConfigureAwait(false);
 
         // CR 701.20a — "shuffle ... into your library" includes the
         // shuffle. Run it before the reveal so the reveal sees a
@@ -168,12 +165,9 @@ public static class GlimpseOfTomorrowFactory
         // peeled cards return to the library.
         var hits = new List<ICard>();
         var nonHits = new List<ICard>();
-        while (hits.Count < n)
+        foreach (var top in caster.Zones.Library.GetCards().ToList())
         {
-            var top = caster.Zones.Library.GetCards().FirstOrDefault();
-            if (top == null) break; // library empty — clean stop.
-
-            caster.Zones.Library.RemoveCard(top);
+            if (hits.Count >= n) break;
 
             if (IndomitableCreativityFactory.IsNonlandPermanentCard(top))
             {
@@ -185,17 +179,9 @@ public static class GlimpseOfTomorrowFactory
             }
         }
 
-        foreach (var c in hits)
-        {
-            caster.Zones.Battlefield.AddCard(c);
-            c.SetZone(ZoneType.Battlefield);
-            c.SetController(caster);
-        }
-
-        foreach (var c in nonHits)
-        {
-            caster.Zones.Library.AddCard(c);
-        }
+        // The rest were never moved: they are still in the library.
+        await Majik.Core.Services.ZoneService.PutOntoBattlefieldAsync(
+            hits.Select(c => new Majik.Core.Services.ZoneMove(c, ZoneType.Battlefield, caster)).ToList(), rc).ConfigureAwait(false);
 
         // Step 4 — "then shuffle" (CR 701.20a).
         LibraryShuffle.ShuffleLibrary(caster, "glimpse-of-tomorrow-shuffle-out");

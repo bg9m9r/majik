@@ -1356,7 +1356,7 @@ non-static card lambda	CardData/Factories/GoldveinPickFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/GolgariGraveTrollFactory.cs	1
 non-static card lambda	CardData/Factories/GolgariGraveTrollFactory.cs	2
 non-static card lambda	CardData/Factories/GorehornMinotaursFactory.cs	2
-non-static card lambda	CardData/Factories/GorgonRecluseFactory.cs	3
+non-static card lambda	CardData/Factories/GorgonRecluseFactory.cs	2
 AbilityEffects.GrantUntilEndOfTurn(Permanent, string, ObjectTracking)	CardData/Factories/GoryosVengeanceFactory.cs	1
 class test: Creature	CardData/Factories/GoryosVengeanceFactory.cs	2
 non-static card lambda	CardData/Factories/GoryosVengeanceFactory.cs	6
@@ -3182,7 +3182,6 @@ Card.HasSubtype(CardSubtype)	CardData/Factories/TheGooseMotherFactory.cs	2
 non-static card lambda	CardData/Factories/TheGooseMotherFactory.cs	2
 PtEffects.PumpUntilEndOfTurn(Permanent, int, int)	CardData/Factories/TheMeathookMassacreFactory.cs	1
 non-static card lambda	CardData/Factories/TheMeathookMassacreFactory.cs	5
-Card.HasType(CardType)	CardData/Factories/TheMycosynthGardensFactory.cs	1
 non-static card lambda	CardData/Factories/TheMycosynthGardensFactory.cs	1
 non-static card lambda	CardData/Factories/TheOneRingFactory.cs	3
 Card.HasType(CardType)	CardData/Factories/TheOzolithFactory.cs	2

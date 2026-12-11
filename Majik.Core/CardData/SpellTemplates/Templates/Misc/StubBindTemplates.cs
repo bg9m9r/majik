@@ -314,16 +314,10 @@ public sealed class PutTargetOnTopOfLibraryTemplate : ISpellTemplate
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
-                return new IEffect[] { new Effect("to top of library", () =>
+                return new IEffect[] { new Effect("to top of library", async rc =>
                 {
                     if (target is not ICard card) return;
-                    var owner = card.Owner;
-                    if (owner == null) return;
-                    if (card.Zone == Majik.Core.Zones.ZoneType.Battlefield) owner.Zones.Battlefield.RemoveCard(card);
-                    else if (card.Zone == Majik.Core.Zones.ZoneType.Graveyard) owner.Zones.Graveyard.RemoveCard(card);
-                    else if (card.Zone == Majik.Core.Zones.ZoneType.Hand) owner.Zones.Hand.RemoveCard(card);
-                    owner.Zones.Library.InsertCardAt(0, card);
-                    card.SetZone(Majik.Core.Zones.ZoneType.Library);
+                    await Majik.Core.Primitives.Fx.MoveToLibraryAsync(card, rc, index: 0).ConfigureAwait(false);
                 }) };
             });
     }
@@ -360,16 +354,10 @@ public sealed class PutTargetOnBottomOfLibraryTemplate : ISpellTemplate
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
-                return new IEffect[] { new Effect("to bottom of library", () =>
+                return new IEffect[] { new Effect("to bottom of library", async rc =>
                 {
                     if (target is not ICard card) return;
-                    var owner = card.Owner;
-                    if (owner == null) return;
-                    if (card.Zone == Majik.Core.Zones.ZoneType.Battlefield) owner.Zones.Battlefield.RemoveCard(card);
-                    else if (card.Zone == Majik.Core.Zones.ZoneType.Graveyard) owner.Zones.Graveyard.RemoveCard(card);
-                    else if (card.Zone == Majik.Core.Zones.ZoneType.Hand) owner.Zones.Hand.RemoveCard(card);
-                    owner.Zones.Library.AddCard(card);
-                    card.SetZone(Majik.Core.Zones.ZoneType.Library);
+                    await Majik.Core.Primitives.Fx.MoveToLibraryAsync(card, rc).ConfigureAwait(false);
                 }) };
             });
     }
@@ -1048,19 +1036,12 @@ public sealed class ReturnAllPermanentsTemplate : ISpellTemplate
             Modes: Array.Empty<string>(),
             HasVariableX: false,
             TargetRequests: Array.Empty<TargetRequest>(),
-            EffectFactory: p => new IEffect[] { Effect.WithContext($"return all {kind} permanents", rc =>
+            EffectFactory: p => new IEffect[] { new Effect($"return all {kind} permanents", async rc =>
             {
                 // #4005 — every permanent of the named kind, whoever controls
                 // it, to its owner's hand.
                 var snap = EveryBattlefield.Permanents(rc.YouOf(caster), p).Where(matches).ToList();
-                foreach (var c in snap)
-                {
-                    var owner = c.Owner;
-                    if (owner == null) continue;
-                    owner.Zones.Battlefield.RemoveCard(c);
-                    owner.Zones.Hand.AddCard(c);
-                    c.SetZone(Majik.Core.Zones.ZoneType.Hand);
-                }
+                await Majik.Core.Primitives.Fx.BounceToHandAsync(snap.ToList<ICard>(), rc).ConfigureAwait(false);
             }) });
     }
 

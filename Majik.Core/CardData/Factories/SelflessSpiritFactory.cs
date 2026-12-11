@@ -103,12 +103,12 @@ public static class SelflessSpiritFactory
         // a per-creature Layer-6 "Indestructible" grant that expires at
         // cleanup (CR 514.2 / CR 702.12).
         // ----------------------------------------------------------------
-        var sacEffect = Effect.WithContext(
+        var sacEffect = new Effect(
             $"{CardName}: sacrifice self + grant team indestructible EOT",
-            rc =>
+            async rc =>
             {
                 var continuousEffectsInPlay = ResolvingGame.Effects(rc, continuousEffects);
-                SacrificeSelf(abilitySource, owner, continuousEffectsInPlay?.EventBus);
+                await SacrificeSelfAsync(abilitySource, owner, continuousEffectsInPlay?.EventBus, rc).ConfigureAwait(false);
 
                 if (continuousEffectsInPlay == null) return;
 
@@ -147,11 +147,10 @@ public static class SelflessSpiritFactory
     /// fires crediting the controller; when null the bare overload moves it
     /// without publishing. Idempotent.
     /// </summary>
-    private static void SacrificeSelf(Permanent card, Player owner, Events.IEventBus? eventBus)
+    private static async ValueTask SacrificeSelfAsync(Permanent card, Player owner, Events.IEventBus? eventBus, ResolutionContext rc)
     {
         if (card.Zone != ZoneType.Battlefield) return;
         var controller = card.Controller ?? owner;
-        if (eventBus != null) Primitives.Fx.Sacrifice(card);
-        else Primitives.Fx.Sacrifice(card);
+        await Primitives.Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
     }
 }

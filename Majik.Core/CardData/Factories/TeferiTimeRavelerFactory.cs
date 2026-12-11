@@ -161,38 +161,22 @@ public static class TeferiTimeRavelerFactory
 
         // -- -3: Return target artifact/creature/enchantment to its
         //    owner's hand; draw a card.
-        teferi.AddAbility(TargetedLoyalty.Create(teferi, -3,
+        teferi.AddAbility(TargetedLoyalty.CreateAsync(teferi, -3,
             LoyaltyTarget.Permanent("Return up to one target artifact, creature, or enchantment to its owner's hand", BotIntent.Bounce,
                 (p, _) => IsBounceTarget(p), upToOne: true),
-            (rc, targets) =>
+            async (rc, targets) =>
             {
                 // #3919 — the target is chosen as the ability is activated
                 // (CR 602.2b); the resolver is the legacy direct-activation
                 // fallback.
-                foreach (var p in targets.OfType<Permanent>())
-                {
-                    var pOwner = p.Owner ?? owner;
-                    // Move from current zone (battlefield) to owner's
-                    // hand. Mirror the WrennAndSix +1 zone-mechanic
-                    // pattern: explicit Remove + Add + SetZone.
-                    if (p.Controller != null)
-                    {
-                        p.Controller.Zones.Battlefield.RemoveCard(p);
-                    }
-                    else
-                    {
-                        pOwner.Zones.Battlefield.RemoveCard(p);
-                    }
-                    pOwner.Zones.Hand.AddCard(p);
-                    p.SetZone(ZoneType.Hand);
-                }
+                await Fx.BounceToHandAsync(targets.OfType<Permanent>().ToList<ICard>(), rc).ConfigureAwait(false);
 
                 // Draw a card (no shuffle/loss-by-empty-library handling here;
                 // the engine's draw pipeline picks that up elsewhere).
                 var drawer = abilitySource.Controller ?? owner;
                 Fx.DrawCards(drawer, 1);
             },
-            () => targetResolver?.Invoke()));
+            legacyTargets: () => targetResolver?.Invoke()));
         return teferi;
     }
 

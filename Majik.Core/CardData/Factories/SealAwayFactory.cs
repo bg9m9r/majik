@@ -114,7 +114,7 @@ public static class SealAwayFactory
         TriggeredAbility? etbTrigger = null;
         var etbEffect = new Effect(
             $"{CardName}: exile target tapped creature an opponent controls (CR 701.21)",
-            () =>
+            async rc =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -128,7 +128,7 @@ public static class SealAwayFactory
                 if (target.Zone != ZoneType.Battlefield) return;
 
                 // CR 701.21 — exile until Seal Away leaves.
-                until.Exile(etbTrigger, target);
+                await until.ExileAsync(rc, target, etbTrigger).ConfigureAwait(false);
             });
 
         etbTrigger = new TriggeredAbility(

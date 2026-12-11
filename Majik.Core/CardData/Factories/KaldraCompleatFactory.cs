@@ -138,15 +138,15 @@ public static class KaldraCompleatFactory
     /// </summary>
     private static TriggeredAbility BuildExileTrigger(Permanent bearer)
     {
-        var exileEffect = Effect.WithContext(
+        var exileEffect = new Effect(
             $"{CardName}: exile creature that took combat damage",
-            rc =>
+            async rc =>
             {
                 if (rc.TriggeringObject?.Card is not Permanent victim) return;
                 if (!rc.TriggeringCardIsStillThatCard(victim, ZoneType.Battlefield)) return;
 
                 // CR 701.10 — exile the damaged creature.
-                Fx.MoveToExile(victim);
+                await Fx.MoveToExileAsync(victim, rc).ConfigureAwait(false);
             });
 
         return new TriggeredAbility(

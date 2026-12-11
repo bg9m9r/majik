@@ -133,7 +133,7 @@ public static class MwonvuliAcidMossFactory
             && target.Zone == ZoneType.Battlefield
             && target.HasType(CardType.Land))
         {
-            DestroyToOwnersGraveyard(target);
+            await DestroyToOwnersGraveyardAsync(target, ctx).ConfigureAwait(false);
         }
 
         // Step 2: Mandatory Forest tutor onto the battlefield tapped
@@ -196,14 +196,12 @@ public static class MwonvuliAcidMossFactory
     }
 
     /// <summary>CR 701.7b — move the destroyed land to its owner's graveyard.</summary>
-    private static void DestroyToOwnersGraveyard(Permanent target)
+    private static async ValueTask DestroyToOwnersGraveyardAsync(Permanent target, ResolutionContext rc)
     {
         var owner = target.Owner;
         if (owner == null) return;
 
         var holder = target.Controller ?? owner;
-        holder.Zones.Battlefield.RemoveCard(target);
-        owner.Zones.Graveyard.AddCard(target);
-        target.SetZone(ZoneType.Graveyard);
+        await Fx.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
     }
 }

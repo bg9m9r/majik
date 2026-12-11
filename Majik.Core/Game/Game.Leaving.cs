@@ -18,6 +18,7 @@ public sealed partial class Game
     // A plain queue under its own lock (not a ConcurrentQueue): a simulated
     // copy of the game copies it like any other collection (SimRebinder).
     private readonly Queue<(Player Player, TaskCompletionSource Applied)> _concessions = new();
+    private TaskCompletionSource? _entryConcession;
 
     /// <summary>The number of the turn in progress; 0 before the first turn.
     /// Set by the turn as it begins.</summary>
@@ -160,8 +161,30 @@ public sealed partial class Game
         }
     }
 
-    // CR 800.4a, in its order.
+    /// <summary>CR 732.1, 800.4a — the game is as it was before a payment during which
+    /// <paramref name="player"/> left it: their objects leave this game. Their departure is
+    /// recorded and announced already, and priority has passed from them. Of the
+    /// <paramref name="spells"/> on the stack then, the ones they cast have left it.</summary>
+    internal void LeaveAsItWas(Player player, IReadOnlyList<Spell> spells)
+    {
+        using var scope = EnterRegistryScope();
+        LeaveWithEverything(player);
+        using var together = Services.Zones.Simultaneously();
+        foreach (var spell in spells)
+            if (!spell.IsCopy && ReferenceEquals(spell.Controller, player) && spell.Card.Zone == ZoneType.Stack)
+                Services.Zones.MoveCard(spell.Card, ZoneType.Stack, ZoneType.Exile);
+    }
+
     private void PerformLeave(Player player)
+    {
+        LeaveWithEverything(player);
+
+        // 5. Priority: the next player in turn order who is still in the game.
+        Services.Priority.PlayerLeft(player);
+    }
+
+    // CR 800.4a, steps 1 to 4 in its order.
+    private void LeaveWithEverything(Player player)
     {
         var stack = Services.Stack;
 
@@ -232,9 +255,6 @@ public sealed partial class Game
             if (permanent.Zone == ZoneType.Battlefield)
                 Services.Zones.MoveCard(permanent, ZoneType.Battlefield, ZoneType.Exile);
         }
-
-        // 5. Priority: the next player in turn order who is still in the game.
-        Services.Priority.PlayerLeft(player);
     }
 
     private static readonly ZoneType[] InGameZones =
@@ -260,7 +280,12 @@ public sealed partial class Game
             applied.TrySetResult();
             return applied.Task;
         }
-        lock (_concessions) _concessions.Enqueue((player, applied));
+        lock (_concessions)
+        {
+            _concessions.Enqueue((player, applied));
+            _entryConcession?.TrySetResult();
+            _entryConcession = null;
+        }
         return applied.Task;
     }
 
@@ -291,11 +316,11 @@ public sealed partial class Game
     /// they change nothing (CR 104.3a concedes a game in progress). Called on
     /// the game's flow, or with no flow running.
     /// </summary>
-    internal void SettleConcessions()
+    internal async ValueTask SettleConcessionsAsync()
     {
         if (Players.Count(p => !p.HasLost) >= 2)
         {
-            TakeUpConcessions();
+            await TakeUpConcessionsAsync().ConfigureAwait(false);
             return;
         }
         while (TryDequeueConcession(out var concession)) concession.Applied.TrySetResult();
@@ -305,6 +330,13 @@ public sealed partial class Game
     public bool HasPendingConcession
     {
         get { lock (_concessions) return _concessions.Count > 0; }
+    }
+
+    internal Task WaitForEntryConcession()
+    {
+        lock (_concessions)
+            return _concessions.Count != 0 ? Task.CompletedTask
+                : (_entryConcession ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
     }
 
     private bool TryDequeueConcession(out (Player Player, TaskCompletionSource Applied) concession)
@@ -317,18 +349,28 @@ public sealed partial class Game
     /// game now. Called by the game's own flow wherever it checks state.
     /// Returns whether anyone left.
     /// </summary>
-    internal bool TakeUpConcessions()
+    internal async ValueTask<bool> TakeUpConcessionsAsync(CancellationToken ct = default)
     {
         if (!HasPendingConcession) return false;
         var anyone = false;
         while (TryDequeueConcession(out var concession))
         {
-            if (!concession.Player.HasLost)
+            try
             {
-                Leave(concession.Player, LeaveReason.Conceded);
-                anyone = true;
+                if (!concession.Player.HasLost)
+                {
+                    Leave(concession.Player, LeaveReason.Conceded);
+                    if (Players.Count(player => !player.HasLost) >= 2)
+                        await Services.Triggers.DrainReturnsAsync(ct: ct).ConfigureAwait(false);
+                    anyone = true;
+                }
+                concession.Applied.TrySetResult();
             }
-            concession.Applied.TrySetResult();
+            catch (Exception error)
+            {
+                concession.Applied.TrySetException(error);
+                throw;
+            }
         }
         return anyone;
     }

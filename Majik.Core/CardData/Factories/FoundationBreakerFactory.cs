@@ -106,7 +106,7 @@ public static class FoundationBreakerFactory
 
         var etbEffect = new Effect(
             $"{CardName}: may destroy target artifact or enchantment",
-            () =>
+            async rc =>
             {
                 if (etb == null) return;
                 var chosen = etb.ChosenTargets;
@@ -126,7 +126,7 @@ public static class FoundationBreakerFactory
 
                 // CR 701.7 — destroy. Indestructible (CR 702.12) cancels;
                 // active regeneration shield (CR 701.15) is consumed.
-                Fx.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+                await Fx.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
             });
 
         etb = new TriggeredAbility(

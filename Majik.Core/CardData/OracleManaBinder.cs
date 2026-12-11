@@ -754,13 +754,7 @@ public static class OracleManaBinder
         CountersService.Remove(land, Majik.Core.Counters.CounterType.Mining, 1);
 
         if (land.Counters.Count(Majik.Core.Counters.CounterType.Mining) > 0) return;
-        if (land.Zone != Majik.Core.Zones.ZoneType.Battlefield) return;
-
-        var holder = land.Controller ?? controller;
-        var graveyardOwner = land.Owner ?? controller;
-        holder.Zones.Battlefield.RemoveCard(land);
-        graveyardOwner.Zones.Graveyard.AddCard(land);
-        land.SetZone(Majik.Core.Zones.ZoneType.Graveyard);
+        ManaAbilityCosts.SacrificeSource(land);
     }
 
     /// <summary>

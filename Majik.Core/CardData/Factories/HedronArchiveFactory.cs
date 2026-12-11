@@ -94,11 +94,11 @@ public static class HedronArchiveFactory
         // Empty library marks the loss flag via Fx.DrawCards (CR 120.3 /
         // 704.5b) without throwing.
         // ----------------------------------------------------------------
-        var drawEffect = Effect.WithContext(
+        var drawEffect = new Effect(
             "Hedron Archive: draw two cards + sac self",
-            rc =>
+            async rc =>
             {
-                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus));
+                await SacrificeSelfAsync(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus), rc).ConfigureAwait(false);
                 Fx.DrawCards(owner, 2);
             });
 
@@ -132,18 +132,16 @@ public static class HedronArchiveFactory
     /// closure no-ops (single publish either way). Mirrors Traveler's Amulet /
     /// Wayfarer's Bauble / Renegade Map.
     /// </summary>
-    private static void SacrificeSelf(Permanent archive, Player owner, IEventBus? eventBus)
+    private static async ValueTask SacrificeSelfAsync(Permanent archive, Player owner, IEventBus? eventBus, ResolutionContext rc)
     {
         if (archive.Zone != ZoneType.Battlefield) return;
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(archive);
+            await Fx.SacrificeAsync(archive, rc).ConfigureAwait(false);
             return;
         }
 
-        owner.Zones.Battlefield.RemoveCard(archive);
-        owner.Zones.Graveyard.AddCard(archive);
-        archive.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(archive, rc).ConfigureAwait(false);
     }
 }

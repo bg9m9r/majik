@@ -97,9 +97,9 @@ public static class MishrasBaubleFactory
         bauble.SetOwner(owner);
         bauble.SetController(owner);
 
-        var effect = Effect.WithContext(
+        var effect = new Effect(
             "Mishra's Bauble: look at top of library, register upkeep draw",
-            rc =>
+            async rc =>
             {
                 var triggerManagerInPlay = ResolvingGame.Triggers(rc, triggerManager);
                 // ----------------------------------------------------------
@@ -121,9 +121,7 @@ public static class MishrasBaubleFactory
                 // ----------------------------------------------------------
                 if (abilitySource.Zone == ZoneType.Battlefield)
                 {
-                    owner.Zones.Battlefield.RemoveCard(abilitySource);
-                    owner.Zones.Graveyard.AddCard(abilitySource);
-                    abilitySource.SetZone(ZoneType.Graveyard);
+                    await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
                 }
 
                 // ----------------------------------------------------------

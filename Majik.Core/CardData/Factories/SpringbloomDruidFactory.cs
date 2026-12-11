@@ -161,7 +161,7 @@ public static class SpringbloomDruidFactory
         if (sac == null) return;
 
         // CR 701.16 — sacrifice (to its owner's graveyard).
-        Fx.Sacrifice(sac);
+        await Fx.SacrificeAsync(sac, ctx).ConfigureAwait(false);
 
         // "If you do" — a land WAS sacrificed, so run the search.
         await TutorUpToTwoBasicsToBattlefieldTappedAsync(player, ctx).ConfigureAwait(false);

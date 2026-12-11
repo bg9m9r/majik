@@ -92,7 +92,7 @@ public sealed class RevealHandThenExileTemplate : ISpellTemplate
                 if (orAnyGraveyardCard) cards.AddRange(tp.Zones.Graveyard.GetCards());
                 var pick = await HandChoice.ChooseAmongAsync(ctx, tp, cards, optional: false).ConfigureAwait(false);
                 if (pick is null) return;
-                Majik.Core.Primitives.Fx.MoveToExile(pick);
+                await Majik.Core.Primitives.Fx.MoveToExileAsync(pick, ctx).ConfigureAwait(false);
             }) };
         });
 }

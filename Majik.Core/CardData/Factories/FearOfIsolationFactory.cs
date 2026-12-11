@@ -168,17 +168,14 @@ public static class FearOfIsolationFactory
                     {
                         // Full path: replacement bus fires, CardMovedEvent
                         // published for downstream triggers.
-                        zoneServiceInPlay.MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
+                        await zoneServiceInPlay.MoveCardAsync(target, ZoneType.Battlefield, ZoneType.Hand, ctx).ConfigureAwait(false);
                     }
                     else
                     {
                         // Raw fallback: direct zone manipulation (shape / unit
                         // tests with no ZoneService).
                         var fromController = target.Controller ?? targetOwner;
-                        fromController.Zones.Battlefield.RemoveCard(target);
-                        targetOwner.Zones.Hand.AddCard(target);
-                        target.SetZone(ZoneType.Hand);
-                        target.SetController(targetOwner);
+                        await Majik.Core.Primitives.Fx.BounceToHandAsync(target, ctx).ConfigureAwait(false);
                     }
                 }),
         };

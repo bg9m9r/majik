@@ -254,7 +254,10 @@ public class RingStateTests
         // Not sacrificed yet — only at end of combat.
         blocker.Zone.Should().Be(ZoneType.Battlefield, "the sacrifice is delayed to end of combat");
 
-        bus.Publish(new CombatEndedEvent(combat));
+        bus.Publish(new StepStartedEvent(Majik.Core.StateMachine.StepStateType.EndOfCombat, alice));
+        triggers.PendingCount.Should().Be(1, "CR 603.7 — the delayed sacrifice triggers");
+        triggers.PutPendingTriggersOnStack(alice);
+        stack.Pop()!.Resolve();
         blocker.Zone.Should().Be(ZoneType.Graveyard,
             "CR 701.54c — the blocking creature's controller sacrifices it at end of combat");
         bob.Zones.Graveyard.GetCards().Should().Contain(c => c.Name == "Blocker");

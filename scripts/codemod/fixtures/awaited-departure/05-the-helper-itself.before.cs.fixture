@@ -1,0 +1,14 @@
+namespace Majik.Core.CardData
+{
+    static class OracleSpellBinder
+    {
+        public static void MoveToExile(ICard card) { }
+
+        // Outside a game there is nothing to await: it falls back on the synchronous move.
+        public static ValueTask MoveToExileAsync(ICard card, ResolutionContext ctx)
+        {
+            MoveToExile(card);
+            return ValueTask.CompletedTask;
+        }
+    }
+}

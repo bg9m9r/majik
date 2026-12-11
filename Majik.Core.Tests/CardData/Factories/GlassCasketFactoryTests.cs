@@ -184,7 +184,7 @@ public class GlassCasketFactoryTests : IDisposable
         foreach (var e in etb.Effects) e.Execute();
         bobsCreature.Zone.Should().Be(ZoneType.Exile);
 
-        _game.Services.Zones.MoveCard(casket, ZoneType.Battlefield, ZoneType.Graveyard);
+        _game.Leave(casket, ZoneType.Graveyard);
 
         bobsCreature.Zone.Should().Be(ZoneType.Battlefield,
             "LTB returns the exiled card to the battlefield");
@@ -201,7 +201,7 @@ public class GlassCasketFactoryTests : IDisposable
         casket.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(casket);
 
-        _game.Services.Zones.MoveCard(casket, ZoneType.Battlefield, ZoneType.Graveyard);
+        _game.Leave(casket, ZoneType.Graveyard);
 
         _bob.Zones.Battlefield.GetCards().Should().BeEmpty();
     }

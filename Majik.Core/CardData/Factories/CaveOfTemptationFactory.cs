@@ -133,14 +133,14 @@ public static class CaveOfTemptationFactory
         ActivatedAbility? sacAbility = null;
         var sacEffect = new Effect(
             $"{CardName}: sacrifice this land + put two +1/+1 counters on target creature",
-            () =>
+            async rc =>
             {
                 if (sacAbility == null) return;
 
                 // Sacrifice this land — battlefield → owner's graveyard.
                 // Performed as part of the already-paid cost; runs regardless
                 // of target legality.
-                SacrificeSelf(abilitySource);
+                await SacrificeSelfAsync(abilitySource, rc).ConfigureAwait(false);
 
                 // Counter half — gate the chosen target (CR 608.2b — illegal /
                 // absent target → the counter half does nothing).
@@ -180,16 +180,14 @@ public static class CaveOfTemptationFactory
     /// graveyard. Idempotent — no-op if already off the battlefield. Mirrors
     /// the closure used by Ifnir Deadlands / Ramunap Ruins.
     /// </summary>
-    private static void SacrificeSelf(Permanent land)
+    private static async ValueTask SacrificeSelfAsync(Permanent land, ResolutionContext rc)
     {
         var ownerOfSelf = land.Owner;
         if (ownerOfSelf == null) return;
         if (land.Zone != ZoneType.Battlefield) return;
 
         var holder = land.Controller ?? ownerOfSelf;
-        holder.Zones.Battlefield.RemoveCard(land);
-        ownerOfSelf.Zones.Graveyard.AddCard(land);
-        land.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(land, rc).ConfigureAwait(false);
     }
 }
 

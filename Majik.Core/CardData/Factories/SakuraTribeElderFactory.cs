@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 
@@ -136,7 +137,7 @@ public static class SakuraTribeElderFactory
                 // on the context-less legacy sync path.
                 var self = (ctx.Source as Creature) ?? abilitySource;
                 var controller = self.Controller ?? owner;
-                SacrificeSelf(self, owner, controller, eventBus);
+                await SacrificeSelfAsync(self, owner, controller, eventBus, ctx).ConfigureAwait(false);
                 await TutorBasicLandToBattlefieldTappedAsync(controller, ctx)
                     .ConfigureAwait(false);
             });
@@ -172,7 +173,7 @@ public static class SakuraTribeElderFactory
     /// the bare owner-routed zone move (publish-nothing, dispatcher / shape
     /// test path).
     /// </summary>
-    private static void SacrificeSelf(Permanent card, Player owner, Player controller, Events.IEventBus? eventBus)
+    private static async ValueTask SacrificeSelfAsync(Permanent card, Player owner, Player controller, Events.IEventBus? eventBus, ResolutionContext rc)
     {
         if (card.Zone != ZoneType.Battlefield) return;
 
@@ -182,7 +183,7 @@ public static class SakuraTribeElderFactory
             // controller; Fx.Sacrifice snapshots token-ness, routes the move
             // (Sacrifice reason — bypasses Indestructible / regeneration), and
             // publishes PermanentSacrificedEvent after the move.
-            Primitives.Fx.Sacrifice(card);
+            await Primitives.Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
             return;
         }
 
@@ -192,9 +193,7 @@ public static class SakuraTribeElderFactory
         // falling back to the captured Elder owner on the legacy path.
         var holder = controller;
         var graveyardOwner = card.Owner ?? owner;
-        holder.Zones.Battlefield.RemoveCard(card);
-        graveyardOwner.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
     }
 
     /// <summary>

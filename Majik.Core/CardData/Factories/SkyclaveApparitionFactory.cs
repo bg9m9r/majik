@@ -99,9 +99,9 @@ public static class SkyclaveApparitionFactory
         TriggeredAbility? etb = null;
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             "Skyclave Apparition — exile up to one target nonland nontoken permanent mv ≤ 4 (CR 701.21)",
-            rc =>
+            async rc =>
             {
                 if (etb == null) return;
                 var chosen = etb.ChosenTargets;
@@ -121,13 +121,7 @@ public static class SkyclaveApparitionFactory
                 if (mv > MaxTargetManaValue) return;
 
                 // CR 701.21 — exile (zone change: Battlefield → Exile).
-                var targetOwner = target.Owner;
-                if (targetOwner != null)
-                {
-                    targetOwner.Zones.Battlefield.RemoveCard(target);
-                    targetOwner.Zones.Exile.AddCard(target);
-                }
-                target.SetZone(ZoneType.Exile);
+                await Majik.Core.Primitives.Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
 
                 // CR 607.2a — linked to the leave ability.
                 rc.RecordExiledWith(abilitySource, target);

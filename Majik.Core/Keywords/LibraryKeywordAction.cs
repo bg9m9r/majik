@@ -84,16 +84,17 @@ internal static class LibraryKeywordAction
         // CR 701.25a: destination replacements see the original library.
         // Even the first card-moved observer sees the entire partition committed.
         var zones = ZoneServiceRegistry.Get(player);
-        using var together = zones?.Simultaneously();
+        if (zones != null && partition.Rest.Count > 0)
+        {
+            await zones.MoveCardsToAsync(
+                partition.Rest.Select(card => new ZoneMove(card, ZoneType.Graveyard, player)).ToArray(), ctx,
+                prepared: () => ScryAction.Arrange(player, partition.Kept, [])).ConfigureAwait(false);
+            return;
+        }
         foreach (var card in partition.Rest)
         {
-            if (zones != null)
-                await zones.MoveCardAsync(card, ZoneType.Library, ZoneType.Graveyard, ctx, player).ConfigureAwait(false);
-            else
-            {
-                player.Zones.Library.RemoveCard(card);
-                player.Zones.Graveyard.AddCard(card);
-            }
+            player.Zones.Library.RemoveCard(card);
+            player.Zones.Graveyard.AddCard(card);
         }
         ScryAction.Arrange(player, partition.Kept, []);
     }

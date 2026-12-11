@@ -88,7 +88,7 @@ public static class MurderousCompulsionFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target tapped creature",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check via
                             // the SAME declarative filter the gatherer used.
@@ -97,9 +97,9 @@ public static class MurderousCompulsionFactory
                             // CR 701.7 — Destroy. Indestructible (CR 702.12) and
                             // regeneration (CR 701.15) honoured via the
                             // Destroy-reason gate in MoveToGraveyard.
-                            OracleSpellBinder.MoveToGraveyard(
+                            await OracleSpellBinder.MoveToGraveyardAsync(
                                 (ICard)resolved,
-                                ZoneMoveReason.Destroy);
+                                ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                         }),
                 };
             });

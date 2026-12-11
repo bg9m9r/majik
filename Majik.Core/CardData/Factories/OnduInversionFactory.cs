@@ -136,8 +136,9 @@ public static class OnduInversionFactory
 
         return new IEffect[]
         {
-            new Effect($"{CardName}: destroy all nonland permanents.", () =>
+            new Effect($"{CardName}: destroy all nonland permanents.", async rc =>
             {
+                var leaving = new List<ICard>();
                 foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                 {
                     // Snapshot — MoveToGraveyard mutates the source
@@ -152,10 +153,10 @@ public static class OnduInversionFactory
                         // "Destroy all nonland permanents." — plain Destroy,
                         // no "can't be regenerated" rider. Indestructible
                         // (CR 702.12) / regeneration (CR 701.15) honoured.
-                        OracleSpellBinder.MoveToGraveyard(
-                            c, Majik.Core.Zones.ZoneMoveReason.Destroy);
+                        leaving.Add(c);
                     }
                 }
+                await OracleSpellBinder.MoveToGraveyardAsync(leaving, Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
             }),
         };
     }

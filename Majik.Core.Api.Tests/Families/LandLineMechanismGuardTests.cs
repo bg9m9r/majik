@@ -61,7 +61,7 @@ public sealed class LandLineMechanismGuardTests(ITestOutputHelper output)
     [Fact]
     public void Inventory_BouncesThatHandInNoZoneService()
     {
-        var call = new Regex(@"\bBounceToHand\(\s*[A-Za-z_][A-Za-z0-9_.]*\s*\)", RegexOptions.CultureInvariant);
+        var call = new Regex(@"\bBounceToHand(Async)?\(\s*[A-Za-z_][A-Za-z0-9_.]*\s*(,\s*(ctx|rc|c))?\)", RegexOptions.CultureInvariant);
         var root = Path.Combine(RepositoryRoot(), "Majik.Core");
         var callers = Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal)

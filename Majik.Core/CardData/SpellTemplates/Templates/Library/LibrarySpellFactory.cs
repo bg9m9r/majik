@@ -200,15 +200,12 @@ internal static class LibrarySpellFactory
             // TriggerManager never observes the moves. Mirrors the single-
             // target ReanimateToBattlefieldSpell fix from PR #165.
             var snapshot = you.Zones.Graveyard.GetCards().ToList();
-            // CR 603.6a, 613.7m — they enter at the same time (#5293).
-            using var together = Majik.Core.Services.ZoneService.SimultaneouslyIn(you);
-            foreach (var card in snapshot)
-            {
-                // #4710 — the awaited move, so a choice made as each one
-                // enters (CR 614.1c, 614.12) is asked.
-                await Majik.Core.Services.ZoneService.PutOntoBattlefieldAsync(card, you, rc, zones)
-                    .ConfigureAwait(false);
-            }
+            // CR 603.6a, 613.7m — they enter at the same time (#5293), by the
+            // awaited move (#4710), so a choice made as each one enters (CR
+            // 614.1c, 614.12) is asked.
+            await Majik.Core.Services.ZoneService.PutOntoBattlefieldAsync(
+                snapshot.Select(card => new Majik.Core.Services.ZoneMove(card, ZoneType.Battlefield, you)).ToList(), rc, zones)
+                .ConfigureAwait(false);
         }) });
 
     internal static SpellDefinition ExileFromGraveyardSpell(Func<object, object> resolver, string kindRaw, string? description = null) => new(
@@ -217,10 +214,10 @@ internal static class LibrarySpellFactory
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
-            return new IEffect[] { new Effect("exile from gy", () =>
+            return new IEffect[] { new Effect("exile from gy", async rc =>
             {
                 if (target is ICard card && card.Zone == ZoneType.Graveyard)
-                    OracleSpellBinder.MoveToExile(card);
+                    await OracleSpellBinder.MoveToExileAsync(card, rc).ConfigureAwait(false);
             }) };
         });
 

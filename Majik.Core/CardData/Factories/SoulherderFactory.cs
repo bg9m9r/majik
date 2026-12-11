@@ -164,9 +164,9 @@ public static class SoulherderFactory
         // controller passes no target the resolve body no-ops.
         // ----------------------------------------------------------------
         TriggeredAbility? flickerTrigger = null;
-        var flickerEffect = Effect.WithContext(
+        var flickerEffect = new Effect(
             $"{CardName}: end-step exile-and-return target creature you control",
-            ctx =>
+            async ctx =>
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 if (flickerTrigger == null) return;
@@ -180,7 +180,7 @@ public static class SoulherderFactory
                 if (!ReferenceEquals(target.Controller, controller)) return;
                 if (target.Zone != ZoneType.Battlefield) return;
 
-                FlickerToOwner(target, ResolvingGame.Zones(ctx, zoneService));
+                await FlickerToOwnerAsync(target, ResolvingGame.Zones(ctx, zoneService), ctx).ConfigureAwait(false);
             });
 
         flickerTrigger = new TriggeredAbility(
@@ -210,7 +210,7 @@ public static class SoulherderFactory
     /// the same <see cref="Card"/> instance — no "new object" semantics
     /// per CR 400.7.
     /// </summary>
-    private static void FlickerToOwner(Creature target, ZoneService? zones)
+    private static async ValueTask FlickerToOwnerAsync(Creature target, ZoneService? zones, ResolutionContext rc)
     {
         var owner = target.Owner;
         if (owner == null) return;
@@ -219,14 +219,12 @@ public static class SoulherderFactory
 
         if (zones != null)
         {
-            zones.MoveCard(target, ZoneType.Battlefield, ZoneType.Exile, owner);
-            zones.MoveCard(target, ZoneType.Exile, ZoneType.Battlefield, owner);
+            await zones.MoveCardAsync(target, ZoneType.Battlefield, ZoneType.Exile, rc, owner).ConfigureAwait(false);
+            await zones.MoveCardAsync(target, ZoneType.Exile, ZoneType.Battlefield, rc, owner).ConfigureAwait(false);
         }
         else
         {
-            controller.Zones.Battlefield.RemoveCard(target);
-            owner.Zones.Exile.AddCard(target);
-            target.SetZone(ZoneType.Exile);
+            await Majik.Core.Primitives.Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
 
             owner.Zones.Exile.RemoveCard(target);
             owner.Zones.Battlefield.AddCard(target);

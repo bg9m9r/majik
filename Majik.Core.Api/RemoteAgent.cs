@@ -24,7 +24,7 @@ namespace Majik.Core.Api;
 /// or from the wrong player throws — the caller is expected to mirror the
 /// engine's current expectation.
 /// </summary>
-public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPickScreen
+public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPickScreen, Majik.Core.Decisions.IEntryPromptScreen
 {
     private readonly Player _player;
     private readonly Func<Guid, ICard?>? _cardLookup;
@@ -2442,13 +2442,27 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
                 return tcs.Task;
             }
 
-            ct.Register(() => tcs.TrySetCanceled(ct));
             _pending = tcs;
             _pendingKinds = acceptedKinds;
             _pendingAbort = () => Decline(tcs, whenClosed);
+            if (_entryPrompt.Value is null) ct.Register(() => tcs.TrySetCanceled(ct));
+            else ct.Register(() =>
+            {
+                lock (_closeLock)
+                {
+                    if (ReferenceEquals(_pending, tcs)) ClearPendingState();
+                    tcs.TrySetCanceled(ct);
+                }
+            });
             // Captured with the prompt: an answer clears _pendingPayload, and
             // one can arrive as soon as the first observer has seen the prompt.
             payload = _pendingPayload;
+            if (_entryPrompt.Value is { } entry)
+            {
+                var label = payload?.Label ?? entry.Prompt;
+                if (entry.EarlierEntryChoices is { } earlier) label = $"{label} ({earlier})";
+                payload = (payload ?? new PromptPayload()) with { Label = label };
+            }
             if (_notice != null)
             {
                 payload = (payload ?? new PromptPayload()) with { Notice = _notice };
@@ -2468,6 +2482,28 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         catch { /* observer fault must not abort the engine */ }
 
         return DeliverUnlessClosed(tcs.Task, whenClosed);
+    }
+
+    private readonly AsyncLocal<Majik.Core.Decisions.DecisionContext?> _entryPrompt = new();
+
+    async Task<T> Majik.Core.Decisions.IEntryPromptScreen.PresentEntryAsync<T>(
+        Majik.Core.Decisions.Decision<T> decision, Func<Task<T>> ask)
+    {
+        var previous = _entryPrompt.Value;
+        _entryPrompt.Value = decision.Context;
+        try
+        {
+            var answer = decision.Read(await ask().ConfigureAwait(false));
+            // A seat that closes while it is asked answers as the question itself
+            // defaults, which is always legal: an optional payment is declined, a
+            // mandatory choice takes its first legal option (CR 104.3a, 614.12).
+            return !IsClosed || decision.Check(answer).IsLegal ? answer : decision.Fallback;
+        }
+        catch (Exception unanswered) when (IsClosed && unanswered is not OperationCanceledException)
+        {
+            return decision.Fallback;
+        }
+        finally { _entryPrompt.Value = previous; }
     }
 
     /// <summary>Runs on the engine flow right before <see cref="PromptRequested"/>

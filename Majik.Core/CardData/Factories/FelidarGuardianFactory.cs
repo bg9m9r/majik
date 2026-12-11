@@ -147,14 +147,12 @@ public static class FelidarGuardianFactory
                 // CR 701.21 — Exile. Prefer ZoneService when supplied.
                 if (zonesInPlay != null)
                 {
-                    zonesInPlay.MoveCard(target, ZoneType.Battlefield, ZoneType.Exile);
+                    await zonesInPlay.MoveCardAsync(target, ZoneType.Battlefield, ZoneType.Exile, rc).ConfigureAwait(false);
                 }
                 else
                 {
                     var fromOwner = target.Owner ?? owner;
-                    fromOwner.Zones.Battlefield.RemoveCard(target);
-                    fromOwner.Zones.Exile.AddCard(target);
-                    target.SetZone(ZoneType.Exile);
+                    await Majik.Core.Primitives.Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
                 }
 
                 // CR 614 — "return that card to the battlefield under

@@ -91,11 +91,7 @@ public class PriorityLoopSbaTests
             // live engine (main's PriorityLoop takes an Action delegate, not the
             // StateBasedActions service directly): sweep loss/death before each
             // priority grant.
-            checkStateBasedActions: () => sba.CheckStateBasedActionsAsync(
-                new[] { alice, bob },
-                System.Linq.Enumerable.ToList(
-                    System.Linq.Enumerable.SelectMany(
-                        new[] { alice, bob }, p => p.Zones.Battlefield.GetCards()))));
+            checkStateBasedActions: () => sba.CheckStateBasedActionsAsync(new[] { alice, bob }));
 
         // Should NOT throw — the lost player is never offered priority.
         await loop.RunUntilRoundEndsAsync(bob);
@@ -141,11 +137,7 @@ public class PriorityLoopSbaTests
             () => 1, () => StepStateType.PreCombatMain,
             game.Services.LandDrops,
             // CR 704.4 — same Action-delegate wiring as TurnDriver / main.
-            checkStateBasedActions: () => sba.CheckStateBasedActionsAsync(
-                players,
-                System.Linq.Enumerable.ToList(
-                    System.Linq.Enumerable.SelectMany(
-                        players, p => p.Zones.Battlefield.GetCards()))));
+            checkStateBasedActions: () => sba.CheckStateBasedActionsAsync(players));
 
         await loop.RunUntilRoundEndsAsync(alice);
 

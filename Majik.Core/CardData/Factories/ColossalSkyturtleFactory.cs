@@ -260,30 +260,25 @@ public static class ColossalSkyturtleFactory
         // (CR 707.2 / 613.1f).
         var effect = new Effect(
             $"{CardName} (Channel 2): return target creature to its owner's hand",
-            ctx =>
+            async ctx =>
             {
                 if (channel!.ChosenTargets.Count == 0
-                    || channel.ChosenTargets[0].Count == 0) return ValueTask.CompletedTask;
+                    || channel.ChosenTargets[0].Count == 0) return;
 
                 var raw = channel.ChosenTargets[0][0];
 
                 // CR 608.2b — target must still be a creature on the
                 // battlefield at resolution.
-                if (raw is not Permanent target || !target.IsEffectivelyCreature()) return ValueTask.CompletedTask;
-                if (target.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
+                if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
+                if (target.Zone != ZoneType.Battlefield) return;
 
                 var targetOwner = target.Owner;
-                if (targetOwner == null) return ValueTask.CompletedTask;
+                if (targetOwner == null) return;
 
                 var controller = target.Controller ?? targetOwner;
 
                 // CR 701.10 — return to owner's hand.
-                controller.Zones.Battlefield.RemoveCard(target);
-                targetOwner.Zones.Hand.AddCard(target);
-                target.SetZone(ZoneType.Hand);
-                target.SetController(targetOwner);
-
-                return ValueTask.CompletedTask;
+                await Majik.Core.Primitives.Fx.BounceToHandAsync(target, ctx).ConfigureAwait(false);
             });
 
         channel = new ActivatedAbility(

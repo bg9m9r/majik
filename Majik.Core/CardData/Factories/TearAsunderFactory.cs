@@ -133,7 +133,7 @@ public static class TearAsunderFactory
                     : $"{CardName}: exile target artifact or enchantment";
                 return new IEffect[]
                 {
-                    new Effect(label, () =>
+                    new Effect(label, async rc =>
                     {
                         // CR 608.2b — resolution-time legality re-check.
                         if (resolved is not Permanent target) return;
@@ -156,13 +156,7 @@ public static class TearAsunderFactory
                         // across multi-player games (mirrors PrismaticEnding /
                         // PathToExile). Exile is not "destroy", so indestructible
                         // (CR 702.12) / regeneration (CR 701.15) don't apply.
-                        var fromOwner = target.Owner;
-                        if (fromOwner != null)
-                        {
-                            fromOwner.Zones.Battlefield.RemoveCard(target);
-                            fromOwner.Zones.Exile.AddCard(target);
-                        }
-                        target.SetZone(ZoneType.Exile);
+                        await Majik.Core.Primitives.Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
                     }),
                 };
             });

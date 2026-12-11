@@ -151,12 +151,12 @@ public static class RepealFactory
                     new Effect(
                         $"{CardName}: return target nonland permanent with mana value {x} "
                         + "to its owner's hand, then draw a card.",
-                        () => Resolve(raw, x, caster, zones)),
+                        async rc => await ResolveAsync(raw, x, caster, zones, rc).ConfigureAwait(false)),
                 };
             });
     }
 
-    private static void Resolve(object resolved, int x, Player caster, Majik.Core.Services.ZoneService? zones)
+    private static async ValueTask ResolveAsync(object resolved, int x, Player caster, Majik.Core.Services.ZoneService? zones, ResolutionContext rc)
     {
         // CR 608.2b — resolution-time legality re-check. Repeal has exactly one
         // target; if it is illegal the spell does not resolve at all, so the
@@ -169,7 +169,7 @@ public static class RepealFactory
 
         // CR 701.10 — return the single target to its owner's hand, through
         // the zone service so the move is announced and replacements apply.
-        Fx.BounceToHand(target, zones);
+        await Fx.BounceToHandAsync(target, rc, zones).ConfigureAwait(false);
 
         // CR 121.1 — "Draw a card." Simple top-of-library draw for the caster;
         // an empty library flags the SBA-driven loss (CR 704.5b) via

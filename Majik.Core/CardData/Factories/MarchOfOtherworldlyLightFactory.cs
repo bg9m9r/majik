@@ -158,7 +158,7 @@ public static class MarchOfOtherworldlyLightFactory
                 {
                     Fx.Inline(
                         $"{CardName}: exile target artifact/creature/enchantment with MV ≤ {x}.",
-                        () =>
+                        async rc =>
                         {
                             if (rawTarget is not ICard target) return;
 
@@ -184,11 +184,7 @@ public static class MarchOfOtherworldlyLightFactory
                             if (mv > x) return;
 
                             // CR 701.21 — exile from battlefield.
-                            var holder = target.Controller ?? target.Owner;
-                            holder?.Zones.Battlefield.RemoveCard(target);
-                            var exileOwner = target.Owner ?? holder;
-                            exileOwner?.Zones.Exile.AddCard(target);
-                            target.SetZone(ZoneType.Exile);
+                            await Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
                         }),
                 };
             });

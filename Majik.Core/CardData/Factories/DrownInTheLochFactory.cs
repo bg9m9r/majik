@@ -178,12 +178,12 @@ public static class DrownInTheLochFactory
     private static IEffect BuildDestroyEffect(
         ChosenSpellParams p,
         Func<object, object> resolver) =>
-        Fx.Inline("Drown in the Loch — destroy target creature", () =>
+        Fx.Inline("Drown in the Loch — destroy target creature", async rc =>
         {
             if (Target(p, ModeDestroy, resolver) is not ICard creature) return;
             if (creature.Zone != ZoneType.Battlefield || !creature.HasType(CardType.Creature)) return;
             // CR 608.2b — the limit is checked again on resolution.
             if (!WithinItsControllersGraveyard(creature)) return;
-            OracleSpellBinder.MoveToGraveyard(creature, ZoneMoveReason.Destroy);
+            await OracleSpellBinder.MoveToGraveyardAsync(creature, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
         });
 }

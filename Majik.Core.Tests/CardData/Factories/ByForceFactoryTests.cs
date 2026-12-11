@@ -109,7 +109,7 @@ public class ByForceFactoryTests
         var bobBauble = NewControlledPermanent<Artifact>(_bob, "Mishra's Bauble", "{0}");
 
         // X = 2 → caller supplies 2 of the 3 artifacts; the third is untouched.
-        var destroyed = ByForceFactory.Resolve(new object[] { aliceArtifact, bobSolRing });
+        var destroyed = ByForceFactory.ResolveAsync(new object[] { aliceArtifact, bobSolRing }, Majik.Core.Abilities.ResolutionContext.Legacy).Sync();
 
         destroyed.Should().HaveCount(2);
         aliceArtifact.Zone.Should().Be(ZoneType.Graveyard,
@@ -125,7 +125,7 @@ public class ByForceFactoryTests
         var creature = NewControlledPermanent<Creature>(_bob, "Grizzly Bears", "{1}{G}", 2, 2);
         var enchantment = NewControlledPermanent<Enchantment>(_bob, "Sylvan Library", "{1}{G}");
 
-        var destroyed = ByForceFactory.Resolve(new object[] { creature, enchantment });
+        var destroyed = ByForceFactory.ResolveAsync(new object[] { creature, enchantment }, Majik.Core.Abilities.ResolutionContext.Legacy).Sync();
 
         destroyed.Should().BeEmpty();
         creature.Zone.Should().Be(ZoneType.Battlefield,
@@ -141,7 +141,7 @@ public class ByForceFactoryTests
 
         _game.Place(_bob, artifact, ZoneType.Graveyard);
 
-        var destroyed = ByForceFactory.Resolve(new object[] { artifact });
+        var destroyed = ByForceFactory.ResolveAsync(new object[] { artifact }, Majik.Core.Abilities.ResolutionContext.Legacy).Sync();
 
         destroyed.Should().BeEmpty();
         artifact.Zone.Should().Be(ZoneType.Graveyard,
@@ -151,7 +151,7 @@ public class ByForceFactoryTests
     [Fact]
     public void Resolve_NoTargets_CleanNoOp()
     {
-        var destroyed = ByForceFactory.Resolve(Array.Empty<object>());
+        var destroyed = ByForceFactory.ResolveAsync(Array.Empty<object>(), Majik.Core.Abilities.ResolutionContext.Legacy).Sync();
         destroyed.Should().BeEmpty();
     }
 

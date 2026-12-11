@@ -1,0 +1,56 @@
+global using System;
+global using System.Collections.Generic;
+global using System.Linq;
+global using System.Threading.Tasks;
+global using Majik.Core.Abilities;
+global using Majik.Core.Cards;
+global using Majik.Core.Primitives;
+global using Majik.Core.Services;
+global using Majik.Core.Zones;
+
+namespace Majik.Core.Zones
+{
+    public enum ZoneType { None, Battlefield, Graveyard, Exile, Hand }
+}
+
+namespace Majik.Core.Cards
+{
+    public interface ICard { ZoneType Zone { get; } string Name { get; } }
+    public class Permanent : ICard { public ZoneType Zone => default; public string Name => ""; public Player Controller => null!; }
+    public class Player { public IReadOnlyList<Permanent> Creatures => []; }
+}
+
+namespace Majik.Core.Abilities
+{
+    public record ResolutionContext(Player Controller);
+
+    public class Effect
+    {
+        public Effect(string text, Action body) { }
+        public Effect(string text, Func<ResolutionContext, ValueTask> body) { }
+        public static Effect WithContext(string text, Action<ResolutionContext> body) => null!;
+    }
+}
+
+namespace Majik.Core.Services
+{
+    public class ZoneService
+    {
+        public IDisposable Simultaneously() => null!;
+        public void MoveCard(ICard card, ZoneType fromZone, ZoneType toZone, Player? controller = null) { }
+        public ValueTask MoveCardAsync(ICard card, ZoneType fromZone, ZoneType toZone, ResolutionContext ctx, Player? controller = null) => default;
+    }
+}
+
+namespace Majik.Core.Primitives
+{
+    public static class Fx
+    {
+        public static void MoveToGraveyard(ICard card, string reason) { }
+        public static ValueTask MoveToGraveyardAsync(ICard card, string reason, ResolutionContext ctx) => default;
+        public static ValueTask MoveToGraveyardAsync(IReadOnlyList<ICard> cards, string reason, ResolutionContext ctx) => default;
+        public static bool SacrificeIfYouControl(ICard card, Player player) => false;
+        public static ValueTask<bool> SacrificeIfYouControlAsync(ICard card, Player player, ResolutionContext ctx) => default;
+        public static void CreateMap(Player player) { }
+    }
+}

@@ -197,7 +197,7 @@ public static class LiveOrDieFactory
     private static IEffect BuildDestroyEffect(
         ChosenSpellParams p,
         Func<object, object> resolver) =>
-        new Effect($"{CardName} — destroy target creature", () =>
+        new Effect($"{CardName} — destroy target creature", async rc =>
         {
             if (p.Targets.Count <= ModeDestroy) return;
             var slot = p.Targets[ModeDestroy];
@@ -213,6 +213,6 @@ public static class LiveOrDieFactory
             // CR 701.7 — Destroy. Indestructible (CR 702.12) and regeneration
             // (CR 701.15) are honoured via the Destroy-reason gate in
             // MoveToGraveyard; Live or Die does not print "can't be regenerated".
-            OracleSpellBinder.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+            await OracleSpellBinder.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
         });
 }

@@ -77,7 +77,7 @@ public sealed class EntersAsCopyReplacement : IReplacementEffect<ZoneMoveIntent>
     {
         if (!Offer(intent, out var target, out var controller, out var candidates)) return intent;
 
-        var chosen = await ctx.Decisions
+        var chosen = await (ctx.DecisionsOf(controller) ?? ctx.Decisions)
             .Ask(Question(controller, candidates, ctx.Game), ctx.Ct).ConfigureAwait(false);
         return Enter(intent, target, chosen as Permanent);
     }

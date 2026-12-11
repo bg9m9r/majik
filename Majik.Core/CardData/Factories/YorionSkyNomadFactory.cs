@@ -158,9 +158,9 @@ public static class YorionSkyNomadFactory
         // ----------------------------------------------------------------
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName} — exile any number of other nonland permanents you own & control; return at next end step (CR 603.7)",
-            rc => ResolveEtb(abilitySource, rc.You(abilitySource), ResolvingGame.EventBus(rc, eventBus), ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService), pickPermanents));
+            async rc => await ResolveEtbAsync(abilitySource, rc.You(abilitySource), ResolvingGame.EventBus(rc, eventBus), ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService), pickPermanents, rc).ConfigureAwait(false));
 
         var etb = new TriggeredAbility(
             source: card,
@@ -180,13 +180,14 @@ public static class YorionSkyNomadFactory
     /// exile half + registers the delayed end-step return on the
     /// supplied <see cref="TriggerManager"/>.
     /// </summary>
-    public static IReadOnlyList<Permanent> ResolveEtb(
+    public static async ValueTask<IReadOnlyList<Permanent>> ResolveEtbAsync(
         Permanent yorion,
         Player owner,
         IEventBus? eventBus,
         TriggerManager? triggers,
         ZoneService? zoneService,
-        Func<Player, Permanent, IReadOnlyList<Permanent>>? pickPermanents)
+        Func<Player, Permanent, IReadOnlyList<Permanent>>? pickPermanents,
+        ResolutionContext ctx)
     {
         ArgumentNullException.ThrowIfNull(yorion);
         ArgumentNullException.ThrowIfNull(owner);
@@ -205,18 +206,11 @@ public static class YorionSkyNomadFactory
             if (!ReferenceEquals(p.Controller, owner)) continue; // "you control"
             if (p.Zone != ZoneType.Battlefield) continue;
 
-            if (zoneService != null)
-            {
-                zoneService.MoveCard(p, ZoneType.Battlefield, ZoneType.Exile);
-            }
-            else
-            {
-                owner.Zones.Battlefield.RemoveCard(p);
-                owner.Zones.Exile.AddCard(p);
-                p.SetZone(ZoneType.Exile);
-            }
             exiled.Add(p);
         }
+        // CR 701.13 — they are exiled together.
+        var game = zoneService ?? ZoneServiceRegistry.Get(owner) ?? Majik.Core.Game.GameBuilder.BuildDetached().Services.Zones;
+        await game.MoveCardsToAsync(exiled.Select(p => new ZoneMove(p, ZoneType.Exile)).ToList(), ctx).ConfigureAwait(false);
 
         // ----------------------------------------------------------------
         // Delayed end-step return (CR 603.7). Registered only when both
@@ -228,31 +222,14 @@ public static class YorionSkyNomadFactory
             var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
             // CR 603.7c / 400.7 — "those cards" are the objects exiled here.
             var exiledObjects = About.Objects(exiled);
-            var returnEffect = Effect.WithContext(
+            var returnEffect = new Effect(
                 $"{CardName} — return {exiled.Count} exiled card(s) to the battlefield",
-                rc =>
-                {
-                    var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
-                    foreach (var card in exiled)
-                    {
-                        // CR 111.8 — tokens that left the battlefield
-                        // cease to exist; if a token was in the exile
-                        // pile it has since been removed by SBAs.
-                        if (!exiledObjects.Names(card) || card.Zone != ZoneType.Exile) continue;
-
-                        if (zoneServiceInPlay != null)
-                        {
-                            zoneServiceInPlay.MoveCard(card, ZoneType.Exile, ZoneType.Battlefield, owner);
-                        }
-                        else
-                        {
-                            owner.Zones.Exile.RemoveCard(card);
-                            owner.Zones.Battlefield.AddCard(card);
-                            card.SetZone(ZoneType.Battlefield);
-                            card.SetController(owner);
-                        }
-                    }
-                });
+                // CR 111.8 — a token that left the battlefield has ceased to exist. The
+                // rest return together (CR 603.6a).
+                rc => ZoneService.PutOntoBattlefieldAsync(
+                    exiled.Where(card => exiledObjects.Names(card) && card.Zone == ZoneType.Exile)
+                        .Select(card => new ZoneMove(card, ZoneType.Battlefield, owner)).ToList(),
+                    rc, ResolvingGame.Zones(rc, zoneService)));
 
             var delayed = new DelayedTriggeredAbility(
                 source: yorion,

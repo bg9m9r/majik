@@ -155,6 +155,8 @@ public class StackResolver
             }
 
             // Fire resolution event
+            if (top.Controller.Game is { } liveGame)
+                await liveGame.Services.Triggers.DrainReturnsAsync(ct: ct).ConfigureAwait(false);
             _eventBus?.Publish(new StackObjectResolvedEvent(top) { EntryId = topEntryId });
 
             // Check state-based actions after resolution (Rule 704.1)

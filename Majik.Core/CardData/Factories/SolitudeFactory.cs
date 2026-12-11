@@ -99,7 +99,7 @@ public static class SolitudeFactory
 
         var exileEffect = new Effect(
             "Solitude — exile up to one other target creature; that creature's controller gains life equal to its power",
-            () =>
+            async rc =>
             {
                 if (exileTrigger == null) return;
                 var chosen = exileTrigger.ChosenTargets;
@@ -117,13 +117,7 @@ public static class SolitudeFactory
                 var targetController = target.Controller ?? target.Owner;
 
                 // Exile (CR 701.21).
-                var fromOwner = target.Owner;
-                if (fromOwner != null)
-                {
-                    fromOwner.Zones.Battlefield.RemoveCard(target);
-                    fromOwner.Zones.Exile.AddCard(target);
-                }
-                target.SetZone(ZoneType.Exile);
+                await Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
 
                 // Lifegain to the exiled creature's controller (CR 119.3).
                 if (targetController != null && snapshotPower > 0)

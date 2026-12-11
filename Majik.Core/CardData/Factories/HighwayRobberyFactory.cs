@@ -166,9 +166,7 @@ public static class HighwayRobberyFactory
                         .LastOrDefault(c => c.HasType(CardType.Land));
                     if (land != null)
                     {
-                        caster.Zones.Battlefield.RemoveCard(land);
-                        caster.Zones.Graveyard.AddCard(land);
-                        land.SetZone(ZoneType.Graveyard);
+                        await Fx.SacrificeAsync(land, ctx).ConfigureAwait(false);
                         paid = true;
                     }
                 }

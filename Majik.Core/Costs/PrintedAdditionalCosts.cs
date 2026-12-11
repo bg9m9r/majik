@@ -59,11 +59,8 @@ public sealed class SacrificePermanentsAdditionalCost : IAdditionalCost, ISacrif
             ? chosen
             : eligible.Take(Count).ToList();
         _chosen = null;
-        foreach (var p in picks)
-        {
-            SacrificeCostHelper.Sacrifice(caster, p);
-            _sacrificed.Add(p);
-        }
+        SacrificeCostHelper.Sacrifice(caster, picks);
+        _sacrificed.AddRange(picks);
         return true;
     }
 }

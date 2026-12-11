@@ -145,9 +145,10 @@ public static class DamnFactory
                 {
                     new Effect(
                         $"{CardName} (overloaded): destroy each creature (no regen).",
-                        () =>
+                        async rc =>
                         {
                             var seen = new HashSet<Creature>();
+                            var leaving = new List<ICard>();
                             foreach (var pl in ApnapOrdering.PlayersThisTurn(players))
                             {
                                 foreach (var c in pl.Zones.Battlefield.GetCards()
@@ -158,10 +159,10 @@ public static class DamnFactory
                                     // CR 701.7 — Destroy. DestroyNoRegeneration:
                                     // indestructible (CR 702.12) still cancels,
                                     // regeneration shield (CR 701.15) bypassed.
-                                    OracleSpellBinder.MoveToGraveyard(
-                                        c, ZoneMoveReason.DestroyNoRegeneration);
+                                    leaving.Add(c);
                                 }
                             }
+                            await OracleSpellBinder.MoveToGraveyardAsync(leaving, ZoneMoveReason.DestroyNoRegeneration, rc).ConfigureAwait(false);
                         }),
                 });
         }
@@ -183,7 +184,7 @@ public static class DamnFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target creature (no regen).",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
@@ -193,8 +194,8 @@ public static class DamnFactory
                             // way can't be regenerated" honoured via
                             // DestroyNoRegeneration: indestructible (CR 702.12)
                             // still cancels, regeneration (CR 701.15) bypassed.
-                            OracleSpellBinder.MoveToGraveyard(
-                                target, ZoneMoveReason.DestroyNoRegeneration);
+                            await OracleSpellBinder.MoveToGraveyardAsync(
+                                target, ZoneMoveReason.DestroyNoRegeneration, rc).ConfigureAwait(false);
                         }),
                 };
             });

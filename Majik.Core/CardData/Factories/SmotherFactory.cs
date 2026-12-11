@@ -91,7 +91,7 @@ public static class SmotherFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target creature with mana value 3 or less",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
@@ -105,9 +105,9 @@ public static class SmotherFactory
                             // regenerated". Indestructible (CR 702.12b) still
                             // cancels the destroy; regeneration shields are
                             // bypassed (DestroyNoRegeneration).
-                            OracleSpellBinder.MoveToGraveyard(
+                            await OracleSpellBinder.MoveToGraveyardAsync(
                                 target,
-                                Majik.Core.Zones.ZoneMoveReason.DestroyNoRegeneration);
+                                Majik.Core.Zones.ZoneMoveReason.DestroyNoRegeneration, rc).ConfigureAwait(false);
                         }),
                 };
             });

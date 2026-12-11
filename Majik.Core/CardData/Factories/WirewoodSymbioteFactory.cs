@@ -183,9 +183,7 @@ public sealed class ReturnAnElfYouControlCost : ICost
         }
         else
         {
-            holder.Zones.Battlefield.RemoveCard(elf);
-            owner.Zones.Hand.AddCard(elf);
-            elf.SetZone(ZoneType.Hand);
+            Majik.Core.Primitives.Fx.BounceToHand(elf);
         }
     }
 

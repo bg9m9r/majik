@@ -155,7 +155,7 @@ public class BrainMaggotFactoryTests : IDisposable
         spell.Zone.Should().Be(ZoneType.Exile);
 
         // LTB — Maggot leaves the battlefield.
-        _game.Services.Zones.MoveCard(maggot, ZoneType.Battlefield, ZoneType.Graveyard);
+        _game.Leave(maggot, ZoneType.Graveyard);
 
         spell.Zone.Should().Be(ZoneType.Hand,
             "LTB returns the exiled card to its owner's hand");
@@ -171,7 +171,7 @@ public class BrainMaggotFactoryTests : IDisposable
         _alice.Zones.Battlefield.AddCard(maggot);
 
         // No ETB run — LTB should no-op.
-        _game.Services.Zones.MoveCard(maggot, ZoneType.Battlefield, ZoneType.Graveyard);
+        _game.Leave(maggot, ZoneType.Graveyard);
 
         // Should not throw or move any phantom card.
         _bob.Zones.Hand.GetCards().Should().BeEmpty();

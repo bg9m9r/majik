@@ -113,10 +113,11 @@ public static class WrathOfGodFactory
 
         return new IEffect[]
         {
-            new Effect($"{CardName} / {DamnationCardName}: destroy all creatures (no regen).", () =>
+            new Effect($"{CardName} / {DamnationCardName}: destroy all creatures (no regen).", async rc =>
             {
                 // Snapshot every battlefield up front — MoveToGraveyard
                 // mutates the source zone in place.
+                var leaving = new List<ICard>();
                 foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                 {
                     var creatures = pl.Zones.Battlefield.GetCards()
@@ -128,9 +129,10 @@ public static class WrathOfGodFactory
                         // can't be regenerated." — DestroyNoRegeneration
                         // honours indestructible (CR 702.12b) but skips
                         // the regen-shield consume.
-                        OracleSpellBinder.MoveToGraveyard(c, Majik.Core.Zones.ZoneMoveReason.DestroyNoRegeneration);
+                        leaving.Add(c);
                     }
                 }
+                await OracleSpellBinder.MoveToGraveyardAsync(leaving, Majik.Core.Zones.ZoneMoveReason.DestroyNoRegeneration, rc).ConfigureAwait(false);
             }),
         };
     }

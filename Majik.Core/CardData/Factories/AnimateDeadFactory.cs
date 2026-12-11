@@ -105,9 +105,9 @@ public static class AnimateDeadFactory
             (e, _) => ReferenceEquals(e.Card, abilitySource)
                       && e.FromZone == ZoneType.Battlefield);
 
-        var ltbEffect = Effect.WithContext(
+        var ltbEffect = new Effect(
             $"{CardName} — sacrifice attached creature on LTB (CR 701.16)",
-            rc => SacrificeAttached(rc.SourceView(abilitySource).Status.EnchantOnly?.Current as Permanent, ResolvingGame.Zones(rc, zoneService)));
+            async rc => await SacrificeAttachedAsync(rc.SourceView(abilitySource).Status.EnchantOnly?.Current as Permanent, rc).ConfigureAwait(false));
 
         var ltbAbility = new TriggeredAbility(
             source: card,
@@ -139,27 +139,11 @@ public static class AnimateDeadFactory
     /// (CR 603.10c — LTB sees the aura's last on-battlefield state, but
     /// the attached permanent may have moved before the sac resolves).
     /// </summary>
-    private static void SacrificeAttached(Permanent? bearer, ZoneService? zoneService)
+    private static async ValueTask SacrificeAttachedAsync(Permanent? bearer, ResolutionContext rc)
     {
         if (bearer == null) return;
         if (bearer.Zone != ZoneType.Battlefield) return;
 
-        var bearerOwner = bearer.Owner ?? bearer.Controller;
-        if (bearerOwner == null) return;
-
-        if (zoneService != null)
-        {
-            zoneService.MoveCard(bearer, ZoneType.Battlefield, ZoneType.Graveyard, bearerOwner);
-        }
-        else
-        {
-            // The bearer's zone-owning Player owns the battlefield slot
-            // (CR 110.2) — strip from controller's battlefield, drop into
-            // owner's graveyard.
-            var controllerZone = (bearer.Controller ?? bearerOwner).Zones.Battlefield;
-            controllerZone.RemoveCard(bearer);
-            bearerOwner.Zones.Graveyard.AddCard(bearer);
-            bearer.SetZone(ZoneType.Graveyard);
-        }
+        await Majik.Core.Primitives.Fx.SacrificeAsync(bearer, rc).ConfigureAwait(false);
     }
 }

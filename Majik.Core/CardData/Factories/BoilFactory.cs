@@ -80,10 +80,11 @@ public static class BoilFactory
 
         return new IEffect[]
         {
-            new Effect($"{CardName}: destroy all Islands.", () =>
+            new Effect($"{CardName}: destroy all Islands.", async rc =>
             {
                 // Snapshot every battlefield up front — MoveToGraveyard
                 // mutates the source zone in place.
+                var leaving = new List<ICard>();
                 foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                 {
                     var islands = pl.Zones.Battlefield.GetCards()
@@ -97,11 +98,10 @@ public static class BoilFactory
                         // (CR 701.15c) is consumed in place of the
                         // destroy. No "can't be regenerated" rider on
                         // Boil's printed oracle.
-                        OracleSpellBinder.MoveToGraveyard(
-                            island,
-                            Majik.Core.Zones.ZoneMoveReason.Destroy);
+                        leaving.Add(island);
                     }
                 }
+                await OracleSpellBinder.MoveToGraveyardAsync(leaving, Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
             }),
         };
     }

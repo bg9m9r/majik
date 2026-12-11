@@ -346,9 +346,9 @@ public static class EmperorOfBonesFactory
         if (triggers != null)
         {
             var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-            var sacEffect = Effect.WithContext(
+            var sacEffect = new Effect(
                 $"{CardName}: sacrifice {pick.Name} at next end step",
-                rc =>
+                async rc =>
                 {
                     var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                     if (pick.Zone != ZoneType.Battlefield) return;
@@ -362,14 +362,12 @@ public static class EmperorOfBonesFactory
                         // so the finality counter's die-redirect (registered
                         // on the same bus) rewrites Battlefield → Graveyard
                         // to Battlefield → Exile.
-                        zoneServiceInPlay.MoveCard(
-                            pick, ZoneType.Battlefield, ZoneType.Graveyard, bfPlayer);
+                        await zoneServiceInPlay.MoveCardAsync(
+                            pick, ZoneType.Battlefield, ZoneType.Graveyard, rc, bfPlayer).ConfigureAwait(false);
                     }
                     else
                     {
-                        bfPlayer.Zones.Battlefield.RemoveCard(pick);
-                        (pick.Owner ?? bfPlayer).Zones.Graveyard.AddCard(pick);
-                        pick.SetZone(ZoneType.Graveyard);
+                        await Majik.Core.Primitives.Fx.SacrificeAsync(pick, rc).ConfigureAwait(false);
                     }
                 });
 

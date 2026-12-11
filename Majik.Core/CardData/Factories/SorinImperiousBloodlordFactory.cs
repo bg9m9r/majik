@@ -178,7 +178,7 @@ public static class SorinImperiousBloodlordFactory
                             "Choose a Vampire to sacrifice (Sorin, Imperious Bloodlord)",
                             resolver: sacrificeVampireResolver is null ? null : () => sacrificeVampireResolver()).ConfigureAwait(false);
                         if (vampire is null) return false;
-                        Fx.Sacrifice(vampire); // CR 701.21
+                        await Fx.SacrificeAsync(vampire, rc).ConfigureAwait(false); // CR 701.21
                         return true;
                     },
                     trigger: () => ReflexiveTrigger.Create(source, controller,

@@ -79,7 +79,7 @@ public static class RapidHybridizationFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target creature + create 3/3 Frog Lizard token",
-                        () =>
+                        async rc =>
                         {
                             if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
 
@@ -93,7 +93,7 @@ public static class RapidHybridizationFactory
                             // CR 701.7 — Destroy + "can't be regenerated" rider
                             // (CR 701.15 bypassed; CR 702.12 indestructible
                             // still cancels).
-                            OracleSpellBinder.MoveToGraveyard(target, Majik.Core.Zones.ZoneMoveReason.DestroyNoRegeneration);
+                            await OracleSpellBinder.MoveToGraveyardAsync(target, Majik.Core.Zones.ZoneMoveReason.DestroyNoRegeneration, rc).ConfigureAwait(false);
 
                             // CR 111.4 / CR 111.6 — token creation under the
                             // destroyed creature's controller.

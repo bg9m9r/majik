@@ -96,12 +96,12 @@ public static class KhalniGemFactory
                 var controller = ctx.You(abilitySource);
                 var zones = ZoneServiceRegistry.Get(controller);
 
-                // Return two lands, choosing one at a time so the second pick
-                // sees the post-first-bounce battlefield (CR 608.2b ordering).
-                for (var i = 0; i < 2; i++)
+                // The two lands are chosen one at a time and return together.
+                var leaving = new List<ICard>();
+                while (leaving.Count < 2)
                 {
                     var candidates = controller.Zones.Battlefield.GetCards()
-                        .Where(c => c.HasType(CardType.Land))
+                        .Where(c => c.HasType(CardType.Land) && !leaving.Contains(c))
                         .ToList();
                     if (candidates.Count == 0) break; // CR 608.2b — nothing left.
 
@@ -111,8 +111,9 @@ public static class KhalniGemFactory
                             .ConfigureAwait(false)
                         : candidates[0];
 
-                    Fx.BounceToHand(pick, zones);
+                    leaving.Add(pick);
                 }
+                await Fx.BounceToHandAsync(leaving, ctx, zones).ConfigureAwait(false);
             });
 
         var etbTrigger = new TriggeredAbility(

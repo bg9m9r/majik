@@ -157,7 +157,12 @@ internal static class TriggeredMana
                     output = planned;
             }
 
+            var liveGame = firing.Recipient.Game;
+            if (liveGame?.HasPendingConcession == true)
+                await liveGame.TakeUpConcessionsAsync(ct).ConfigureAwait(false);
             pending.ApplyOutput(firing, output, retain, choices);
+            if (liveGame is not null)
+                await liveGame.Services.Triggers.DrainReturnsAsync(ct: ct).ConfigureAwait(false);
         }
     }
 
@@ -190,8 +195,6 @@ internal static class TriggeredMana
             while (pending.TryPop(out var entry))
             {
                 (firing, ancestors, repeated, lastChoice) = entry;
-                var game = firing.Recipient.Game;
-                if (game?.HasPendingConcession == true) game.TakeUpConcessions();
                 if (firing.Recipient.HasLost || firing.Controller.HasLost) continue;
                 return true;
             }
@@ -216,7 +219,6 @@ internal static class TriggeredMana
             }
             var index = ManaEventGraph.ChooseOrder(firing.Recipient, orders, plan, firing.Source, graph != null,
                 e => e.Final.IsZero ? System.Numerics.BigInteger.Zero : graph!.Distance(e with { Next = Added(firing.Recipient, firing.Card, e.Final) }));
-            if (game?.HasPendingConcession == true) game.TakeUpConcessions();
             if (firing.Recipient.HasLost || firing.Controller.HasLost) return;
             output = ManaEventGraph.Commit(firing.Recipient, firing.Card, orders[index], firing.Controller);
             var children = Apply(firing, output, retain);

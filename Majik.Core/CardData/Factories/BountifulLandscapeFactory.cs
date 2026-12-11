@@ -101,7 +101,7 @@ public static class BountifulLandscapeFactory
 
                 // Self-sacrifice (CR 701.16) before the search so this land is
                 // no longer on the battlefield during the tutor.
-                SacrificeToOwnersGraveyard(abilitySource);
+                await SacrificeToOwnersGraveyardAsync(abilitySource, ctx).ConfigureAwait(false);
 
                 await TutorBasicForestIslandMountainToBattlefieldTappedAsync(controller, ctx)
                     .ConfigureAwait(false);
@@ -123,16 +123,14 @@ public static class BountifulLandscapeFactory
         return land;
     }
 
-    private static void SacrificeToOwnersGraveyard(Permanent self)
+    private static async ValueTask SacrificeToOwnersGraveyardAsync(Permanent self, ResolutionContext rc)
     {
         var ownerOfSelf = self.Owner;
         if (ownerOfSelf == null) return;
         if (self.Zone != ZoneType.Battlefield) return;
 
         var holder = self.Controller ?? ownerOfSelf;
-        holder.Zones.Battlefield.RemoveCard(self);
-        ownerOfSelf.Zones.Graveyard.AddCard(self);
-        self.SetZone(ZoneType.Graveyard);
+        await Majik.Core.Primitives.Fx.SacrificeAsync(self, rc).ConfigureAwait(false);
     }
 
     /// <summary>

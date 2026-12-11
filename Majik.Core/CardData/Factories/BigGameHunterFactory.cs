@@ -102,7 +102,7 @@ public static class BigGameHunterFactory
 
         var etbEffect = new Effect(
             $"{CardName}: destroy target creature with power 4 or greater (no regeneration)",
-            () =>
+            async rc =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -121,7 +121,7 @@ public static class BigGameHunterFactory
                 // honoured via DestroyNoRegeneration: indestructible
                 // (CR 702.12) still cancels the destroy, but any active
                 // regeneration shield is BYPASSED rather than consumed.
-                OracleSpellBinder.MoveToGraveyard(target, ZoneMoveReason.DestroyNoRegeneration);
+                await OracleSpellBinder.MoveToGraveyardAsync(target, ZoneMoveReason.DestroyNoRegeneration, rc).ConfigureAwait(false);
             });
 
         etbTrigger = new TriggeredAbility(

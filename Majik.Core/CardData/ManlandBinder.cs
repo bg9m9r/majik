@@ -862,9 +862,9 @@ public static class ManlandBinder
         if (!FoodThenExileGraveyardCard.IsMatch(effectText)) return false;
 
         TriggeredAbility? trigger = null;
-        var effect = Effect.WithContext(
+        var effect = new Effect(
             $"{land.Name}: create a Food token, then exile up to one target card from a graveyard (attack trigger)",
-            ctx =>
+            async ctx =>
             {
                 var ctrl = ctx.You(land); // CR 109.5, 603.3a
                 Majik.Core.Tokens.TokenFactory.CreateFood(ctrl);
@@ -872,7 +872,7 @@ public static class ManlandBinder
                 var chosen = FirstChosen(trigger);
                 if (chosen is not ICard card) return;
                 if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
-                Majik.Core.Primitives.Fx.MoveToExile(card);
+                await Majik.Core.Primitives.Fx.MoveToExileAsync(card, ctx).ConfigureAwait(false);
             });
 
         trigger = new TriggeredAbility(
@@ -1220,14 +1220,14 @@ public static class ManlandBinder
             return rc =>
             {
                 TriggeredAbility? trigger = null;
-                var exileEffect = Effect.WithContext(
+                var exileEffect = new Effect(
                     $"{land.Name}: exile target card from a graveyard (granted attack trigger, CR 508.1f)",
-                    ctx =>
+                    async ctx =>
                     {
                         var chosen = FirstChosen(trigger);
                         if (chosen is not ICard card) return;
                         if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
-                        Majik.Core.Primitives.Fx.MoveToExile(card);
+                        await Majik.Core.Primitives.Fx.MoveToExileAsync(card, ctx).ConfigureAwait(false);
                     });
                 trigger = new TriggeredAbility(
                     source: land,

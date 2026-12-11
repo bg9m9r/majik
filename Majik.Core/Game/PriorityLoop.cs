@@ -300,6 +300,7 @@ public sealed class PriorityLoop
                     continue;
                 }
 
+                current.Game?.Services.Triggers.NoteActionBeforeReturn("a player gets priority");
                 var agent = _agents[current];
                 var ctx = MakeContext(current, activePlayer);
 

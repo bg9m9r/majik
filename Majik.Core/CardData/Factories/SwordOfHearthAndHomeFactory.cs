@@ -172,7 +172,7 @@ public static class SwordOfHearthAndHomeFactory
                     && target.Controller == controller
                     && target.Zone == ZoneType.Battlefield)
                 {
-                    ExileThenReturn(target);
+                    await ExileThenReturnAsync(target, ctx).ConfigureAwait(false);
                 }
 
                 // 2) Tutor a basic land tapped. CR 305.4 — "tapped" rider
@@ -221,7 +221,7 @@ public static class SwordOfHearthAndHomeFactory
     /// CR 400.7 — identity-sensitive riders (auras-via-Animate-Dead,
     /// counter accounting) would diverge from paper here.
     /// </summary>
-    private static void ExileThenReturn(Creature target)
+    private static async ValueTask ExileThenReturnAsync(Creature target, ResolutionContext rc)
     {
         var owner = target.Owner;
         if (owner == null) return;
@@ -232,13 +232,11 @@ public static class SwordOfHearthAndHomeFactory
         // Exile half.
         if (zones != null)
         {
-            zones.MoveCard(target, ZoneType.Battlefield, ZoneType.Exile, owner);
+            await zones.MoveCardAsync(target, ZoneType.Battlefield, ZoneType.Exile, rc, owner).ConfigureAwait(false);
         }
         else
         {
-            controller.Zones.Battlefield.RemoveCard(target);
-            owner.Zones.Exile.AddCard(target);
-            target.SetZone(ZoneType.Exile);
+            await Majik.Core.Primitives.Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
         }
 
         // Return half — under its owner's control (Sword's controller
@@ -249,7 +247,7 @@ public static class SwordOfHearthAndHomeFactory
         var ownerZones = ZoneServiceRegistry.Get(owner);
         if (ownerZones != null)
         {
-            ownerZones.MoveCard(target, ZoneType.Exile, ZoneType.Battlefield, owner);
+            await ownerZones.MoveCardAsync(target, ZoneType.Exile, ZoneType.Battlefield, rc, owner).ConfigureAwait(false);
         }
         else
         {

@@ -524,7 +524,7 @@ public static partial class SagaBinder
                 HuntsmanCreateBeastToken(controller, zones);
                 break;
             case 2:
-                await HuntsmanSacrificeThenTutorAsync(controller, zones).ConfigureAwait(false);
+                await HuntsmanSacrificeThenTutorAsync(controller, zones, rc).ConfigureAwait(false);
                 break;
             case 3:
                 HuntsmanPumpUpToTwoCreatures(controller, effects);
@@ -559,7 +559,7 @@ public static partial class SagaBinder
     /// library order; the search shuffles regardless (CR 701.20a) only when the
     /// sacrifice happened (the "if you do" gates the whole reflexive
     /// clause).</summary>
-    private static async ValueTask HuntsmanSacrificeThenTutorAsync(Player controller, ZoneService? zones)
+    private static async ValueTask HuntsmanSacrificeThenTutorAsync(Player controller, ZoneService? zones, ResolutionContext ctx)
     {
         var creatures = controller.Zones.Battlefield.GetCards()
             .Creatures()
@@ -575,17 +575,8 @@ public static partial class SagaBinder
 
         if (sacrifice == null) return; // "you may" declined → "if you do" never fires.
 
-        // CR 701.16a — move the sacrificed creature to its owner's graveyard.
-        if (zones != null)
-        {
-            zones.MoveCardTo(sacrifice, ZoneType.Graveyard, sacrifice.Owner ?? controller);
-        }
-        else
-        {
-            controller.Zones.Battlefield.RemoveCard(sacrifice);
-            (sacrifice.Owner ?? controller).Zones.Graveyard.AddCard(sacrifice);
-            sacrifice.SetZone(ZoneType.Graveyard);
-        }
+        // CR 701.21a — to its owner's graveyard, announced as a sacrifice.
+        await Majik.Core.Primitives.Fx.SacrificeAsync(sacrifice, ctx).ConfigureAwait(false);
 
         // Reflexive "if you do" — CR 701.19a / 701.20a. Search the controller's
         // library for a creature OR basic land card, put it into hand, shuffle.

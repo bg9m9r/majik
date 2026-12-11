@@ -137,9 +137,10 @@ public static class VandalblastFactory
                 {
                     new Effect(
                         $"{CardName} (overloaded): destroy each artifact you don't control.",
-                        () =>
+                        async rc =>
                         {
                             var seen = new HashSet<Permanent>();
+                            var leaving = new List<ICard>();
                             foreach (var pl in ApnapOrdering.PlayersThisTurn(players))
                             {
                                 if (ReferenceEquals(pl, controller)) continue;
@@ -154,10 +155,10 @@ public static class VandalblastFactory
                                     if (!seen.Add(p)) continue;
                                     // CR 701.7 — Destroy (indestructible /
                                     // regeneration honoured by MoveToGraveyard).
-                                    OracleSpellBinder.MoveToGraveyard(
-                                        p, ZoneMoveReason.Destroy);
+                                    leaving.Add(p);
                                 }
                             }
+                            await OracleSpellBinder.MoveToGraveyardAsync(leaving, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                         }),
                 });
         }
@@ -189,7 +190,7 @@ public static class VandalblastFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target artifact you don't control.",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             if (resolved is not Permanent target) return;
@@ -203,8 +204,8 @@ public static class VandalblastFactory
                             // CR 701.7 — Destroy. Indestructible (CR 702.12)
                             // and regeneration (CR 701.15) handled via the
                             // Destroy-reason gate in MoveToGraveyard.
-                            OracleSpellBinder.MoveToGraveyard(
-                                target, ZoneMoveReason.Destroy);
+                            await OracleSpellBinder.MoveToGraveyardAsync(
+                                target, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                         }),
                 };
             });

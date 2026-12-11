@@ -42,7 +42,7 @@ internal sealed class ReadAhead : IAbility
     {
         var options = Enumerable.Range(1, final).Select(n => $"Start at chapter {n}").ToArray();
         var answer = await ctx.Decisions.Ask(new ChooseOption(player,
-            new DecisionContext(DecisionReason.Modes, "Read ahead") { View = ctx.Game, Source = saga }, options),
+            new DecisionContext(DecisionReason.ReadAhead, "Read ahead") { View = ctx.Game, Source = saga }, options),
             ctx.Ct).ConfigureAwait(false);
         if (answer.Count != 1 || answer[0] < 0 || answer[0] >= final)
             throw new InvalidOperationException("Read ahead requires a chapter choice.");

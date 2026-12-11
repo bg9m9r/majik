@@ -244,6 +244,8 @@ public class PrintedAlternativeCost : IAlternativeCost
         Fx.PayLife(caster, Spec.Life);
         for (var i = 0; i < picks.Length; i++)
         {
+            // Each part takes its cards at the same time: one event.
+            using var together = Majik.Core.Services.ZoneService.SimultaneouslyIn(caster);
             foreach (var taken in picks[i].ToList())
             {
                 switch (Spec.Parts[i].Action)

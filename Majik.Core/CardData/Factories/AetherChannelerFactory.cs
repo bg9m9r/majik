@@ -149,7 +149,7 @@ public static class AetherChannelerFactory
                         break;
 
                     case ModeBounce:
-                        ExecuteBounce(etbTrigger, abilitySource);
+                        await ExecuteBounceAsync(etbTrigger, abilitySource, ctx).ConfigureAwait(false);
                         break;
 
                     case ModeDraw:
@@ -244,7 +244,7 @@ public static class AetherChannelerFactory
     /// Mode 1 — Return another target nonland permanent to its owner's hand
     /// (CR 701.20). "Another" + "nonland" re-checked at resolution (CR 608.2b).
     /// </summary>
-    private static void ExecuteBounce(TriggeredAbility trigger, Permanent source)
+    private static async ValueTask ExecuteBounceAsync(TriggeredAbility trigger, Permanent source, ResolutionContext rc)
     {
         var chosen = trigger.ChosenTargets;
         if (chosen.Count == 0 || chosen[0].Count == 0) return;
@@ -255,7 +255,7 @@ public static class AetherChannelerFactory
         if (ReferenceEquals(target, source)) return;       // "another"
         if (target.HasType(CardType.Land)) return;          // "nonland"
 
-        Fx.BounceToHand(target);
+        await Fx.BounceToHandAsync(target, rc).ConfigureAwait(false);
     }
 
     /// <summary>

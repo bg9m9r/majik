@@ -162,9 +162,9 @@ public static class BatterskullFactory
         // double-execution after Batterskull has already left the
         // battlefield no-ops.
         // --------------------------------------------------------------
-        var bounceEffect = Effect.WithContext(
+        var bounceEffect = new Effect(
             $"{CardName}: return to owner's hand",
-            ctx =>
+            async ctx =>
             {
                 if (!ctx.SourceIsStillThatPermanent(abilitySource)) return;
                 var holder = abilitySource.Controller ?? owner;
@@ -177,9 +177,7 @@ public static class BatterskullFactory
                 // move event.
                 abilitySource.Unattach();
 
-                holder.Zones.Battlefield.RemoveCard(abilitySource);
-                owner.Zones.Hand.AddCard(abilitySource);
-                abilitySource.SetZone(ZoneType.Hand);
+                await Majik.Core.Primitives.Fx.BounceToHandAsync(abilitySource, ctx).ConfigureAwait(false);
             });
 
         var bounceAbility = new ActivatedAbility(

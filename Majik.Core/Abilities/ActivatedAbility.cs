@@ -640,6 +640,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
             foreach (var effect in _effects)
             {
                 await effect.ExecuteAsync(rc).ConfigureAwait(false);
+                await rc.AwaitReturnsAsync().ConfigureAwait(false);
             }
         }
         finally

@@ -198,7 +198,7 @@ public static class PyroblastFactory
     private static IEffect BuildDestroyEffect(
         ChosenSpellParams p,
         Func<object, object> resolver) =>
-        new Effect($"{CardName} — destroy target permanent if it's blue", () =>
+        new Effect($"{CardName} — destroy target permanent if it's blue", async rc =>
         {
             if (p.Targets.Count <= ModeDestroy) return;
             var slot = p.Targets[ModeDestroy];
@@ -215,6 +215,6 @@ public static class PyroblastFactory
 
             // CR 701.7 — Destroy. Indestructible (CR 702.12) / regeneration
             // (CR 701.15) honoured via the Destroy-reason gate.
-            OracleSpellBinder.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+            await OracleSpellBinder.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
         });
 }

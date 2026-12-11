@@ -62,9 +62,9 @@ public static class PhantasmalImageFactory
                 && ReferenceEquals(concrete.TargetObject, abilitySource));
         });
 
-        var sacEffect = Effect.WithContext(
+        var sacEffect = new Effect(
             "Phantasmal Image: sacrifice it",
-            ctx =>
+            async ctx =>
             {
                 // Only sacrifice if still on the battlefield — if it's
                 // already left (e.g. a previous trigger this turn already
@@ -75,7 +75,7 @@ public static class PhantasmalImageFactory
                 // CR 701.16 — sacrifice bypasses Indestructible /
                 // regeneration (CR 702.12b, CR 701.15c). Pass the
                 // Sacrifice reason so the binder doesn't gate.
-                OracleSpellBinder.MoveToGraveyard(abilitySource, Majik.Core.Zones.ZoneMoveReason.Sacrifice);
+                await OracleSpellBinder.MoveToGraveyardAsync(abilitySource, Majik.Core.Zones.ZoneMoveReason.Sacrifice, ctx).ConfigureAwait(false);
             });
 
         var trigger = new TriggeredAbility(

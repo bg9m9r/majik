@@ -97,7 +97,7 @@ public static class FabledPassageFactory
                 // owner's graveyard (CR 701.16). Must happen before the
                 // library search so the land is no longer in the library and
                 // so it does not count toward the four-or-more-lands rider.
-                SacrificeToOwnersGraveyard(abilitySource);
+                await SacrificeToOwnersGraveyardAsync(abilitySource, ctx).ConfigureAwait(false);
 
                 await TutorBasicLandThenMaybeUntapAsync(controller, ctx)
                     .ConfigureAwait(false);
@@ -113,16 +113,14 @@ public static class FabledPassageFactory
         return land;
     }
 
-    private static void SacrificeToOwnersGraveyard(Permanent self)
+    private static async ValueTask SacrificeToOwnersGraveyardAsync(Permanent self, ResolutionContext rc)
     {
         var ownerOfSelf = self.Owner;
         if (ownerOfSelf == null) return;
         if (self.Zone != ZoneType.Battlefield) return;
 
         var holder = self.Controller ?? ownerOfSelf;
-        holder.Zones.Battlefield.RemoveCard(self);
-        ownerOfSelf.Zones.Graveyard.AddCard(self);
-        self.SetZone(ZoneType.Graveyard);
+        await Majik.Core.Primitives.Fx.SacrificeAsync(self, rc).ConfigureAwait(false);
     }
 
     /// <summary>

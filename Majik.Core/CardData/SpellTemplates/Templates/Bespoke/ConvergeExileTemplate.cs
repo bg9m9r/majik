@@ -82,11 +82,7 @@ public sealed class ConvergeExileTemplate : ISpellTemplate
                 {
                     new Effect(
                         "Prismatic Ending: exile target nonland permanent with mv ≤ colors of mana spent (CR 202.2).",
-                        rc =>
-                        {
-                            ConvergeColorsSpent.ExileIfWithinCap(raw, rc);
-                            return ValueTask.CompletedTask;
-                        }),
+                        rc => ConvergeColorsSpent.ExileIfWithinCapAsync(raw, rc)),
                 };
             });
     }
@@ -124,7 +120,7 @@ public static class ConvergeColorsSpent
     /// the battlefield whose mana value is ≤ the colors-of-mana-spent count
     /// (CR 608.2b — resolution-time legality recheck; CR 701.21 — exile).
     /// </summary>
-    public static void ExileIfWithinCap(object? target, ResolutionContext rc)
+    public static async ValueTask ExileIfWithinCapAsync(object? target, ResolutionContext rc)
     {
         ArgumentNullException.ThrowIfNull(rc);
         if (target is not Permanent permanent) return;
@@ -136,6 +132,6 @@ public static class ConvergeColorsSpent
         var cap = From(rc);
         if (permanent.ManaCostValue.TotalValue > cap) return;
 
-        OracleSpellBinder.MoveToExile(permanent);
+        await OracleSpellBinder.MoveToExileAsync(permanent, rc).ConfigureAwait(false);
     }
 }

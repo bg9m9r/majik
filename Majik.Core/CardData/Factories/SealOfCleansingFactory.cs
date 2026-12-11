@@ -118,9 +118,9 @@ public static class SealOfCleansingFactory
         // illegal-target re-check (CR 608.2b). The Seal then sacrifices itself.
         // ----------------------------------------------------------------
         ActivatedAbility? destroyAbility = null;
-        var destroyEffect = Effect.WithContext(
+        var destroyEffect = new Effect(
             $"{CardName}: destroy target artifact or enchantment + sac self",
-            rc =>
+            async rc =>
             {
                 if (destroyAbility != null
                     && destroyAbility.ChosenTargets.Count > 0
@@ -139,13 +139,13 @@ public static class SealOfCleansingFactory
                         // CR 701.7 — Destroy. Indestructible (CR 702.12) and
                         // regeneration (CR 701.15) honoured via the
                         // Destroy-reason gate in MoveToGraveyard.
-                        Fx.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+                        await Fx.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                     }
                 }
 
                 // Self-sacrifice (cost paid — happens regardless of whether a
                 // legal target remained at resolution).
-                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus));
+                await SacrificeSelfAsync(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus), rc).ConfigureAwait(false);
             });
 
         destroyAbility = new ActivatedAbility(
@@ -184,7 +184,7 @@ public static class SealOfCleansingFactory
     /// the closure used by Pyrite / Nihil Spellbomb (the generic
     /// <see cref="AdditionalCost.Pay"/> sacrifice path is a stub).
     /// </summary>
-    private static void SacrificeSelf(Permanent seal, Player owner, IEventBus? eventBus)
+    private static async ValueTask SacrificeSelfAsync(Permanent seal, Player owner, IEventBus? eventBus, ResolutionContext rc)
     {
         if (seal.Zone != ZoneType.Battlefield) return;
 
@@ -194,12 +194,10 @@ public static class SealOfCleansingFactory
         // closure no-ops (single publish either way).
         if (eventBus != null)
         {
-            Fx.Sacrifice(seal);
+            await Fx.SacrificeAsync(seal, rc).ConfigureAwait(false);
             return;
         }
 
-        owner.Zones.Battlefield.RemoveCard(seal);
-        owner.Zones.Graveyard.AddCard(seal);
-        seal.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(seal, rc).ConfigureAwait(false);
     }
 }

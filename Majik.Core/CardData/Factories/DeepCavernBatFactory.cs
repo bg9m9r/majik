@@ -143,7 +143,7 @@ public static class DeepCavernBatFactory
                 if (pick == null) return; // declined, or an empty / land-only hand → no exile.
 
                 // CR 701.21 — exile from hand until the Bat leaves.
-                until.Exile(ctx, pick);
+                await until.ExileAsync(ctx, pick).ConfigureAwait(false);
             });
 
         etbTrigger = new TriggeredAbility(

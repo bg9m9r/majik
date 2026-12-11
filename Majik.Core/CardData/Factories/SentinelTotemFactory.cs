@@ -86,15 +86,13 @@ public static class SentinelTotemFactory
         // ----------------------------------------------------------------
         var sweepEffect = new Effect(
             "Sentinel Totem: exile all graveyards",
-            ctx =>
+            async ctx =>
             {
                 // Self-exile: move the Totem from Battlefield → Exile.
                 // Idempotent if already exiled by the time this closure runs.
                 if (abilitySource.Zone == ZoneType.Battlefield)
                 {
-                    owner.Zones.Battlefield.RemoveCard(abilitySource);
-                    owner.Zones.Exile.AddCard(abilitySource);
-                    abilitySource.SetZone(ZoneType.Exile);
+                    await Majik.Core.Primitives.Fx.MoveToExileAsync(abilitySource, ctx).ConfigureAwait(false);
                 }
 
                 // Exile all cards from ALL graveyards — read every player from
@@ -114,8 +112,6 @@ public static class SentinelTotemFactory
                         card.SetZone(ZoneType.Exile);
                     }
                 }
-
-                return ValueTask.CompletedTask;
             });
 
         var sweepAbility = new ActivatedAbility(

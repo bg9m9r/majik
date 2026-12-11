@@ -139,7 +139,7 @@ public static class SwordOfSinewAndSteelFactory
         TriggeredAbility? combatTrigger = null;
         var combatEffect = new Effect(
             $"{CardName}: destroy up to one planeswalker + up to one artifact",
-            () =>
+            async rc =>
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 if (combatTrigger == null) return;
@@ -152,14 +152,14 @@ public static class SwordOfSinewAndSteelFactory
                     && slots[0][0] is Permanent walker
                     && walker.HasType(CardType.Planeswalker))
                 {
-                    Fx.MoveToGraveyard(walker, ZoneMoveReason.Destroy);
+                    await Fx.MoveToGraveyardAsync(walker, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                 }
 
                 if (slots.Count > 1 && slots[1].Count > 0
                     && slots[1][0] is Permanent artifact
                     && artifact.HasType(CardType.Artifact))
                 {
-                    Fx.MoveToGraveyard(artifact, ZoneMoveReason.Destroy);
+                    await Fx.MoveToGraveyardAsync(artifact, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                 }
             });
 

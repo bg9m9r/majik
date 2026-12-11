@@ -1,3 +1,4 @@
+using Majik.Core.Decisions;
 using Majik.Bot.Heuristic;
 using Majik.Bot.Search;
 using Majik.Core.Abilities;
@@ -14,8 +15,11 @@ namespace Majik.Bot;
 /// IPlayerAgent implementation that dispatches every prompt through an
 /// IBotStrategy. v1 ships HeuristicStrategy chosen via BotConfig.Strategy.
 /// </summary>
-public sealed class BotPlayerAgent : IPlayerAgent
+public sealed class BotPlayerAgent : IPlayerAgent, IEntryDecisionAgent
 {
+    Task<T> IEntryDecisionAgent.DecideEntryAsync<T>(Decision<T> decision, CancellationToken ct) =>
+        EntryDecisionPolicy.AnswerAsync(this, decision, ct);
+
     private readonly Player _self;
     private readonly IBotStrategy _strategy;
     private readonly Action<bool>? _onThinking;

@@ -801,7 +801,7 @@ public static class CardDefRuntime
             case ResolveEffectKind.DestroyTarget:
                 return new Effect(
                     $"{def.Name}: destroy {step.Target}",
-                    () =>
+                    async resolving =>
                     {
                         // CR 701.7 — "destroy" effect. MoveToGraveyard with
                         // ZoneMoveReason.Destroy routes through the binder's
@@ -811,13 +811,13 @@ public static class CardDefRuntime
                         var live = targetResolver(chosenTarget);
                         if (live is not Permanent permanent) return;
                         if (permanent.Zone != ZoneType.Battlefield) return;
-                        Fx.MoveToGraveyard(permanent, ZoneMoveReason.Destroy);
+                        await Fx.MoveToGraveyardAsync(permanent, ZoneMoveReason.Destroy, resolving).ConfigureAwait(false);
                     });
 
             case ResolveEffectKind.ReturnToHand:
-                return Effect.WithContext(
+                return new Effect(
                     $"{def.Name}: return {step.Target} to its owner's hand",
-                    ctx =>
+                    async ctx =>
                     {
                         // CR 701.20 — "return ... to its owner's hand"
                         // (Unsummon / Disperse / Repeal shape). Routes through
@@ -832,7 +832,7 @@ public static class CardDefRuntime
                         var live = targetResolver(chosenTarget);
                         if (live is not Permanent permanent) return;
                         if (permanent.Zone != ZoneType.Battlefield) return;
-                        Fx.BounceToHand(permanent, ResolvingGame.Zones(ctx, zones));
+                        await Fx.BounceToHandAsync(permanent, ctx, ResolvingGame.Zones(ctx, zones)).ConfigureAwait(false);
                     });
 
             case ResolveEffectKind.Mill:
@@ -2140,7 +2140,7 @@ public static class CardDefRuntime
                     // permanent is destroyed.
                     var affected = permanent.Controller;
 
-                    Fx.MoveToGraveyard(permanent, ZoneMoveReason.Destroy);
+                    await Fx.MoveToGraveyardAsync(permanent, ZoneMoveReason.Destroy, ctx).ConfigureAwait(false);
 
                     if (rider != null && affected != null)
                     {
@@ -2174,14 +2174,13 @@ public static class CardDefRuntime
         var filter = def.TargetFilter;
         return new Effect(
             $"{card.Name}: exile target {filter}",
-            ctx =>
+            async ctx =>
             {
                 var live = ChosenTargetAt(ctx, targetRequestIndex);
                 if (live is ICard target && TargetFilters.Matches(filter, target))
                 {
-                    Fx.MoveToExile(target);
+                    await Fx.MoveToExileAsync(target, ctx).ConfigureAwait(false);
                 }
-                return ValueTask.CompletedTask;
             });
     }
 
@@ -2233,15 +2232,14 @@ public static class CardDefRuntime
         var amount = def.Amount;
         return new Effect(
             $"{card.Name}: may exile target {filter}, then gain {amount} life",
-            ctx =>
+            async ctx =>
             {
                 var live = ChosenTargetAt(ctx, targetRequestIndex);
                 if (live is ICard target && TargetFilters.Matches(filter, target))
                 {
-                    Fx.MoveToExile(target);
+                    await Fx.MoveToExileAsync(target, ctx).ConfigureAwait(false);
                     Fx.GainLife(YouOf(ctx, card, controller), amount);
                 }
-                return ValueTask.CompletedTask;
             });
     }
 
@@ -2551,12 +2549,11 @@ public static class CardDefRuntime
             var until = ExileUntilSourceLeaves.For(card, controller);
             return new Effect(
                 def.BuildEffectDescription(card.Name),
-                ctx =>
+                async ctx =>
                 {
                     // CR 603.5 — a declined "you may" (no target) does nothing.
                     if (ChosenTargetAt(ctx, targetRequestIndex) is Permanent target && IsLegalTarget(target, YouOf(ctx, card, controller)))
-                        until.Exile(ctx, target);
-                    return ValueTask.CompletedTask;
+                        await until.ExileAsync(ctx, target).ConfigureAwait(false);
                 });
         }
 
@@ -2614,21 +2611,21 @@ public static class CardDefRuntime
         // ----------------------------------------------------------------
         return new Effect(
             def.BuildEffectDescription(card.Name),
-            ctx =>
+            async ctx =>
             {
                 var live = ChosenTargetAt(ctx, targetRequestIndex);
                 // CR 603.5 — a "you may" trigger whose controller declined (no
                 // target chosen) does nothing, so the LTB later returns nothing.
                 if (live is not Permanent target || !IsLegalTarget(target, YouOf(ctx, card, controller)))
                 {
-                    return ValueTask.CompletedTask;
+                    return;
                 }
 
                 if (!sameNameGroup)
                 {
-                    Fx.MoveToExile(target);
+                    await Fx.MoveToExileAsync(target, ctx).ConfigureAwait(false);
                     ctx.RecordExiledWith(source, target);
-                    return ValueTask.CompletedTask;
+                    return;
                 }
 
                 // CR 201.2 — same-name sweep (Detention Sphere). Snapshot the
@@ -2639,17 +2636,9 @@ public static class CardDefRuntime
                 // not separately targeted (the spell has one target).
                 var targetName = target.Name;
                 var toExile = CollectSameNamePermanents(ctx, card, YouOf(ctx, card, controller), target, targetName);
-                foreach (var perm in toExile)
-                {
-                    // CR 608.2b — a prior same-step move may have already pulled
-                    // this permanent off the battlefield.
-                    if (perm.Zone != ZoneType.Battlefield) continue;
-                    if (perm.Owner == null) continue;
-
-                    Fx.MoveToExile(perm);
-                    ctx.RecordExiledWith(source, perm);
-                }
-                return ValueTask.CompletedTask;
+                var leaving = toExile.Where(perm => perm.Zone == ZoneType.Battlefield && perm.Owner != null).ToList<ICard>();
+                await Fx.MoveToExileAsync(leaving, ctx).ConfigureAwait(false);
+                foreach (var perm in leaving) ctx.RecordExiledWith(source, perm);
             });
     }
 
@@ -2671,7 +2660,7 @@ public static class CardDefRuntime
 
         return new Effect(
             $"{card.Name}: exile target {filter}; return at {def.ReturnAt} under owner's control (CR 701.21 / 603.7 / 614)",
-            ctx =>
+            async ctx =>
             {
                 // CR 601.2c — read EVERY pick in the slot (the multi-target
                 // "any number of" batch), not just the first. The single-target
@@ -2689,25 +2678,14 @@ public static class CardDefRuntime
                     var owner = perm.Owner;
                     if (owner == null) continue;
 
-                    // CR 701.21 — prefer ZoneService so CardMovedEvent fires;
-                    // route to the card's OWNER's exile.
-                    var zones = ZoneServiceRegistry.Get(owner);
-                    if (zones != null)
-                    {
-                        zones.MoveCard(perm, ZoneType.Battlefield, ZoneType.Exile);
-                    }
-                    else
-                    {
-                        owner.Zones.Battlefield.RemoveCard(perm);
-                        owner.Zones.Exile.AddCard(perm);
-                        perm.SetZone(ZoneType.Exile);
-                    }
                     exiled.Add((perm, owner));
                 }
+                // CR 701.13 — they are exiled at the same time.
+                await Fx.MoveToExileAsync(exiled.Select(x => x.Card).ToList(), ctx).ConfigureAwait(false);
 
                 // CR 603.5 — a declined "any number" (empty batch) schedules no
                 // return.
-                if (exiled.Count == 0) return ValueTask.CompletedTask;
+                if (exiled.Count == 0) return;
 
                 // CR 603.7 — schedule the one-shot delayed return. The live
                 // game's TriggerManager comes from the per-game ambient
@@ -2716,7 +2694,7 @@ public static class CardDefRuntime
                 // the exile still happened — matching the hand-rolled flicker
                 // factories' two-mode posture.
                 var triggers = TriggerManagerRegistry.Get();
-                if (triggers == null) return ValueTask.CompletedTask;
+                if (triggers == null) return;
 
                 var resolvedAt = LogicalClockScope.Current.NextTimestamp();
                 var batch = exiled; // captured by the return closure
@@ -2772,7 +2750,6 @@ public static class CardDefRuntime
                     effects: new IEffect[] { returnEffect });
 
                 triggers.RegisterDelayed(delayed);
-                return ValueTask.CompletedTask;
             });
     }
 
@@ -2881,7 +2858,7 @@ public static class CardDefRuntime
         var filter = def.TargetFilter;
         return new Effect(
             $"{card.Name}: return target {filter} to its owner's hand",
-            ctx =>
+            async ctx =>
             {
                 // CR 608.2b — re-check the SAME filter predicate at resolution
                 // (via TargetFilters.Matches) so a type-gated bounce
@@ -2893,9 +2870,8 @@ public static class CardDefRuntime
                     && permanent.Zone == ZoneType.Battlefield
                     && TargetFilters.Matches(filter, permanent))
                 {
-                    Fx.BounceToHand(permanent);
+                    await Fx.BounceToHandAsync(permanent, ctx).ConfigureAwait(false);
                 }
-                return ValueTask.CompletedTask;
             });
     }
 

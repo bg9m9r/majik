@@ -128,9 +128,9 @@ public static class VenserShaperSavantFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etb = null;
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName} — return target spell or permanent to its owner's hand (CR 701.10)",
-            rc =>
+            async rc =>
             {
                 if (etb == null) return;
 
@@ -146,7 +146,7 @@ public static class VenserShaperSavantFactory
                         return;
 
                     case Permanent permanent:
-                        ReturnPermanentToOwnersHand(permanent);
+                        await ReturnPermanentToOwnersHandAsync(permanent, rc).ConfigureAwait(false);
                         return;
 
                     // Any other shape (e.g. an activated/triggered ability
@@ -220,7 +220,7 @@ public static class VenserShaperSavantFactory
     /// time legality re-check: a permanent that has left the battlefield
     /// no-ops.
     /// </summary>
-    private static void ReturnPermanentToOwnersHand(Permanent permanent)
+    private static async ValueTask ReturnPermanentToOwnersHandAsync(Permanent permanent, ResolutionContext rc)
     {
         // CR 608.2b — must still be on the battlefield at resolution.
         if (permanent.Zone != ZoneType.Battlefield) return;
@@ -229,9 +229,6 @@ public static class VenserShaperSavantFactory
         if (owner == null) return;
 
         var fromController = permanent.Controller ?? owner;
-        fromController.Zones.Battlefield.RemoveCard(permanent);
-        owner.Zones.Hand.AddCard(permanent);
-        permanent.SetZone(ZoneType.Hand);
-        permanent.SetController(owner);
+        await Majik.Core.Primitives.Fx.BounceToHandAsync(permanent, rc).ConfigureAwait(false);
     }
 }

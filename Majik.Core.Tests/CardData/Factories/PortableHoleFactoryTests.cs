@@ -163,7 +163,7 @@ public class PortableHoleFactoryTests : IDisposable
         foreach (var e in etb.Effects) e.Execute();
         bobsCreature.Zone.Should().Be(ZoneType.Exile);
 
-        _game.Services.Zones.MoveCard(hole, ZoneType.Battlefield, ZoneType.Graveyard);
+        _game.Leave(hole, ZoneType.Graveyard);
 
         bobsCreature.Zone.Should().Be(ZoneType.Battlefield,
             "LTB returns the exiled card to the battlefield");
@@ -180,7 +180,7 @@ public class PortableHoleFactoryTests : IDisposable
         hole.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(hole);
 
-        _game.Services.Zones.MoveCard(hole, ZoneType.Battlefield, ZoneType.Graveyard);
+        _game.Leave(hole, ZoneType.Graveyard);
 
         _bob.Zones.Battlefield.GetCards().Should().BeEmpty();
     }

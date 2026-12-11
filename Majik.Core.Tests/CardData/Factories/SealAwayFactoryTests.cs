@@ -163,7 +163,7 @@ public class SealAwayFactoryTests : IDisposable
         goyf.Zone.Should().Be(ZoneType.Exile);
 
         // LTB — Seal Away leaves the battlefield.
-        _game.Services.Zones.MoveCard(seal, ZoneType.Battlefield, ZoneType.Graveyard);
+        _game.Leave(seal, ZoneType.Graveyard);
 
         goyf.Zone.Should().Be(ZoneType.Battlefield,
             "LTB returns the exiled card to the battlefield");
@@ -179,7 +179,7 @@ public class SealAwayFactoryTests : IDisposable
         var seal = SealAwayOnBattlefield();
 
         // No ETB run — LTB should no-op without throwing.
-        _game.Services.Zones.MoveCard(seal, ZoneType.Battlefield, ZoneType.Graveyard);
+        _game.Leave(seal, ZoneType.Graveyard);
 
         _bob.Zones.Battlefield.GetCards().Should().BeEmpty();
     }

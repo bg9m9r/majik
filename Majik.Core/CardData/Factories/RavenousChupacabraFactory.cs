@@ -106,9 +106,9 @@ public static class RavenousChupacabraFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName}: destroy target creature an opponent controls",
-            rc =>
+            async rc =>
             {
                 if (etbTrigger == null) return;
                 if (etbTrigger.ChosenTargets.Count == 0
@@ -130,7 +130,7 @@ public static class RavenousChupacabraFactory
 
                 // CR 701.7 — destroy. Indestructible (CR 702.12) cancels;
                 // regeneration (CR 701.15) shield is consumed.
-                OracleSpellBinder.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+                await OracleSpellBinder.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
             });
 
         etbTrigger = new TriggeredAbility(

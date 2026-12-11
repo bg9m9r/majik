@@ -66,7 +66,7 @@ public class CruxOfFateFactoryTests
         var aliceBear = SeedCreature(_alice, "Alice-Bear");
         var bobGoblin = SeedCreature(_bob, "Bob-Goblin");
 
-        CruxOfFateFactory.ResolveChoice(new[] { _alice, _bob }, CruxOfFateFactory.DestroyDragons);
+        CruxOfFateFactory.ResolveChoiceAsync(new[] { _alice, _bob }, CruxOfFateFactory.DestroyDragons, Majik.Core.Abilities.ResolutionContext.Legacy).Sync();
 
         // Dragons destroyed, regardless of controller (symmetric sweep).
         aliceDragon.Zone.Should().Be(ZoneType.Graveyard);
@@ -91,7 +91,7 @@ public class CruxOfFateFactoryTests
         var aliceBear = SeedCreature(_alice, "Alice-Bear");
         var bobGoblin = SeedCreature(_bob, "Bob-Goblin");
 
-        CruxOfFateFactory.ResolveChoice(new[] { _alice, _bob }, CruxOfFateFactory.DestroyNonDragons);
+        CruxOfFateFactory.ResolveChoiceAsync(new[] { _alice, _bob }, CruxOfFateFactory.DestroyNonDragons, Majik.Core.Abilities.ResolutionContext.Legacy).Sync();
 
         // Non-Dragons destroyed.
         aliceBear.Zone.Should().Be(ZoneType.Graveyard);
@@ -117,7 +117,7 @@ public class CruxOfFateFactoryTests
         _alice.Zones.Battlefield.AddCard(artifact); artifact.SetZone(ZoneType.Battlefield);
 
         // Destroying non-Dragons hits the bear but never the land/artifact.
-        CruxOfFateFactory.ResolveChoice(new[] { _alice, _bob }, CruxOfFateFactory.DestroyNonDragons);
+        CruxOfFateFactory.ResolveChoiceAsync(new[] { _alice, _bob }, CruxOfFateFactory.DestroyNonDragons, Majik.Core.Abilities.ResolutionContext.Legacy).Sync();
 
         bear.Zone.Should().Be(ZoneType.Graveyard);
         dragon.Zone.Should().Be(ZoneType.Battlefield);
@@ -129,9 +129,9 @@ public class CruxOfFateFactoryTests
     public void ResolveChoice_EmptyBattlefields_IsCleanNoOp()
     {
         var actDragons = () =>
-            CruxOfFateFactory.ResolveChoice(new[] { _alice, _bob }, CruxOfFateFactory.DestroyDragons);
+            CruxOfFateFactory.ResolveChoiceAsync(new[] { _alice, _bob }, CruxOfFateFactory.DestroyDragons, Majik.Core.Abilities.ResolutionContext.Legacy).Sync();
         var actNonDragons = () =>
-            CruxOfFateFactory.ResolveChoice(new[] { _alice, _bob }, CruxOfFateFactory.DestroyNonDragons);
+            CruxOfFateFactory.ResolveChoiceAsync(new[] { _alice, _bob }, CruxOfFateFactory.DestroyNonDragons, Majik.Core.Abilities.ResolutionContext.Legacy).Sync();
 
         actDragons.Should().NotThrow();
         actNonDragons.Should().NotThrow();

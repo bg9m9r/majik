@@ -45,7 +45,7 @@ public sealed class PermanentState
 
     /// <summary>CR 610.3 - second one-shot effects created when a card was exiled
     /// until this object leaves the battlefield.</summary>
-    internal Action? ReturnsOnDeparture { get; set; }
+    internal List<Primitives.DepartureHold>? ReturnsOnDeparture { get; set; }
 
     /// <summary>CR 122 — the counters on it.</summary>
     public CounterCollection Counters { get; private set; } = new();
@@ -185,6 +185,16 @@ public sealed class PermanentState
         copy.AttachmentList = new();
         // Ability objects of the live game's triggers: a copy of the game keeps none.
         copy.GrantedTriggers = [];
+        return copy;
+    }
+
+    /// <summary>A copy for the same permanent in the same game: every link stays.</summary>
+    internal PermanentState CopyInPlace(Permanent owner)
+    {
+        var copy = (PermanentState)MemberwiseClone();
+        copy.Counters = Counters.Copy();
+        copy.BelongsTo(owner);
+        copy.AttachmentList = [.. AttachmentList];
         return copy;
     }
 

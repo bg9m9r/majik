@@ -64,12 +64,6 @@ public sealed class RingState
     private DefinedEffect? _bearerBlockRestriction;
     private DefinedStaticEffect? _bearerLegendaryGrant;
 
-    /// <summary>Pending end-of-combat sacrifices queued by the 3+ ability —
-    /// blockers of the Ring-bearer whose controllers must sacrifice them at
-    /// end of combat (CR 701.54c). Keyed by combat instance so a fresh
-    /// combat doesn't inherit a prior combat's queue.</summary>
-    private readonly List<(Player Controller, Permanent Blocker)> _pendingEndOfCombatSacrifices = new();
-
     /// <summary>
     /// CR 701.54 — the Ring's owner is the tempted player; the emblem named
     /// The Ring lives in their command zone. The optional services let the
@@ -248,10 +242,8 @@ public sealed class RingState
 
     /// <summary>CR 701.54c (3+) / CR 509.1g — "Whenever your Ring-bearer
     /// becomes blocked by a creature, the blocking creature's controller
-    /// sacrifices it at end of combat." Splits across two bus listeners:
-    /// the BlockersDeclaredEvent trigger queues each blocker, and a
-    /// CombatEndedEvent drain executes the sacrifices (CR 701.54c /
-    /// 701.16).</summary>
+    /// sacrifices it at end of combat." Each blocking creature gets a delayed triggered
+    /// ability (CR 603.7, <see cref="EndOfCombat"/>).</summary>
     private void RegisterBlockedSacrificeTrigger()
     {
         var blockedTrigger = new TriggeredAbility(
@@ -266,15 +258,13 @@ public sealed class RingState
             }),
             effects: new IEffect[]
             {
-                new Effect("The Ring (3+): queue blocker sacrifice at end of combat", () =>
+                Effect.WithContext("The Ring (3+): each blocker is sacrificed at end of combat", rc =>
                 {
                     if (_ringBearer == null || _lastBlockedCombat == null) return;
+                    // CR 603.7, 701.54c — each blocking creature's controller sacrifices it.
                     foreach (var blocker in _lastBlockedCombat.BlockersOf(_ringBearer))
-                    {
-                        var ctrl = blocker.Controller;
-                        if (ctrl == null) continue;
-                        _pendingEndOfCombatSacrifices.Add((ctrl, blocker));
-                    }
+                        EndOfCombat.Do("The Ring (3+): sacrifice the blocking creature", _owner, _owner,
+                            ResolvingGame.Triggers(rc, _triggers)!, blocker, Fx.SacrificeAsync);
                 }),
             },
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Command });
@@ -282,23 +272,6 @@ public sealed class RingState
 
         // Capture the Combat handle so the effect closure can read blockers.
         _eventBus?.Subscribe<BlockersDeclaredEvent>(e => _lastBlockedCombat = e.Combat);
-
-        // CR 701.54c / CR 701.16 — drain the queue at end of combat.
-        _eventBus?.Subscribe<CombatEndedEvent>(_ => DrainPendingEndOfCombatSacrifices());
-    }
-
-    /// <summary>End-of-combat drain — each queued blocker's controller
-    /// sacrifices it.</summary>
-    private void DrainPendingEndOfCombatSacrifices()
-    {
-        foreach (var (controller, blocker) in _pendingEndOfCombatSacrifices.ToList())
-        {
-            // CR 701.21a — a player sacrifices only a permanent they still
-            // control; the move goes through the zone service.
-            Fx.SacrificeIfYouControl(blocker, controller);
-        }
-        _pendingEndOfCombatSacrifices.Clear();
-        _lastBlockedCombat = null;
     }
 
     /// <summary>CR 701.54c (4+) / CR 510 — "Whenever your Ring-bearer deals

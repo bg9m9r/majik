@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
@@ -111,9 +112,9 @@ public static class WeldingJarFactory
         //   3. AddRegenerationShield on the target (CR 701.18 / 701.15a).
         // ----------------------------------------------------------------
         ActivatedAbility? regenerateAbility = null;
-        var regenerateEffect = Effect.WithContext(
+        var regenerateEffect = new Effect(
             $"{CardName}: regenerate target artifact (sacrifice self)",
-            rc =>
+            async rc =>
             {
                 var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 // Self-sacrifice: Battlefield → Graveyard. Idempotent if
@@ -131,16 +132,7 @@ public static class WeldingJarFactory
                 if (abilitySource.Zone == ZoneType.Battlefield)
                 {
                     var controller = abilitySource.Controller ?? owner;
-                    if (eventBusInPlay != null)
-                    {
-                        Majik.Core.Primitives.Fx.Sacrifice(abilitySource);
-                    }
-                    else
-                    {
-                        owner.Zones.Battlefield.RemoveCard(abilitySource);
-                        owner.Zones.Graveyard.AddCard(abilitySource);
-                        abilitySource.SetZone(ZoneType.Graveyard);
-                    }
+                    await Majik.Core.Primitives.Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
                 }
 
                 if (regenerateAbility == null) return;

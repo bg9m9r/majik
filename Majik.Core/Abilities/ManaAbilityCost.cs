@@ -61,6 +61,19 @@ public static class ManaAbilityCosts
 {
     private static readonly ConditionalWeakTable<Action<Player>, ManaAbilityCost> Declarations = new();
 
+    /// <summary>
+    /// CR 701.21: "Sacrifice this" in a mana ability (Treasure, Lotus Petal), through the one
+    /// cost-sacrifice helper. Whoever activates the ability settles the returns it causes before
+    /// the mana is made (<see cref="Services.ManaAbilityActivator"/>, CR 610.3). Does nothing to a
+    /// permanent that has already left.
+    /// </summary>
+    internal static void SacrificeSource(Cards.Permanent source)
+    {
+        if (source.Zone != Zones.ZoneType.Battlefield) return;
+        if ((source.Controller ?? source.Owner) is not { } controller) return;
+        SacrificeCostHelper.Sacrifice(controller, source);
+    }
+
     /// <summary>"Pay N life" (CR 119.4, 119.8).</summary>
     public static Action<Player> PayLife(int life) =>
         Declare(p => Primitives.Fx.PayLife(p, life), new ManaAbilityCost(Life: life));

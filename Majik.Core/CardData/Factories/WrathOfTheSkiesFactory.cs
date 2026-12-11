@@ -147,7 +147,7 @@ public static class WrathOfTheSkiesFactory
         {
             new Effect(
                 $"{CardName}: destroy each nonland permanent with mv ≤ {x}.",
-                () =>
+                async rc =>
                 {
                     // HashSet-dedupe across all supplied battlefields —
                     // protects against caller passing the same player
@@ -168,14 +168,16 @@ public static class WrathOfTheSkiesFactory
                         }
                     }
 
+                    var leaving = new List<ICard>();
                     foreach (var v in victims)
                     {
                         // Indestructible (CR 702.12) / regeneration
                         // (CR 701.15) gated in MoveToGraveyard. Printed
                         // text has no "can't be regenerated" rider, so
                         // shields are honoured.
-                        OracleSpellBinder.MoveToGraveyard(v, Majik.Core.Zones.ZoneMoveReason.Destroy);
+                        leaving.Add(v);
                     }
+                    await OracleSpellBinder.MoveToGraveyardAsync(leaving, Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                 }),
         };
     }
@@ -227,10 +229,7 @@ public static class WrathOfTheSkiesFactory
                             .Where(c => c.ManaCostValue.TotalValue <= paid)
                             .Distinct()
                             .ToList();
-                        foreach (var v in victims)
-                        {
-                            OracleSpellBinder.MoveToGraveyard(v, Majik.Core.Zones.ZoneMoveReason.Destroy);
-                        }
+                        await OracleSpellBinder.MoveToGraveyardAsync(victims.ToList<ICard>(), Majik.Core.Zones.ZoneMoveReason.Destroy, ctx).ConfigureAwait(false);
                     }),
                 };
             })

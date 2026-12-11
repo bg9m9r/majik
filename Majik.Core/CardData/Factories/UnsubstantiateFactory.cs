@@ -118,7 +118,7 @@ public static class UnsubstantiateFactory
             {
                 new Effect(
                     $"{CardName} — return target spell or creature to its owner's hand (CR 701.10)",
-                    () =>
+                    async rc =>
                     {
                         if (p.Targets.Count == 0 || p.Targets[0].Count == 0) return;
 
@@ -129,7 +129,7 @@ public static class UnsubstantiateFactory
                                 return;
 
                             case Creature creature:
-                                ReturnCreatureToOwnersHand(creature);
+                                await ReturnCreatureToOwnersHandAsync(creature, rc).ConfigureAwait(false);
                                 return;
 
                             // Any other shape is not a legal "spell or
@@ -183,7 +183,7 @@ public static class UnsubstantiateFactory
     /// path as Boomerang / Riftwing Cloudskate. CR 608.2b resolution-time
     /// legality re-check: a creature that has left the battlefield no-ops.
     /// </summary>
-    private static void ReturnCreatureToOwnersHand(Creature creature)
+    private static async ValueTask ReturnCreatureToOwnersHandAsync(Creature creature, ResolutionContext rc)
     {
         // CR 608.2b — must still be on the battlefield at resolution.
         if (creature.Zone != ZoneType.Battlefield) return;
@@ -192,9 +192,6 @@ public static class UnsubstantiateFactory
         if (owner == null) return;
 
         var fromController = creature.Controller ?? owner;
-        fromController.Zones.Battlefield.RemoveCard(creature);
-        owner.Zones.Hand.AddCard(creature);
-        creature.SetZone(ZoneType.Hand);
-        creature.SetController(owner);
+        await Majik.Core.Primitives.Fx.BounceToHandAsync(creature, rc).ConfigureAwait(false);
     }
 }

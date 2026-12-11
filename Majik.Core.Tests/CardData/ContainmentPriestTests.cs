@@ -289,17 +289,16 @@ public class ContainmentPriestTests : IDisposable
     }
 
     [Fact]
-    public async Task MeddlingMage_WithEmptyChosenName_NoRestriction()
+    public async Task MeddlingMage_WithAnotherNameChosen_NoRestriction()
     {
-        // Single-arg or empty-string path — no restriction at all.
-        var mage = await CastMeddlingMage(string.Empty);
+        var mage = await CastMeddlingMage("Counterspell");
 
         var bolt = new Instant("Lightning Bolt", "{R}") { Owner = _bob };
         var action = new CastSpellAction(bolt, _bob, sorcerySpeedAvailable: true);
         var result = new ActionValidator().ValidateAction(action);
 
         result.IsValid.Should().BeTrue(
-            "Empty chosen name means no restriction (CR fixture path)");
+            "only the chosen name is restricted");
     }
 
     [Fact]

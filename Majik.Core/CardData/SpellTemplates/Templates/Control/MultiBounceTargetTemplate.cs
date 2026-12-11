@@ -59,33 +59,8 @@ public sealed class MultiBounceTargetTemplate : ISpellTemplate
             EffectFactory: param =>
             {
                 var chosen = param.Targets.Count > 0 ? param.Targets[0] : Array.Empty<object>();
-                return new IEffect[] { new Effect($"bounce up to {n}", () =>
-                {
-                    foreach (var raw in chosen)
-                    {
-                        var resolved = resolver(raw);
-                        if (resolved is ICard card) ReturnToOwnersHand(card);
-                    }
-                }) };
+                return new IEffect[] { new Effect($"bounce up to {n}", rc =>
+                    Majik.Core.Primitives.Fx.BounceToHandAsync(chosen.Select(resolver).OfType<ICard>().ToList(), rc)) };
             });
-    }
-
-    // Mirrors ControlSpellFactory.ReturnToOwnersHand (which is private to
-    // that factory). Kept inline so the template doesn't need to expose the
-    // helper internally — also lets the comment travel with the bounce.
-    private static void ReturnToOwnersHand(ICard card)
-    {
-        var owner = card.Owner;
-        if (owner != null)
-        {
-            if (card.Zone == ZoneType.Battlefield)
-                owner.Zones.Battlefield.RemoveCard(card);
-            else if (card.Zone == ZoneType.Graveyard)
-                owner.Zones.Graveyard.RemoveCard(card);
-            else if (card.Zone == ZoneType.Exile)
-                owner.Zones.Exile.RemoveCard(card);
-            owner.Zones.Hand.AddCard(card);
-        }
-        card.SetZone(ZoneType.Hand);
     }
 }

@@ -139,13 +139,22 @@ public sealed record ResolutionContext(
     {
         get
         {
-            if (Controller?.Game?.Services.Decisions is not { } channel)
-                return new Majik.Core.Decisions.AgentDecisions(AgentFor);
-            return Agent is null ? channel : new Majik.Core.Decisions.AgentDecisions(HandedAgent, channel);
+            var channel = Controller?.Game?.Services.Decisions;
+            Majik.Core.Decisions.IDecisions decisions = channel is null
+                ? new Majik.Core.Decisions.AgentDecisions(AgentFor)
+                : Agent is null ? channel : new Majik.Core.Decisions.AgentDecisions(HandedAgent, channel);
+            return EntryTarget is { } entrant ? Services.EntryBatch.ForDecision(EntryBatch, decisions, entrant) : decisions;
         }
     }
 
     private IPlayerAgent? HandedAgent(Player chooser) => ReferenceEquals(chooser, Controller) ? Agent : null;
+
+    internal Services.EntryBatch? EntryBatch { get; init; }
+    internal ICard? EntryTarget { get; init; }
+    internal bool IsAwaitedEntry => EntryTarget is not null;
+
+    internal ValueTask AwaitReturnsAsync() =>
+        Controller?.Game?.Services.Triggers.DrainReturnsAsync(this) ?? ValueTask.CompletedTask;
 
     /// <summary>
     /// <see cref="Decisions"/> when somebody answers for
@@ -158,6 +167,8 @@ public sealed record ResolutionContext(
     {
         var decisions = Decisions;
         if (decisions.IsSeated(player)) return decisions;
+        if (IsAwaitedEntry && player.Game is not null)
+            throw new InvalidOperationException($"Awaited entry has no decision maker for {player.Name}.");
         return otherwise is null ? null : Majik.Core.Decisions.AgentDecisions.Of(otherwise);
     }
 

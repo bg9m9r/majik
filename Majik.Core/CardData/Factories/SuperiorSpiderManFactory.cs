@@ -164,7 +164,7 @@ public static class SuperiorSpiderManFactory
 
             // "When you do, exile that card." — CR 614 rider: the source card is
             // exiled from its graveyard as a consequence of the copy.
-            OracleSpellBinder.MoveToExile(source);
+            Majik.Core.Spells.SpellStackExit.MoveWithoutEvents(source, ZoneType.Exile);
 
             return intent;
         }

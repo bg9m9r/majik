@@ -85,7 +85,7 @@ public static class VanishingVerseFactory
                 {
                     new Effect(
                         $"{CardName}: exile target monocolored permanent",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             if (resolved is not Permanent target) return;
@@ -101,13 +101,7 @@ public static class VanishingVerseFactory
                             // (mirrors Anguished Unmaking / Path to Exile).
                             // Indestructible (CR 702.12) does not prevent
                             // exile.
-                            var fromOwner = target.Owner;
-                            if (fromOwner != null)
-                            {
-                                fromOwner.Zones.Battlefield.RemoveCard(target);
-                                fromOwner.Zones.Exile.AddCard(target);
-                            }
-                            target.SetZone(ZoneType.Exile);
+                            await Majik.Core.Primitives.Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
                         }),
                 };
             });

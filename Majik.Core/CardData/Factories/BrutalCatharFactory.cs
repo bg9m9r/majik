@@ -187,9 +187,9 @@ public static class BrutalCatharFactory
         TriggeredAbility? etbTrigger = null;
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{FrontName}: exile target creature an opponent controls (CR 701.21)",
-            rc =>
+            async rc =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -204,7 +204,7 @@ public static class BrutalCatharFactory
                 if (ReferenceEquals(target.Controller, rc.You(card))) return;
 
                 // CR 701.21 — exile until the Cathar leaves.
-                until.Exile(etbTrigger, target);
+                await until.ExileAsync(rc, target, etbTrigger).ConfigureAwait(false);
             });
 
         etbTrigger = new TriggeredAbility(

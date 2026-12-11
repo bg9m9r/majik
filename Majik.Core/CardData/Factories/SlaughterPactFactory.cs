@@ -108,7 +108,7 @@ public static class SlaughterPactFactory
                 var resolved = targetResolver(raw);
                 return new IEffect[]
                 {
-                    new Effect("Slaughter Pact: destroy target nonblack creature + queue delayed upkeep pact", () =>
+                    new Effect("Slaughter Pact: destroy target nonblack creature + queue delayed upkeep pact", async rc =>
                     {
                         // ----------------------------------------------------
                         // CR 701.7 — destroy the target nonblack creature.
@@ -121,7 +121,7 @@ public static class SlaughterPactFactory
                             // Indestructible (CR 702.12) / regeneration (CR 701.15)
                             // handled via the Destroy-reason gate in
                             // OracleSpellBinder.MoveToGraveyard.
-                            OracleSpellBinder.MoveToGraveyard(creature, Majik.Core.Zones.ZoneMoveReason.Destroy);
+                            await OracleSpellBinder.MoveToGraveyardAsync(creature, Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                         }
 
                         // ----------------------------------------------------

@@ -103,7 +103,7 @@ public class GoblinWelderTests
         alice.Zones.Graveyard.AddCard(graveyardArt);
         graveyardArt.SetZone(ZoneType.Graveyard);
 
-        var welded = GoblinWelderFactory.WeldResolve(new[] { alice });
+        var welded = GoblinWelderFactory.WeldResolveAsync(new[] { alice }, Majik.Core.Abilities.ResolutionContext.Legacy).Sync();
 
         welded.Should().BeTrue("a same-player (battlefield artifact, graveyard artifact) pair exists for Alice");
 
@@ -147,7 +147,7 @@ public class GoblinWelderTests
 
         // Iterate alice first to prove the scanner correctly skips a
         // player with no eligible pair and picks the next one (Bob).
-        var welded = GoblinWelderFactory.WeldResolve(new[] { alice, bob });
+        var welded = GoblinWelderFactory.WeldResolveAsync(new[] { alice, bob }, Majik.Core.Abilities.ResolutionContext.Legacy).Sync();
 
         welded.Should().BeTrue("Bob has a (battlefield artifact, graveyard artifact) pair");
 
@@ -190,7 +190,7 @@ public class GoblinWelderTests
         bob.Zones.Graveyard.AddCard(bobGyArt);
         bobGyArt.SetZone(ZoneType.Graveyard);
 
-        var welded = GoblinWelderFactory.WeldResolve(new[] { alice, bob });
+        var welded = GoblinWelderFactory.WeldResolveAsync(new[] { alice, bob }, Majik.Core.Abilities.ResolutionContext.Legacy).Sync();
 
         welded.Should().BeFalse(
             "no legal pair exists — Alice has a battlefield artifact but no graveyard artifact; "
@@ -212,7 +212,7 @@ public class GoblinWelderTests
         var alice = new Player("Alice", 20);
 
         // No artifacts anywhere — resolution is a no-op (CR 117.x).
-        var welded = GoblinWelderFactory.WeldResolve(new[] { alice });
+        var welded = GoblinWelderFactory.WeldResolveAsync(new[] { alice }, Majik.Core.Abilities.ResolutionContext.Legacy).Sync();
 
         welded.Should().BeFalse("no battlefield artifact + no graveyard artifact → no-op");
         alice.Zones.Battlefield.GetCards().Should().BeEmpty();

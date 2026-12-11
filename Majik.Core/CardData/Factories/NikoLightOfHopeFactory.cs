@@ -168,9 +168,9 @@ public static class NikoLightOfHopeFactory
         //    the next end step."
         // ----------------------------------------------------------------
         ActivatedAbility? exileAbility = null;
-        var exileEffect = Effect.WithContext(
+        var exileEffect = new Effect(
             $"{CardName}: exile target nonlegendary creature, Shards copy it, return at next end step",
-            ctx =>
+            async ctx =>
             {
                 if (exileAbility == null) return;
 
@@ -186,7 +186,7 @@ public static class NikoLightOfHopeFactory
                 if (!ReferenceEquals(target.Controller, controller)) return;
                 if (target.HasEffectiveSupertype(CardSupertype.Legendary)) return;
 
-                ExecuteExileCopyReturn(target, controller, ResolvingGame.Effects(ctx, effects), ResolvingGame.Triggers(ctx, triggers), ResolvingGame.Zones(ctx, zones));
+                await ExecuteExileCopyReturnAsync(target, controller, ResolvingGame.Effects(ctx, effects), ResolvingGame.Triggers(ctx, triggers), ResolvingGame.Zones(ctx, zones), ctx).ConfigureAwait(false);
             });
 
         exileAbility = new ActivatedAbility(
@@ -233,12 +233,12 @@ public static class NikoLightOfHopeFactory
     /// Shard the controller controls a copy of it until the next end step, and
     /// register the delayed end-step return.
     /// </summary>
-    private static void ExecuteExileCopyReturn(
+    private static async ValueTask ExecuteExileCopyReturnAsync(
         Permanent target,
         Player controller,
         ContinuousEffectsService? effects,
         TriggerManager? triggers,
-        ZoneService? zones)
+        ZoneService? zones, ResolutionContext resolving)
     {
         // CR 707.3 — snapshot the Shards' copy SOURCE from the live battlefield
         // object before it leaves: the copy is "of it", read off last-known
@@ -273,13 +273,11 @@ public static class NikoLightOfHopeFactory
         // controller's battlefield correctly.
         if (zones != null)
         {
-            zones.MoveCard(target, ZoneType.Battlefield, ZoneType.Exile);
+            await zones.MoveCardAsync(target, ZoneType.Battlefield, ZoneType.Exile, resolving).ConfigureAwait(false);
         }
         else
         {
-            target.Controller?.Zones.Battlefield.RemoveCard(target);
-            targetOwner.Zones.Exile.AddCard(target);
-            target.SetZone(ZoneType.Exile);
+            await Fx.MoveToExileAsync(target, resolving).ConfigureAwait(false);
         }
 
         // CR 603.7 — register the delayed end-step return. Skipped when no
@@ -287,9 +285,9 @@ public static class NikoLightOfHopeFactory
         if (triggers == null) return;
 
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        var returnEffect = Effect.WithContext(
+        var returnEffect = new Effect(
             $"{CardName}: return exiled creature to owner's battlefield at next end step (CR 603.7)",
-            rc =>
+            async rc =>
             {
                 var zonesInPlay = ResolvingGame.Zones(rc, zones);
                 // CR 111.8 — tokens cease to exist when they leave the
@@ -300,7 +298,7 @@ public static class NikoLightOfHopeFactory
                 // the owner's zones; the owner regains control.
                 if (zonesInPlay != null)
                 {
-                    zonesInPlay.MoveCard(target, ZoneType.Exile, ZoneType.Battlefield, targetOwner);
+                    await zonesInPlay.MoveCardAsync(target, ZoneType.Exile, ZoneType.Battlefield, rc, targetOwner).ConfigureAwait(false);
                 }
                 else
                 {

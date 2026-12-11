@@ -140,7 +140,7 @@ public static class SunderingTitanFactory
         // ----------------------------------------------------------------
         var etbEffect = new Effect(
             $"{CardName}: destroy one land of each basic land type (ETB)",
-            () => DestroyOneLandOfEachBasicType(playersFn()));
+            async rc => await DestroyOneLandOfEachBasicTypeAsync(playersFn(), rc).ConfigureAwait(false));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -169,7 +169,7 @@ public static class SunderingTitanFactory
 
         var ltbEffect = new Effect(
             $"{CardName}: destroy one land of each basic land type (LTB)",
-            () => DestroyOneLandOfEachBasicType(playersFn()));
+            async rc => await DestroyOneLandOfEachBasicTypeAsync(playersFn(), rc).ConfigureAwait(false));
 
         var ltbTrigger = new TriggeredAbility(
             source: card,
@@ -198,10 +198,11 @@ public static class SunderingTitanFactory
     /// will skip the freshly-destroyed Tundra and look for a different
     /// match.
     /// </summary>
-    private static void DestroyOneLandOfEachBasicType(IReadOnlyList<Player> players)
+    private static async ValueTask DestroyOneLandOfEachBasicTypeAsync(IReadOnlyList<Player> players, ResolutionContext rc)
     {
         if (players == null || players.Count == 0) return;
 
+        var leaving = new List<ICard>();
         foreach (var basicType in BasicLandTypes)
         {
             ICard? pick = null;
@@ -210,7 +211,7 @@ public static class SunderingTitanFactory
                 foreach (var c in p.Zones.Battlefield.GetCards())
                 {
                     if (!c.HasType(CardType.Land)) continue;
-                    if (!c.HasSubtype(basicType)) continue;
+                    if (!c.HasSubtype(basicType) || leaving.Contains(c)) continue;
                     pick = c;
                     break;
                 }
@@ -219,13 +220,10 @@ public static class SunderingTitanFactory
 
             if (pick == null) continue;
 
-            // CR 608.2b — re-check at the moment of destroy. The earlier
-            // iteration's destroy may have already changed the board (rare
-            // — a Mountain destroy can't displace a Plains pick — but the
-            // dual-land case is real).
-            if (pick.Zone != ZoneType.Battlefield) continue;
-
-            Fx.MoveToGraveyard(pick, ZoneMoveReason.Destroy);
+            // "Choose a land of each basic land type, then destroy those lands": one land
+            // is destroyed once, so the next type picks another.
+            leaving.Add(pick);
         }
+        await Fx.MoveToGraveyardAsync(leaving, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
     }
 }

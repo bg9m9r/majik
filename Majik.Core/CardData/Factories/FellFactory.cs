@@ -72,7 +72,7 @@ public static class FellFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target creature",
-                        () =>
+                        async rc =>
                         {
                             if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
 
@@ -84,7 +84,7 @@ public static class FellFactory
                             // cancels the destroy; any active regeneration
                             // shield (CR 701.15) is consumed (Fell prints no
                             // "can't be regenerated" rider).
-                            OracleSpellBinder.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+                            await OracleSpellBinder.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                         }),
                 };
             });

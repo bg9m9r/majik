@@ -124,7 +124,7 @@ public static class NaturesClaimFactory
                     new Effect(
                         $"{CardName}: destroy target artifact or enchantment; "
                         + $"its controller gains {LifeGain} life",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             if (resolved is not Permanent target) return;
@@ -143,9 +143,9 @@ public static class NaturesClaimFactory
                             // CR 701.7 — Destroy. Indestructible (CR 702.12)
                             // and regeneration (CR 701.15) handled via the
                             // Destroy-reason gate in MoveToGraveyard.
-                            OracleSpellBinder.MoveToGraveyard(
+                            await OracleSpellBinder.MoveToGraveyardAsync(
                                 target,
-                                ZoneMoveReason.Destroy);
+                                ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
 
                             // CR 119.3 — "Its controller gains 4 life." Fires
                             // unconditionally as part of the same resolution,

@@ -118,15 +118,12 @@ public static class BaneOfBalaGedFactory
                 var victim = ctx.DefendingPlayer;
                 if (victim == null) return;
 
-                var exiled = 0;
-                while (exiled < ExileCount)
+                var leaving = new List<ICard>();
+                while (leaving.Count < ExileCount)
                 {
-                    // Re-read the battlefield each iteration — the previous
-                    // exile may have removed other permanents (LTB triggers,
-                    // etc.) so a one-shot snapshot would race (same guard as
-                    // AnnihilatorFactory).
                     var candidates = victim.Zones.Battlefield
                         .GetCards()
+                        .Where(c => !leaving.Contains(c))
                         .ToList();
                     if (candidates.Count == 0) break;
 
@@ -143,16 +140,15 @@ public static class BaneOfBalaGedFactory
                     else
                     {
                         pick = await Primitives.SacrificeChoice.ChooseAsync(
-                                ctx, victim, static _ => true, "Choose a permanent you control to exile (Bane of Bala Ged)")
+                                ctx, victim, p => !leaving.Contains(p), "Choose a permanent you control to exile (Bane of Bala Ged)")
                             .ConfigureAwait(false);
                         if (pick == null) break;
                     }
 
-                    // CR 603.2 — exile (not sacrifice). Fx.MoveToExile routes
-                    // the permanent from the battlefield to exile.
-                    Fx.MoveToExile(pick);
-                    exiled++;
+                    leaving.Add(pick);
                 }
+                // CR 701.13 — the chosen permanents are exiled together.
+                await Fx.MoveToExileAsync(leaving, ctx).ConfigureAwait(false);
             });
 
         var trigger = new TriggeredAbility(
