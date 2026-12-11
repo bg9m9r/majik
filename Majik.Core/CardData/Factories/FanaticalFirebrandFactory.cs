@@ -182,8 +182,7 @@ public static class FanaticalFirebrandFactory
                     // the bus-aware Fx.Sacrifice overload when a bus is wired so
                     // PermanentSacrificedEvent fires; bus-less = move only.
                     var controller = subject.Controller ?? owner;
-                    if (eventBusInPlay != null) await Fx.SacrificeAsync(subject, ctx).ConfigureAwait(false);
-                    else await Fx.SacrificeAsync(subject, ctx).ConfigureAwait(false);
+                    await Fx.SacrificeAsync(subject, ctx).ConfigureAwait(false);
                 }
 
                 if (ctx.ChosenTargets.Count > 0

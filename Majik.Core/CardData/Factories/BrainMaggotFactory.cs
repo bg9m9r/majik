@@ -171,7 +171,7 @@ public static class BrainMaggotFactory
                 if (pick == null) return; // empty / land-only hand → no exile.
 
                 // CR 701.21 — exile from hand until Brain Maggot leaves.
-                until.Exile(etbTrigger, pick);
+                await until.ExileAsync(ctx, pick, etbTrigger).ConfigureAwait(false);
             });
 
         etbTrigger = new TriggeredAbility(

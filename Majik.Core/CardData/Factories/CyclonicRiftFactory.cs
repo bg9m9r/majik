@@ -178,27 +178,13 @@ public static class CyclonicRiftFactory
                             $"{CardName} (overloaded): return each nonland permanent you don't control to its owner's hand.",
                             async rc =>
                             {
-                                var seen = new HashSet<Permanent>();
-                                foreach (var pl in sweepPlayers)
-                                {
-                                    if (ReferenceEquals(pl, controller)) continue;
-                                    foreach (var perm in pl.Zones.Battlefield.GetCards()
-                                                 .OfType<Permanent>()
-                                                 .Where(c => !c.HasType(CardType.Land))
-                                                 .ToList())
-                                    {
-                                        // CR 109.5 — only permanents the
-                                        // controller does NOT control.
-                                        if (ReferenceEquals(perm.Controller, controller)) continue;
-                                        if (!seen.Add(perm)) continue;
-                                        // CR 608.2b — guard against a same-step
-                                        // move having already pulled this
-                                        // permanent off the battlefield.
-                                        if (perm.Zone != ZoneType.Battlefield) continue;
-                                        // CR 701.20 — return to owner's hand.
-                                        await ReturnToOwnersHandAsync(perm, zoneService, rc).ConfigureAwait(false);
-                                    }
-                                }
+                                // CR 109.5 - what the controller does not control, all as one event.
+                                var swept = sweepPlayers.Where(pl => !ReferenceEquals(pl, controller))
+                                    .SelectMany(pl => pl.Zones.Battlefield.GetCards())
+                                    .OfType<Permanent>()
+                                    .Where(c => !c.HasType(CardType.Land) && !ReferenceEquals(c.Controller, controller))
+                                    .Distinct().ToList<ICard>();
+                                await Majik.Core.Primitives.Fx.BounceToHandAsync(swept, rc).ConfigureAwait(false);
                             }),
                     };
                 });
@@ -243,35 +229,9 @@ public static class CyclonicRiftFactory
                             if (ReferenceEquals(target.Controller, controller)) return;
 
                             // CR 701.20 — return to owner's hand.
-                            await ReturnToOwnersHandAsync(target, zoneService, rc).ConfigureAwait(false);
+                            await Majik.Core.Primitives.Fx.BounceToHandAsync(target, rc).ConfigureAwait(false);
                         }),
                 };
             });
-    }
-
-    /// <summary>
-    /// CR 701.20 — return a single permanent to its owner's hand. When a
-    /// <see cref="ZoneService"/> is supplied the move is routed through it so
-    /// replacement effects / zone-change events fire; otherwise raw zone
-    /// manipulation is used (same posture as <see cref="EchoingTruthFactory"/>).
-    /// </summary>
-    private static async ValueTask ReturnToOwnersHandAsync(Permanent perm, ZoneService? zoneService, ResolutionContext rc)
-    {
-        var owner = perm.Owner;
-        if (owner == null) return;
-
-        var controller = perm.Controller ?? owner;
-
-        if (zoneService != null)
-        {
-            await zoneService.MoveCardAsync(perm, ZoneType.Battlefield, ZoneType.Hand, rc).ConfigureAwait(false);
-        }
-        else
-        {
-            controller.Zones.Battlefield.RemoveCard(perm);
-            owner.Zones.Hand.AddCard(perm);
-            perm.SetZone(ZoneType.Hand);
-            perm.SetController(owner);
-        }
     }
 }

@@ -126,7 +126,7 @@ public static class CloudshiftFactory
                 {
                     new Effect(
                         $"{CardName}: exile target creature you control, then return it",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             if (target.Zone != ZoneType.Battlefield) return;
@@ -135,9 +135,7 @@ public static class CloudshiftFactory
                             var targetOwner = target.Owner ?? caster;
 
                             // CR 701.21 — Exile via owner-routed zone moves.
-                            targetOwner.Zones.Battlefield.RemoveCard(target);
-                            targetOwner.Zones.Exile.AddCard(target);
-                            target.SetZone(ZoneType.Exile);
+                            await Majik.Core.Primitives.Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
 
                             // CR 614 — "return that card to the battlefield
                             // under its owner's control" resolves in the same

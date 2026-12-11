@@ -142,8 +142,6 @@ public static class HedronArchiveFactory
             return;
         }
 
-        owner.Zones.Battlefield.RemoveCard(archive);
-        owner.Zones.Graveyard.AddCard(archive);
-        archive.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(archive, rc).ConfigureAwait(false);
     }
 }

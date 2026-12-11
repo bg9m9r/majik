@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
@@ -131,16 +132,7 @@ public static class WeldingJarFactory
                 if (abilitySource.Zone == ZoneType.Battlefield)
                 {
                     var controller = abilitySource.Controller ?? owner;
-                    if (eventBusInPlay != null)
-                    {
-                        await Majik.Core.Primitives.Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        owner.Zones.Battlefield.RemoveCard(abilitySource);
-                        owner.Zones.Graveyard.AddCard(abilitySource);
-                        abilitySource.SetZone(ZoneType.Graveyard);
-                    }
+                    await Majik.Core.Primitives.Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
                 }
 
                 if (regenerateAbility == null) return;

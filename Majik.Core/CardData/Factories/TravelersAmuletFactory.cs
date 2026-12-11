@@ -186,8 +186,6 @@ public static class TravelersAmuletFactory
         }
 
         var controller = amulet.Controller ?? owner;
-        controller.Zones.Battlefield.RemoveCard(amulet);
-        owner.Zones.Graveyard.AddCard(amulet);
-        amulet.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(amulet, rc).ConfigureAwait(false);
     }
 }

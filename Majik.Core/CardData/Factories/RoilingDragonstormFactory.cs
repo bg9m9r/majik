@@ -162,10 +162,7 @@ public static class RoilingDragonstormFactory
                     // Raw fallback: direct zone manipulation (shape tests /
                     // dispatcher path with no ZoneService).
                     var fromController = rc.You(abilitySource);
-                    fromController.Zones.Battlefield.RemoveCard(abilitySource);
-                    cardOwner.Zones.Hand.AddCard(abilitySource);
-                    abilitySource.SetZone(ZoneType.Hand);
-                    abilitySource.SetController(cardOwner);
+                    await Fx.BounceToHandAsync(abilitySource, rc).ConfigureAwait(false);
                 }
             });
 

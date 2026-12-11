@@ -125,7 +125,7 @@ public static class LotusBloomFactory
                 manaGenerated: ManaCost.Parse(triple),
                 canActivateCheck: ManaRead.Cost(() => !abilitySource.IsTapped
                                         && abilitySource.Zone == ZoneType.Battlefield),
-                additionalCostPayer: _ => SacrificeBloom(abilitySource)) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
+                additionalCostPayer: _ => ManaAbilityCosts.SacrificeSource(abilitySource)) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
 
         return bloom;
@@ -135,24 +135,4 @@ public static class LotusBloomFactory
     /// CR 702.62.</summary>
     public static SuspendAlternativeCost BuildSuspendCost() =>
         new(SuspendTimeCounters, ManaCost.Parse(SuspendCostText));
-
-    /// <summary>
-    /// CR 701.16 — sacrifice: the owner moves their permanent from the
-    /// battlefield to their graveyard. Idempotent: if Lotus Bloom has
-    /// already been moved (defensive — shouldn't happen given the
-    /// canActivateCheck gate) we no-op. Mirrors
-    /// <see cref="LotusPetalFactory"/>'s SacrificePetal closure.
-    /// </summary>
-    private static void SacrificeBloom(Permanent bloom)
-    {
-        if (bloom.Zone != ZoneType.Battlefield) return;
-
-        var controller = bloom.Controller;
-        var owner = bloom.Owner;
-        if (controller == null || owner == null) return;
-
-        controller.Zones.Battlefield.RemoveCard(bloom);
-        owner.Zones.Graveyard.AddCard(bloom);
-        bloom.SetZone(ZoneType.Graveyard);
-    }
 }

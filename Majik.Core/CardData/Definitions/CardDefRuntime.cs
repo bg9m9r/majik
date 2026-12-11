@@ -2549,12 +2549,11 @@ public static class CardDefRuntime
             var until = ExileUntilSourceLeaves.For(card, controller);
             return new Effect(
                 def.BuildEffectDescription(card.Name),
-                ctx =>
+                async ctx =>
                 {
                     // CR 603.5 — a declined "you may" (no target) does nothing.
                     if (ChosenTargetAt(ctx, targetRequestIndex) is Permanent target && IsLegalTarget(target, YouOf(ctx, card, controller)))
-                        until.Exile(ctx, target);
-                    return ValueTask.CompletedTask;
+                        await until.ExileAsync(ctx, target).ConfigureAwait(false);
                 });
         }
 

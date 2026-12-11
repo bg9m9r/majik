@@ -146,7 +146,7 @@ public static class LongRoadHomeFactory
                 {
                     new Effect(
                         $"{CardName}: exile target creature, return at next end step with a +1/+1 counter",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             if (target.Zone != ZoneType.Battlefield) return;
@@ -154,9 +154,7 @@ public static class LongRoadHomeFactory
                             var targetOwner = target.Owner ?? caster;
 
                             // CR 701.21 — Exile via owner-routed zone moves.
-                            targetOwner.Zones.Battlefield.RemoveCard(target);
-                            targetOwner.Zones.Exile.AddCard(target);
-                            target.SetZone(ZoneType.Exile);
+                            await Majik.Core.Primitives.Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
 
                             // CR 603.7 — delayed end-step return rider. Only
                             // register when a TriggerManager is supplied

@@ -26,6 +26,7 @@ public sealed class ExileUntilSourceLeavesTests
     private TriggerManager _triggers => _game.Services.Triggers;
     private Player _alice => _game.Alice;
     private Player _bob => _game.Bob;
+    private ResolutionContext Ctx => ResolutionContext.For(_alice, null, null, chosenTargets: null);
 
 
     private void Put(ICard card, Player player, ZoneType zone) => _game.Place(player, card, zone);
@@ -64,8 +65,8 @@ public sealed class ExileUntilSourceLeavesTests
         if (twoSources) _game.Services.Zones.MoveCardTo(second.Bears, ZoneType.Hand);
         var aura = (Permanent)_game.Enter(_alice, "Pacifism");
         aura.AttachedTo.Should().BeSameAs(first.Bears);
-        first.Until.Exile(first.Enters, first.Bears).Should().BeTrue();
-        second.Until.Exile(second.Enters, aura).Should().BeTrue();
+        (await first.Until.ExileAsync(Ctx, first.Bears, first.Enters)).Should().BeTrue();
+        (await second.Until.ExileAsync(Ctx, aura, second.Enters)).Should().BeTrue();
 
         if (twoSources)
             await _game.Services.Zones.MoveCardsToAsync([new(first.Source, ZoneType.Graveyard), new(second.Source, ZoneType.Graveyard)],
@@ -80,11 +81,11 @@ public sealed class ExileUntilSourceLeavesTests
         _game.Services.Zones.MoveCardAsync(source, ZoneType.Battlefield, to, ResolutionContext.For(_alice, null, null, chosenTargets: null));
 
     [Fact]
-    public void WhileTheSourceIsTheObjectThatTriggered_TheCardIsExiled()
+    public async Task WhileTheSourceIsTheObjectThatTriggered_TheCardIsExiled()
     {
         var (_, enters, until, bears) = Setup();
 
-        until.Exile(enters, bears).Should().BeTrue();
+        (await until.ExileAsync(Ctx, bears, enters)).Should().BeTrue();
 
         bears.Zone.Should().Be(ZoneType.Exile);
         until.Exiled.Should().ContainSingle().Which.Should().BeSameAs(bears);
@@ -96,7 +97,7 @@ public sealed class ExileUntilSourceLeavesTests
         var (source, enters, until, bears) = Setup();
         await Leave(source, ZoneType.Graveyard);
 
-        until.Exile(enters, bears).Should().BeFalse("CR 610.3c: the event the exile lasts until has happened");
+        (await until.ExileAsync(Ctx, bears, enters)).Should().BeFalse("CR 610.3c: the event the exile lasts until has happened");
 
         bears.Zone.Should().Be(ZoneType.Battlefield);
         until.Exiled.Should().BeEmpty();
@@ -110,7 +111,7 @@ public sealed class ExileUntilSourceLeavesTests
         Put(source, _alice, ZoneType.Battlefield);
 
         source.Zone.Should().Be(ZoneType.Battlefield);
-        until.Exile(enters, bears).Should().BeFalse("CR 400.7: the source is back as a new object, so the old ability's exile would last forever");
+        (await until.ExileAsync(Ctx, bears, enters)).Should().BeFalse("CR 400.7: the source is back as a new object, so the old ability's exile would last forever");
 
         bears.Zone.Should().Be(ZoneType.Battlefield);
     }
@@ -136,7 +137,7 @@ public sealed class ExileUntilSourceLeavesTests
         until.CanExile(newer).Should().BeTrue("the newer firing triggered for the object now on the battlefield");
         _stack.Pop().Should().BeSameAs(enters);
         until.CanExile(enters).Should().BeFalse("the older firing triggered for the object that left (CR 400.7)");
-        until.Exile(enters, bears).Should().BeFalse();
+        (await until.ExileAsync(Ctx, bears, enters)).Should().BeFalse();
     }
 
     /// <summary>#4200 — countering one firing (CR 701.5a) leaves the other
@@ -169,7 +170,7 @@ public sealed class ExileUntilSourceLeavesTests
     public async Task WhenTheSourceLeaves_TheCardReturnsAtOnce_WithoutTheStack()
     {
         var (source, enters, until, bears) = Setup();
-        until.Exile(enters, bears);
+        await until.ExileAsync(Ctx, bears, enters);
         var pending = _triggers.PendingCount;
 
         await Leave(source, ZoneType.Graveyard);
@@ -186,7 +187,7 @@ public sealed class ExileUntilSourceLeavesTests
         var (source, enters, until, bears) = Setup();
         _game.Place(_alice, bears);
 
-        until.Exile(enters, bears).Should().BeTrue();
+        (await until.ExileAsync(Ctx, bears, enters)).Should().BeTrue();
         _alice.Zones.Battlefield.GetCards().Should().NotContain(bears);
         await Leave(source, ZoneType.Graveyard);
 
@@ -199,7 +200,7 @@ public sealed class ExileUntilSourceLeavesTests
     {
         var (source, enters, until, bears) = Setup();
         bears.MarkAsToken();
-        until.Exile(enters, bears);
+        await until.ExileAsync(Ctx, bears, enters);
 
         await Leave(source, ZoneType.Graveyard);
 
@@ -214,7 +215,7 @@ public sealed class ExileUntilSourceLeavesTests
         bolt.SetOwner(_bob);
         Put(bolt, _bob, ZoneType.Hand);
 
-        until.Exile(enters, bolt).Should().BeTrue();
+        (await until.ExileAsync(Ctx, bolt, enters)).Should().BeTrue();
         bolt.Zone.Should().Be(ZoneType.Exile);
         await Leave(source, ZoneType.Hand);
 
@@ -226,7 +227,7 @@ public sealed class ExileUntilSourceLeavesTests
     public async Task ACardThatLeftExile_StaysWhereItIs()
     {
         var (source, enters, until, bears) = Setup();
-        until.Exile(enters, bears);
+        await until.ExileAsync(Ctx, bears, enters);
         Put(bears, _bob, ZoneType.Graveyard);
 
         await Leave(source, ZoneType.Graveyard);
@@ -251,7 +252,7 @@ public sealed class ExileUntilSourceLeavesTests
     {
         var (source, enters, until, bears) = Setup();
         var aura = AuraOn(bears);
-        until.Exile(enters, aura).Should().BeTrue();
+        (await until.ExileAsync(Ctx, aura, enters)).Should().BeTrue();
 
         await Leave(source, ZoneType.Graveyard);
 
@@ -265,7 +266,7 @@ public sealed class ExileUntilSourceLeavesTests
     {
         var (source, enters, until, bears) = Setup();
         var aura = AuraOn(bears);
-        until.Exile(enters, aura).Should().BeTrue();
+        (await until.ExileAsync(Ctx, aura, enters)).Should().BeTrue();
         Put(bears, _bob, ZoneType.Exile);
         Put(bears, _bob, ZoneType.Battlefield);
 
@@ -282,7 +283,7 @@ public sealed class ExileUntilSourceLeavesTests
     {
         var (source, enters, until, bears) = Setup();
         var aura = AuraOn(bears);
-        until.Exile(enters, aura).Should().BeTrue();
+        (await until.ExileAsync(Ctx, aura, enters)).Should().BeTrue();
         _game.Services.Zones.MoveCardTo(bears, ZoneType.Graveyard);
         var other = anotherHost ? _game.Place(_alice, "Slippery Bogle") : null;
         await Leave(source, ZoneType.Hand);
@@ -294,7 +295,7 @@ public sealed class ExileUntilSourceLeavesTests
     /// exile: it is not exiled with the source, so nothing is held for the
     /// return and the exile reports false.</summary>
     [Fact]
-    public void ACardAReplacementSendsElsewhere_IsNotHeldForTheReturn()
+    public async Task ACardAReplacementSendsElsewhere_IsNotHeldForTheReturn()
     {
         var (source, enters, until, bears) = Setup();
         var replacements = _game.Services.Replacements;
@@ -304,7 +305,7 @@ public sealed class ExileUntilSourceLeavesTests
         Majik.Core.Services.ZoneServiceRegistry.Set(_bob, _game.Services.Zones);
         try
         {
-            until.Exile(enters, bears).Should().BeFalse("the card went to the graveyard instead");
+            (await until.ExileAsync(Ctx, bears, enters)).Should().BeFalse("the card went to the graveyard instead");
             bears.Zone.Should().Be(ZoneType.Graveyard);
             until.Exiled.Should().BeEmpty();
         }

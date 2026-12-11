@@ -136,8 +136,7 @@ public static class VampireHexmageFactory
                 if (abilitySource.Zone == ZoneType.Battlefield)
                 {
                     var controller = abilitySource.Controller ?? owner;
-                    if (eventBusInPlay != null) await Primitives.Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
-                    else await Primitives.Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
+                    await Primitives.Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
                 }
 
                 if (removeAbility == null) return;

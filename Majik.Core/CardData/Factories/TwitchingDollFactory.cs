@@ -164,16 +164,7 @@ public static class TwitchingDollFactory
 
                 if (abilitySource.Zone == ZoneType.Battlefield && !rc.SourceHasLeft(abilitySource))
                 {
-                    if (eventBus != null)
-                    {
-                        await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        controller.Zones.Battlefield.RemoveCard(abilitySource);
-                        controller.Zones.Graveyard.AddCard(abilitySource);
-                        abilitySource.SetZone(ZoneType.Graveyard);
-                    }
+                    await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
                 }
 
                 // Tokens land via the null-zones raw battlefield path — token-

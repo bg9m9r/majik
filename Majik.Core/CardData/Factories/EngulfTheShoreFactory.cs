@@ -106,7 +106,7 @@ public static class EngulfTheShoreFactory
             new Effect(
                 $"{CardName}: return all creatures with toughness <= Islands "
                 + "you control to their owners' hands.",
-                () =>
+                async rc =>
                 {
                     // CR 109.5 / CR 205.3i — count ONLY the caster's Islands;
                     // fixed once at resolution.
@@ -125,34 +125,8 @@ public static class EngulfTheShoreFactory
                         .Where(c => c.Toughness <= threshold)
                         .ToList();
 
-                    foreach (var creature in toBounce)
-                    {
-                        // CR 608.2b guard — a same-step move may have already
-                        // pulled this creature off the battlefield.
-                        if (creature.Zone != Majik.Core.Zones.ZoneType.Battlefield)
-                            continue;
-
-                        ReturnToOwnersHand(creature);
-                    }
+                    await Majik.Core.Primitives.Fx.BounceToHandAsync(toBounce.ToList<ICard>(), rc).ConfigureAwait(false);
                 }),
         };
-    }
-
-    /// <summary>
-    /// CR 701.10 — return a single creature to its owner's hand via raw zone
-    /// manipulation (same posture as <see cref="EchoingTruthFactory"/>'s
-    /// no-ZoneService path).
-    /// </summary>
-    private static void ReturnToOwnersHand(Creature creature)
-    {
-        var owner = creature.Owner;
-        if (owner == null) return;
-
-        var controller = creature.Controller ?? owner;
-
-        controller.Zones.Battlefield.RemoveCard(creature);
-        owner.Zones.Hand.AddCard(creature);
-        creature.SetZone(Majik.Core.Zones.ZoneType.Hand);
-        creature.SetController(owner);
     }
 }

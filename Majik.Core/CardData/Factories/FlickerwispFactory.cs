@@ -129,15 +129,15 @@ public static class FlickerwispFactory
         // so that a post-resolve controller change does not break the
         // gatherer — but the actual resolve time re-check uses
         // card.Controller ?? owner for consistency with other factories.
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName}: exile another target permanent (when this creature enters)",
-            rc =>
+            async rc =>
             {
                 if (etbTrigger == null) return;
 
                 var controller = rc.You(abilitySource);
 
-                ExecuteExileAndDelayedReturn(etbTrigger, abilitySource, controller, ResolvingGame.Triggers(rc, triggers));
+                await ExecuteExileAndDelayedReturnAsync(etbTrigger, abilitySource, controller, ResolvingGame.Triggers(rc, triggers), rc).ConfigureAwait(false);
             });
 
         etbTrigger = new TriggeredAbility(
@@ -176,11 +176,11 @@ public static class FlickerwispFactory
     /// <c>target.Owner</c>'s zones (CR 108.3 / CR 614), which may differ
     /// from the current controller if the permanent was stolen.
     /// </summary>
-    private static void ExecuteExileAndDelayedReturn(
+    private static async ValueTask ExecuteExileAndDelayedReturnAsync(
         TriggeredAbility trigger,
         Permanent source,
         Player controller,
-        TriggerManager? triggers)
+        TriggerManager? triggers, ResolutionContext resolving)
     {
         var chosen = trigger.ChosenTargets;
         if (chosen.Count == 0 || chosen[0].Count == 0) return;
@@ -193,9 +193,7 @@ public static class FlickerwispFactory
         var targetOwner = target.Owner ?? controller;
 
         // CR 701.21 — Exile. Owner-routed zone moves so LTB events fire.
-        targetOwner.Zones.Battlefield.RemoveCard(target);
-        targetOwner.Zones.Exile.AddCard(target);
-        target.SetZone(ZoneType.Exile);
+        await Majik.Core.Primitives.Fx.MoveToExileAsync(target, resolving).ConfigureAwait(false);
 
         // CR 603.7 — register a delayed end-step return.
         // Skipped when no TriggerManager is wired (shape-only tests).

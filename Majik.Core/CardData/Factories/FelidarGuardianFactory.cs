@@ -152,9 +152,7 @@ public static class FelidarGuardianFactory
                 else
                 {
                     var fromOwner = target.Owner ?? owner;
-                    fromOwner.Zones.Battlefield.RemoveCard(target);
-                    fromOwner.Zones.Exile.AddCard(target);
-                    target.SetZone(ZoneType.Exile);
+                    await Majik.Core.Primitives.Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
                 }
 
                 // CR 614 — "return that card to the battlefield under

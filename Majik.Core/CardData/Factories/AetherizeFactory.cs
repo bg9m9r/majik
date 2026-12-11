@@ -144,11 +144,8 @@ public static class AetherizeFactory
                             .Distinct()
                             .ToList();
 
-                        foreach (var creature in attackers)
-                        {
-                            // CR 701.20 — return to OWNER's hand.
-                            await ReturnToOwnersHandAsync(creature, zoneService, rc).ConfigureAwait(false);
-                        }
+                        // CR 701.20 - to their owners' hands, as one event.
+                        await Majik.Core.Primitives.Fx.BounceToHandAsync(attackers.ToList<ICard>(), rc).ConfigureAwait(false);
                     }),
             });
     }
@@ -159,30 +156,4 @@ public static class AetherizeFactory
     /// </summary>
     private static IReadOnlyList<Creature> AttackingCreatures(Player? resolving) =>
         CombatStatus.AttackingCreatures(resolving).OfType<Creature>().ToList();
-
-    /// <summary>
-    /// CR 701.20 — return a single permanent to its owner's hand. When a
-    /// <see cref="ZoneService"/> is supplied the move is routed through it so
-    /// replacement effects / zone-change events fire; otherwise raw zone
-    /// manipulation is used (same posture as <see cref="CyclonicRiftFactory"/>).
-    /// </summary>
-    private static async ValueTask ReturnToOwnersHandAsync(Creature creature, ZoneService? zoneService, ResolutionContext rc)
-    {
-        var owner = creature.Owner;
-        if (owner == null) return;
-
-        var controller = creature.Controller ?? owner;
-
-        if (zoneService != null)
-        {
-            await zoneService.MoveCardAsync(creature, ZoneType.Battlefield, ZoneType.Hand, rc).ConfigureAwait(false);
-        }
-        else
-        {
-            controller.Zones.Battlefield.RemoveCard(creature);
-            owner.Zones.Hand.AddCard(creature);
-            creature.SetZone(ZoneType.Hand);
-            creature.SetController(owner);
-        }
-    }
 }

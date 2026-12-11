@@ -259,10 +259,7 @@ public static class PrismariCharmFactory
             }
             else
             {
-                controller.Zones.Battlefield.RemoveCard(target);
-                targetOwner.Zones.Hand.AddCard(target);
-                target.SetZone(ZoneType.Hand);
-                target.SetController(targetOwner);
+                await Fx.BounceToHandAsync(target, rc).ConfigureAwait(false);
             }
         });
 }

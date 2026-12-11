@@ -276,8 +276,6 @@ public static class InsidiousFungusFactory
             return;
         }
 
-        owner.Zones.Battlefield.RemoveCard(fungus);
-        owner.Zones.Graveyard.AddCard(fungus);
-        fungus.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(fungus, rc).ConfigureAwait(false);
     }
 }

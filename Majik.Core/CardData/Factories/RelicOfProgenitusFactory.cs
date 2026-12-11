@@ -135,16 +135,14 @@ public static class RelicOfProgenitusFactory
         // ----------------------------------------------------------------
         var sweepEffect = new Effect(
             "Relic of Progenitus: exile all graveyards, draw a card",
-            ctx =>
+            async ctx =>
             {
                 // Self-exile: move Relic from Battlefield → Exile.
                 // Guard against double-execution (idempotent if already
                 // exiled by the time this closure runs).
                 if (abilitySource.Zone == ZoneType.Battlefield)
                 {
-                    owner.Zones.Battlefield.RemoveCard(abilitySource);
-                    owner.Zones.Exile.AddCard(abilitySource);
-                    abilitySource.SetZone(ZoneType.Exile);
+                    await Fx.MoveToExileAsync(abilitySource, ctx).ConfigureAwait(false);
                 }
 
                 // Exile all cards from ALL graveyards — read every player from
@@ -167,7 +165,6 @@ public static class RelicOfProgenitusFactory
 
                 // Draw a card for the controller.
                 Fx.DrawCards(owner, 1);
-                return ValueTask.CompletedTask;
             });
 
         var sweepAbility = new ActivatedAbility(

@@ -294,9 +294,7 @@ public static class GoryosVengeanceFactory
                 }
                 else
                 {
-                    bfPlayer.Zones.Battlefield.RemoveCard(pick);
-                    exileOwner.Zones.Exile.AddCard(pick);
-                    pick.SetZone(ZoneType.Exile);
+                    await Fx.MoveToExileAsync(pick, rc).ConfigureAwait(false);
                 }
             });
 

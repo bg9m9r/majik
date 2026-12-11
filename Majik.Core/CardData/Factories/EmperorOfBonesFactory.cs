@@ -367,9 +367,7 @@ public static class EmperorOfBonesFactory
                     }
                     else
                     {
-                        bfPlayer.Zones.Battlefield.RemoveCard(pick);
-                        (pick.Owner ?? bfPlayer).Zones.Graveyard.AddCard(pick);
-                        pick.SetZone(ZoneType.Graveyard);
+                        await Majik.Core.Primitives.Fx.SacrificeAsync(pick, rc).ConfigureAwait(false);
                     }
                 });
 

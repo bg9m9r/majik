@@ -192,9 +192,7 @@ public static class LanternOfInsightFactory
             return;
         }
 
-        controller.Zones.Battlefield.RemoveCard(lantern);
-        owner.Zones.Graveyard.AddCard(lantern);
-        lantern.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(lantern, rc).ConfigureAwait(false);
     }
 
     /// <summary>

@@ -146,9 +146,7 @@ public static class WayfarersBaubleFactory
         }
 
         var controller = bauble.Controller ?? owner;
-        controller.Zones.Battlefield.RemoveCard(bauble);
-        owner.Zones.Graveyard.AddCard(bauble);
-        bauble.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(bauble, rc).ConfigureAwait(false);
     }
 
     /// <summary>

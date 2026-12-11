@@ -213,8 +213,7 @@ public static class FelotharDawnOfTheAbzanFactory
                     // CR 701.21 — sacrifice the chosen permanent. The
                     // event-publishing overload when a bus is present so the
                     // PermanentSacrificedEvent fires (aristocrat payoffs observe it).
-                    if (eventBusInPlay != null) await Fx.SacrificeAsync(sacrificed, ctx).ConfigureAwait(false);
-                    else await Fx.SacrificeAsync(sacrificed, ctx).ConfigureAwait(false);
+                    await Fx.SacrificeAsync(sacrificed, ctx).ConfigureAwait(false);
                     return true;
                 },
                 // 2. "When you do, put a +1/+1 counter on each creature you

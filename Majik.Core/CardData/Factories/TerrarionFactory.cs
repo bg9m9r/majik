@@ -167,7 +167,7 @@ public static class TerrarionFactory
                 canActivateCheck: ManaRead.Cost(() => !abilitySource.IsTapped
                                         && abilitySource.Zone == ZoneType.Battlefield
                                         && owner.ManaPool.CanPay(twoGeneric)),
-                additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: twoGeneric), _ => SacrificeAsCost(abilitySource, owner))) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
+                additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: twoGeneric), _ => ManaAbilityCosts.SacrificeSource(abilitySource))) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
 
         // ----------------------------------------------------------------
@@ -195,25 +195,5 @@ public static class TerrarionFactory
         triggers?.RegisterTriggeredAbility(ltbTrigger);
 
         return card;
-    }
-
-    /// <summary>
-    /// The sacrifice in the activation cost, once the ability has paid the
-    /// {2}: battlefield → owner's graveyard (CR 701.16). Idempotent against
-    /// double-execution (the canActivateCheck gate makes a sibling-ability
-    /// re-entry within the same step unreachable in practice).
-    /// The LTB draw trigger fires off the ZoneManager-published
-    /// <see cref="CardMovedEvent"/> the sacrifice produces.
-    /// </summary>
-    private static void SacrificeAsCost(Permanent card, Player owner)
-    {
-        // CR 701.16 — sacrifice: controller moves Terrarion from the
-        // battlefield to its owner's graveyard. Idempotent.
-        if (card.Zone != ZoneType.Battlefield) return;
-
-        var controller = card.Controller ?? owner;
-        controller.Zones.Battlefield.RemoveCard(card);
-        owner.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
     }
 }

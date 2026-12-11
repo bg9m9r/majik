@@ -220,16 +220,7 @@ public static class ShrineOfBurningRageFactory
                 // (CR 701.16a); otherwise do the raw zone move.
                 if (abilitySource.Zone == ZoneType.Battlefield && !rc.SourceHasLeft(abilitySource))
                 {
-                    if (eventBusInPlay != null)
-                    {
-                        await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        owner.Zones.Battlefield.RemoveCard(abilitySource);
-                        owner.Zones.Graveyard.AddCard(abilitySource);
-                        abilitySource.SetZone(ZoneType.Graveyard);
-                    }
+                    await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
                 }
 
                 // CR 608.2b — illegal / absent target at resolution skips the

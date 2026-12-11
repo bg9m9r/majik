@@ -5,10 +5,8 @@ activated	CardData/Factories/AetherVialFactory.cs	1
 activated	CardData/Factories/ArmillarySphereFactory.cs	1
 activated	CardData/Factories/AuraOfSilenceFactory.cs	1
 activated	CardData/Factories/BarbarianRingFactory.cs	1
-activated	CardData/Factories/BatterskullFactory.cs	1
 activated	CardData/Factories/BlastZoneFactory.cs	1
 activated	CardData/Factories/BloodsoakedChampionFactory.cs	1
-activated	CardData/Factories/BloodtitheHarvesterFactory.cs	1
 activated	CardData/Factories/BurnishedHartFactory.cs	1
 activated	CardData/Factories/CatharCommandoFactory.cs	1
 activated	CardData/Factories/CauldronFamiliarFactory.cs	1
@@ -32,7 +30,6 @@ activated	CardData/Factories/GoblinCratermakerFactory.cs	2
 activated	CardData/Factories/GoblinEngineerFactory.cs	1
 activated	CardData/Factories/GreatHallOfTheBiblioplexFactory.cs	1
 activated	CardData/Factories/HedronArchiveFactory.cs	1
-activated	CardData/Factories/HopeOfGhirapurFactory.cs	1
 activated	CardData/Factories/HorizonSpellbombFactory.cs	1
 activated	CardData/Factories/ImplementOfCombustionFactory.cs	1
 activated	CardData/Factories/InsidiousFungusFactory.cs	2
@@ -61,7 +58,6 @@ activated	CardData/Factories/PlazaOfHeroesFactory.cs	1
 activated	CardData/Factories/PriestOfFellRitesFactory.cs	1
 activated	CardData/Factories/PyriteSpellbombFactory.cs	2
 activated	CardData/Factories/RagingRavineFactory.cs	1
-activated	CardData/Factories/RangerCaptainOfEosFactory.cs	1
 activated	CardData/Factories/RatchetBombFactory.cs	1
 activated	CardData/Factories/ReflectionOfKikiJikiFactory.cs	1
 activated	CardData/Factories/RelicOfProgenitusFactory.cs	2
@@ -78,7 +74,6 @@ activated	CardData/Factories/SelflessSpiritFactory.cs	1
 activated	CardData/Factories/SenseisDiviningTopFactory.cs	2
 activated	CardData/Factories/SentinelTotemFactory.cs	1
 activated	CardData/Factories/ShefetDunesFactory.cs	1
-activated	CardData/Factories/ShrineOfBurningRageFactory.cs	1
 activated	CardData/Factories/SneakAttackFactory.cs	1
 activated	CardData/Factories/SojournersCompanionFactory.cs	1
 activated	CardData/Factories/SoulGuideLanternFactory.cs	2
@@ -95,7 +90,6 @@ activated	CardData/Factories/TheUnderworldCookbookFactory.cs	1
 activated	CardData/Factories/TormodsCryptFactory.cs	1
 activated	CardData/Factories/TouchTheSpiritRealmFactory.cs	1
 activated	CardData/Factories/TravelersAmuletFactory.cs	1
-activated	CardData/Factories/TreasureVaultFactory.cs	1
 activated	CardData/Factories/UmezawasJitteFactory.cs	1
 activated	CardData/Factories/UnderworldCookbookFactory.cs	1
 activated	CardData/Factories/UrzaLordHighArtificerFactory.cs	1
@@ -105,7 +99,6 @@ activated	CardData/Factories/WakerOfWavesFactory.cs	1
 activated	CardData/Factories/WanderingFumaroleFactory.cs	1
 activated	CardData/Factories/WayfarersBaubleFactory.cs	1
 activated	CardData/Factories/WeddingInvitationFactory.cs	1
-activated	CardData/Factories/WeldingJarFactory.cs	1
 activated	CardData/Factories/WishclawTalismanFactory.cs	1
 activated	CardData/Factories/YavimayaElderFactory.cs	1
 activated	CardData/Factories/YawgmothFactory.cs	1

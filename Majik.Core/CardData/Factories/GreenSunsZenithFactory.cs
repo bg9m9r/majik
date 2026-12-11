@@ -206,9 +206,6 @@ public static class GreenSunsZenithFactory
                                 case ZoneType.Graveyard:
                                     ownerPlayer.Zones.Graveyard.RemoveCard(card);
                                     break;
-                                case ZoneType.Battlefield:
-                                    ownerPlayer.Zones.Battlefield.RemoveCard(card);
-                                    break;
                                 case ZoneType.Exile:
                                     ownerPlayer.Zones.Exile.RemoveCard(card);
                                     break;

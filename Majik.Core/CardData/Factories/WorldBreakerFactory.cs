@@ -6,6 +6,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Majik.Core.Targeting;
@@ -230,10 +231,6 @@ public static class WorldBreakerFactory
             return;
         }
 
-        var holder = target.Controller ?? target.Owner;
-        holder?.Zones.Battlefield.RemoveCard(target);
-        var exileOwner = target.Owner ?? fallbackOwner;
-        exileOwner.Zones.Exile.AddCard(target);
-        target.SetZone(ZoneType.Exile);
+        await Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
     }
 }

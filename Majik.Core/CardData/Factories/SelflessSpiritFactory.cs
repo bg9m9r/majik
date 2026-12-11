@@ -151,7 +151,6 @@ public static class SelflessSpiritFactory
     {
         if (card.Zone != ZoneType.Battlefield) return;
         var controller = card.Controller ?? owner;
-        if (eventBus != null) await Primitives.Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
-        else await Primitives.Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
+        await Primitives.Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
     }
 }

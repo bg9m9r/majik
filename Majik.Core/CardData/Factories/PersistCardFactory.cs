@@ -251,9 +251,7 @@ public static class PersistCardFactory
                 }
                 else
                 {
-                    bfPlayer.Zones.Battlefield.RemoveCard(picked);
-                    exileOwner.Zones.Exile.AddCard(picked);
-                    picked.SetZone(ZoneType.Exile);
+                    await Fx.MoveToExileAsync(picked, rc).ConfigureAwait(false);
                 }
             });
 

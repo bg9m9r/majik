@@ -231,9 +231,7 @@ public static class TheUnderworldCookbookFactory
             return;
         }
 
-        controller.Zones.Battlefield.RemoveCard(card);
-        owner.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
     }
 
     /// <summary>

@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 
@@ -192,9 +193,7 @@ public static class SakuraTribeElderFactory
         // falling back to the captured Elder owner on the legacy path.
         var holder = controller;
         var graveyardOwner = card.Owner ?? owner;
-        holder.Zones.Battlefield.RemoveCard(card);
-        graveyardOwner.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
     }
 
     /// <summary>

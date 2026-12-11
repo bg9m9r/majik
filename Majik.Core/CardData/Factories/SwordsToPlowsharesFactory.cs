@@ -73,7 +73,7 @@ public static class SwordsToPlowsharesFactory
                 {
                     new Effect(
                         "Swords to Plowshares — exile target creature; its controller gains life equal to its power",
-                        () =>
+                        async rc =>
                         {
                             if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
                             // CR 608.2b — illegal target at resolution → no-op.
@@ -88,13 +88,7 @@ public static class SwordsToPlowsharesFactory
                             var targetController = target.Controller ?? target.Owner;
 
                             // Exile (CR 701.21).
-                            var fromOwner = target.Owner;
-                            if (fromOwner != null)
-                            {
-                                fromOwner.Zones.Battlefield.RemoveCard(target);
-                                fromOwner.Zones.Exile.AddCard(target);
-                            }
-                            target.SetZone(ZoneType.Exile);
+                            await Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
 
                             // Lifegain to the exiled creature's controller
                             // (CR 119.3).

@@ -126,9 +126,7 @@ public static class SubtletyFactory
 
                 // CR 701.10 — return to owner's hand.
                 var fromController = target.Controller ?? targetOwner;
-                fromController.Zones.Battlefield.RemoveCard(target);
-                targetOwner.Zones.Hand.AddCard(target);
-                target.SetZone(ZoneType.Hand);
+                await Majik.Core.Primitives.Fx.BounceToHandAsync(target, ctx).ConfigureAwait(false);
 
                 // This look is private to the owner. It carries no scry instruction (CR 701.22).
                 var seen = ScryAction.Peek(targetOwner, 1);

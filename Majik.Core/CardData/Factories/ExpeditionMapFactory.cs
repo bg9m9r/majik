@@ -164,8 +164,6 @@ public static class ExpeditionMapFactory
             return;
         }
 
-        owner.Zones.Battlefield.RemoveCard(map);
-        owner.Zones.Graveyard.AddCard(map);
-        map.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(map, rc).ConfigureAwait(false);
     }
 }

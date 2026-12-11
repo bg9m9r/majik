@@ -74,16 +74,10 @@ public static class AllIsDustFactory
         // CR 608.2h — everyone's permanents are determined before any of them
         // leaves: one leaving can change another's colours.
         var sacrifices = ApnapOrdering.Players(players, active)
-            .SelectMany(player => ColoredPermanents(player).Select(permanent => (player, permanent)))
-            .ToList();
+            .SelectMany(ColoredPermanents)
+            .ToList<ICard>();
 
-        var bus = ResolvingGame.EventBus(rc, ctx.EventBus);
-        foreach (var (player, permanent) in sacrifices)
-        {
-            if (permanent.Zone != ZoneType.Battlefield) continue;
-            if (bus is null) await Fx.SacrificeAsync(permanent, rc).ConfigureAwait(false);
-            else await Fx.SacrificeAsync(permanent, rc).ConfigureAwait(false);
-        }
+        await Fx.SacrificeAsync(sacrifices, rc).ConfigureAwait(false); // one event
     }
 
     // CR 701.21a — theirs to sacrifice: what they control, whoever owns it.

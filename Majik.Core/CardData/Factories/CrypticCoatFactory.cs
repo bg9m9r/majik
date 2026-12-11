@@ -193,9 +193,7 @@ public static class CrypticCoatFactory
                 }
                 else
                 {
-                    (abilitySource.Controller ?? returnOwner).Zones.Battlefield.RemoveCard(abilitySource);
-                    returnOwner.Zones.Hand.AddCard(abilitySource);
-                    abilitySource.SetZone(ZoneType.Hand);
+                    await Majik.Core.Primitives.Fx.BounceToHandAsync(abilitySource, ctx).ConfigureAwait(false);
                 }
             });
 

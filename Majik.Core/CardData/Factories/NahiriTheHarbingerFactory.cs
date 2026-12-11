@@ -211,13 +211,7 @@ public static class NahiriTheHarbingerFactory
                     if (target.Zone != ZoneType.Battlefield) return default;
                     if (!IsExileTarget(target)) return default;
 
-                    // Raw-zone, owner-routed exile (same posture as Ugin / Karn).
-                    var holder = target.Controller ?? target.Owner;
-                    holder?.Zones.Battlefield.RemoveCard(target);
-                    var exileOwner = target.Owner ?? owner;
-                    exileOwner.Zones.Exile.AddCard(target);
-                    target.SetZone(ZoneType.Exile);
-                    return default;
+                    return Fx.MoveToExileAsync(target, rc);
                 }),
             },
             targetRequests: new[] { exileRequest }));
@@ -330,9 +324,7 @@ public static class NahiriTheHarbingerFactory
                 else
                 {
                     var holder = permanent.Controller ?? returnOwner;
-                    holder.Zones.Battlefield.RemoveCard(permanent);
-                    returnOwner.Zones.Hand.AddCard(permanent);
-                    permanent.SetZone(ZoneType.Hand);
+                    await Fx.BounceToHandAsync(permanent, rc).ConfigureAwait(false);
                 }
             });
 

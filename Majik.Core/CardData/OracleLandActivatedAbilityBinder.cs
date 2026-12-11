@@ -319,7 +319,7 @@ public static class OracleLandActivatedAbilityBinder
                 // Fabled Passage. The bus-aware overload also publishes the
                 // PermanentSacrificedEvent (CR 701.16a). Idempotent guard kept
                 // for the bus-less shape path where no service mutated zones.
-                SacrificeToOwnersGraveyard(abilitySource);
+                await SacrificeToOwnersGraveyardAsync(abilitySource, ctx).ConfigureAwait(false);
 
                 await BasicLandFetchTappedEffectAsync(ctx.YouOf(controller), untapsWhenFourLands, ctx)
                     .ConfigureAwait(false);
@@ -340,7 +340,7 @@ public static class OracleLandActivatedAbilityBinder
         fetchLand.AddAbility(fetchAbility);
     }
 
-    private static void SacrificeToOwnersGraveyard(Permanent self)
+    private static async ValueTask SacrificeToOwnersGraveyardAsync(Permanent self, ResolutionContext rc)
     {
         // CR 701.16 — sacrifice moves the permanent to its owner's graveyard.
         var ownerOfSelf = self.Owner;
@@ -348,9 +348,7 @@ public static class OracleLandActivatedAbilityBinder
         if (self.Zone != ZoneType.Battlefield) return;
 
         var holder = self.Controller ?? ownerOfSelf;
-        holder.Zones.Battlefield.RemoveCard(self);
-        ownerOfSelf.Zones.Graveyard.AddCard(self);
-        self.SetZone(ZoneType.Graveyard);
+        await Majik.Core.Primitives.Fx.SacrificeAsync(self, rc).ConfigureAwait(false);
     }
 
     private static async ValueTask BasicLandFetchTappedEffectAsync(

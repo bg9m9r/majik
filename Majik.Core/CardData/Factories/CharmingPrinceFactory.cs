@@ -183,7 +183,7 @@ public static class CharmingPrinceFactory
                         break;
 
                     case ModeBlink:
-                        ExecuteBlink(etbTrigger, abilitySource, controller, ResolvingGame.Triggers(ctx, triggers));
+                        await ExecuteBlinkAsync(etbTrigger, abilitySource, controller, ResolvingGame.Triggers(ctx, triggers), ctx).ConfigureAwait(false);
                         break;
                 }
             });
@@ -296,11 +296,11 @@ public static class CharmingPrinceFactory
     /// (CR 608.2b — illegal-at-resolve target → no-op). Same delayed
     /// end-step pattern as <see cref="PheliaExuberantShepherdFactory"/>.
     /// </summary>
-    private static void ExecuteBlink(
+    private static async ValueTask ExecuteBlinkAsync(
         TriggeredAbility trigger,
         Permanent source,
         Player controller,
-        TriggerManager? triggers)
+        TriggerManager? triggers, ResolutionContext rc)
     {
         var chosen = trigger.ChosenTargets;
         if (chosen.Count == 0 || chosen[0].Count == 0) return;
@@ -320,9 +320,7 @@ public static class CharmingPrinceFactory
         var targetOwner = target.Owner!;
 
         // CR 701.21 — Exile. Owner-routed zone moves so LTB events fire.
-        targetOwner.Zones.Battlefield.RemoveCard(target);
-        targetOwner.Zones.Exile.AddCard(target);
-        target.SetZone(ZoneType.Exile);
+        await Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
 
         // CR 603.7 — register a delayed end-step return.
         // Skipped when no TriggerManager is wired (shape-only tests).
@@ -331,7 +329,7 @@ public static class CharmingPrinceFactory
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
         var returnEffect = new Effect(
             $"{CardName}: return exiled creature at next end step (CR 603.7)",
-            () =>
+            async returning =>
             {
                 // CR 111.8 — tokens cease to exist when they leave the
                 // battlefield; defensively skip if the card has already
@@ -341,10 +339,7 @@ public static class CharmingPrinceFactory
                 // "under your control" — return routes through the
                 // controller (caster's) zone. Because "you own" was
                 // enforced at exile time, controller == owner here.
-                targetOwner.Zones.Exile.RemoveCard(abilitySource);
-                targetOwner.Zones.Battlefield.AddCard(abilitySource);
-                abilitySource.SetZone(ZoneType.Battlefield);
-                abilitySource.SetController(controller);
+                await Majik.Core.Services.ZoneService.PutOntoBattlefieldAsync(abilitySource, controller, returning).ConfigureAwait(false);
             });
 
         var delayed = new DelayedTriggeredAbility(

@@ -183,9 +183,7 @@ public static class OtherworldlyJourneyFactory
             return;
         }
         var fromOwner = target.Owner ?? caster;
-        fromOwner.Zones.Battlefield.RemoveCard(target);
-        fromOwner.Zones.Exile.AddCard(target);
-        target.SetZone(ZoneType.Exile);
+        await Majik.Core.Primitives.Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
     }
 
     private static void RegisterDelayedReturn(

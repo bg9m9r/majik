@@ -161,7 +161,6 @@ public static class SolitaryConfinementFactory
 
     private static async ValueTask SacrificeAsync(Permanent card, Player controller, IEventBus? eventBus, ResolutionContext rc)
     {
-        if (eventBus != null) await Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
-        else await Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
+        await Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
     }
 }

@@ -166,10 +166,7 @@ public static class GlintHawkFactory
                         else
                         {
                             var fromController = target.Controller ?? targetOwner;
-                            fromController.Zones.Battlefield.RemoveCard(target);
-                            targetOwner.Zones.Hand.AddCard(target);
-                            target.SetZone(ZoneType.Hand);
-                            target.SetController(targetOwner);
+                            await Fx.BounceToHandAsync(target, rc).ConfigureAwait(false);
                         }
 
                         return; // "unless" cost paid — no sacrifice.
@@ -181,14 +178,7 @@ public static class GlintHawkFactory
                 // (CR 701.15c). Only sacrifice if it's still on the battlefield.
                 if (!rc.SourceIsStillThatPermanent(abilitySource)) return;
 
-                if (eventBusInPlay != null)
-                {
-                    await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
-                }
-                else
-                {
-                    await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
-                }
+                await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
             });
 
         etbTrigger = new TriggeredAbility(

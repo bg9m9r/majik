@@ -151,9 +151,7 @@ public static class GhostlyFlickerFactory
         var targetOwner = target.Owner ?? caster;
 
         // CR 701.21 — Exile via owner-routed zone moves so LTB events fire.
-        targetOwner.Zones.Battlefield.RemoveCard(target);
-        targetOwner.Zones.Exile.AddCard(target);
-        target.SetZone(ZoneType.Exile);
+        await Majik.Core.Primitives.Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
 
         // CR 111.8 — tokens cease to exist when they leave the battlefield;
         // guard defensively so a token blink no-ops rather than resurrecting a

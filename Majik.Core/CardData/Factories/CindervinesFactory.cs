@@ -258,8 +258,6 @@ public static class CindervinesFactory
             return;
         }
 
-        owner.Zones.Battlefield.RemoveCard(card);
-        owner.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
     }
 }

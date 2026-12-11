@@ -6,6 +6,7 @@ using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Majik.Core.Targeting;
@@ -209,10 +210,6 @@ public static class DevourerOfDestinyFactory
             await zones.MoveCardAsync(permCard, ZoneType.Battlefield, ZoneType.Exile, rc).ConfigureAwait(false);
             return;
         }
-        var permController = permCard.Controller ?? permCard.Owner;
-        permController?.Zones.Battlefield.RemoveCard(permCard);
-        var exileOwner = permCard.Owner ?? owner;
-        exileOwner.Zones.Exile.AddCard(permCard);
-        permCard.SetZone(ZoneType.Exile);
+        await Fx.MoveToExileAsync(permCard, rc).ConfigureAwait(false);
     }
 }

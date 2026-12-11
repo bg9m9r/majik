@@ -173,17 +173,12 @@ public static class BoomBustFactory
         {
             new Effect($"{CardName} (Bust): destroy all lands.", async rc =>
             {
-                // Snapshot every battlefield up front — MoveToGraveyard
-                // mutates the source zone in place.
-                foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
-                {
-                    if (pl == null) continue;
-                    var lands = pl.Zones.Battlefield.GetCards()
-                        .OfType<Permanent>()
-                        .Where(p => p.HasType(CardType.Land))
-                        .ToList();
-                    await OracleSpellBinder.MoveToGraveyardAsync(lands.ToList<ICard>(), Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
-                }
+                // CR 608.2c: all lands, whoever controls them, as one event.
+                var lands = ApnapOrdering.PlayersThisTurn(allPlayers).Where(pl => pl != null)
+                    .SelectMany(pl => pl.Zones.Battlefield.GetCards())
+                    .OfType<Permanent>().Where(p => p.HasType(CardType.Land))
+                    .ToList<ICard>();
+                await OracleSpellBinder.MoveToGraveyardAsync(lands, Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
             }),
         };
     }

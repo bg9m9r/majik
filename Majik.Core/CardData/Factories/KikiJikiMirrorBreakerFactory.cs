@@ -210,9 +210,7 @@ public static class KikiJikiMirrorBreakerFactory
                             }
                             else
                             {
-                                controller.Zones.Battlefield.RemoveCard(token);
-                                controller.Zones.Exile.AddCard(token);
-                                token.SetZone(ZoneType.Exile);
+                                await Majik.Core.Primitives.Fx.MoveToExileAsync(token, rc).ConfigureAwait(false);
                             }
                         });
 

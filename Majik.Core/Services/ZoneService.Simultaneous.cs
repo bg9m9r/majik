@@ -24,6 +24,10 @@ public readonly record struct ZoneMove(ICard Card, ZoneType To, Player? Controll
     /// <summary>CR 107.3m. The X announced for the spell that becomes this permanent; null
     /// for every other entry, also a later one of the same card.</summary>
     internal int? CastX { get; init; }
+
+    /// <summary>CR 401.7. Where in its owner's library the card goes: 0 is the top, null the
+    /// bottom. Read only for a move to a library.</summary>
+    internal int? LibraryIndex { get; init; }
 }
 
 /// <summary>
@@ -165,7 +169,9 @@ public partial class ZoneService
         foreach (var named in moves)
         {
             var move = named with { Card = Revealed(named.Card) };
-            if (seen.Add(move.Card) && IntentFor(move, move.Card.Zone) is { } intent) planned.Add(new(intent));
+            if (!seen.Add(move.Card) || IntentFor(move, move.Card.Zone) is not { } intent) continue;
+            planned.Add(move is { To: ZoneType.Library, LibraryIndex: not null, Card.Owner.Zones.Library: Zone library }
+                ? new(intent, (library, move.LibraryIndex)) : new(intent));
         }
         return planned;
     }

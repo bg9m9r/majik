@@ -176,7 +176,7 @@ public static class BrazenBorrowerFactory
                 {
                     new Effect(
                         "Petty Theft: return target nonland permanent an opponent controls to its owner's hand",
-                        () => Resolve(resolved, caster)),
+                        async rc => await ResolveAsync(resolved, caster, rc).ConfigureAwait(false)),
                 };
             });
     }
@@ -187,7 +187,7 @@ public static class BrazenBorrowerFactory
     /// battlefield controlled by an opponent of the caster, else the spell
     /// does nothing.
     /// </summary>
-    private static void Resolve(object resolved, Player caster)
+    private static async ValueTask ResolveAsync(object resolved, Player caster, ResolutionContext rc)
     {
         if (resolved is not Permanent target) return;
         if (target.Zone != ZoneType.Battlefield) return;
@@ -201,9 +201,6 @@ public static class BrazenBorrowerFactory
         if (owner == null) return;
 
         // CR 701.10 — return to owner's hand.
-        controller.Zones.Battlefield.RemoveCard(target);
-        owner.Zones.Hand.AddCard(target);
-        target.SetZone(ZoneType.Hand);
-        target.SetController(owner);
+        await Majik.Core.Primitives.Fx.BounceToHandAsync(target, rc).ConfigureAwait(false);
     }
 }

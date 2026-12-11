@@ -152,10 +152,7 @@ public static class ReflectorMageFactory
                     // Raw fallback: direct zone manipulation (shape tests /
                     // dispatcher path with no ZoneService).
                     var fromController = target.Controller ?? targetOwner;
-                    fromController.Zones.Battlefield.RemoveCard(target);
-                    targetOwner.Zones.Hand.AddCard(target);
-                    target.SetZone(ZoneType.Hand);
-                    target.SetController(targetOwner);
+                    await Majik.Core.Primitives.Fx.BounceToHandAsync(target, rc).ConfigureAwait(false);
                 }
 
                 // CR 601.3 — per-player name restriction. "That player

@@ -126,16 +126,16 @@ public static class PrismaticEndingFactory
                 {
                     new Effect(
                         $"{CardName}: exile target nonland permanent with mv ≤ colors spent",
-                        rc =>
+                        async rc =>
                         {
                             if (raw is not Permanent target)
-                                return ValueTask.CompletedTask;
+                                return;
 
                             // CR 608.2b — resolution-time legality check.
                             if (target.Zone != ZoneType.Battlefield)
-                                return ValueTask.CompletedTask;
+                                return;
                             if (target.HasType(CardType.Land))
-                                return ValueTask.CompletedTask;
+                                return;
 
                             // CR 202.2 — colours of mana spent. Explicit
                             // provider wins (test seam); otherwise read the
@@ -143,20 +143,13 @@ public static class PrismaticEndingFactory
                             var cap = colorsSpentProvider?.Invoke()
                                       ?? SpellTemplates.Templates.Bespoke.ConvergeColorsSpent.From(rc);
                             if (target.ManaCostValue.TotalValue > cap)
-                                return ValueTask.CompletedTask;
+                                return;
 
                             // Exile (CR 701.21). Routed through the owning
                             // player's zones so the permanent's owner-of-
                             // zone bookkeeping stays consistent across
                             // multi-player games (mirrors PathToExile).
-                            var fromOwner = target.Owner;
-                            if (fromOwner != null)
-                            {
-                                fromOwner.Zones.Battlefield.RemoveCard(target);
-                                fromOwner.Zones.Exile.AddCard(target);
-                            }
-                            target.SetZone(ZoneType.Exile);
-                            return ValueTask.CompletedTask;
+                            await Majik.Core.Primitives.Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
                         }),
                 };
             });

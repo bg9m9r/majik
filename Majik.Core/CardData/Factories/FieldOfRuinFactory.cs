@@ -133,7 +133,7 @@ public static class FieldOfRuinFactory
                     && target.Controller != null
                     && !ReferenceEquals(target.Controller, abilitySource.Controller ?? owner))
                 {
-                    DestroyToOwnersGraveyard(target);
+                    await DestroyToOwnersGraveyardAsync(target, ctx).ConfigureAwait(false);
                 }
 
                 // Each-player tutor half (CR 701.19a) — runs unconditionally
@@ -225,14 +225,12 @@ public static class FieldOfRuinFactory
         LibraryShuffle.ShuffleLibrary(player, "Field of Ruin tutor");
     }
 
-    private static void DestroyToOwnersGraveyard(ICard card)
+    private static async ValueTask DestroyToOwnersGraveyardAsync(ICard card, ResolutionContext rc)
     {
         var ownerOfCard = card.Owner;
         if (ownerOfCard == null) return;
 
         var holder = card.Controller ?? ownerOfCard;
-        holder.Zones.Battlefield.RemoveCard(card);
-        ownerOfCard.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
+        await Fx.MoveToGraveyardAsync(card, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
     }
 }

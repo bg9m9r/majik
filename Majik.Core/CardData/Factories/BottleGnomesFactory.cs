@@ -137,7 +137,6 @@ public static class BottleGnomesFactory
     private static async ValueTask SacrificeSelfAsync(Permanent card, Player controller, IEventBus? eventBus, ResolutionContext rc)
     {
         if (card.Zone != ZoneType.Battlefield) return;
-        if (eventBus != null) await Primitives.Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
-        else await Primitives.Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
+        await Primitives.Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
     }
 }

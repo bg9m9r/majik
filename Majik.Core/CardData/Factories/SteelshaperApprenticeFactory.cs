@@ -231,9 +231,7 @@ public sealed class ReturnSelfToHandCost : ICost
         }
         else
         {
-            holder.Zones.Battlefield.RemoveCard(_self);
-            owner.Zones.Hand.AddCard(_self);
-            _self.SetZone(ZoneType.Hand);
+            Majik.Core.Primitives.Fx.BounceToHand(_self);
         }
     }
 }

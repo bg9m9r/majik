@@ -222,8 +222,6 @@ public static class GoblinCratermakerFactory
             return;
         }
 
-        owner.Zones.Battlefield.RemoveCard(cratermaker);
-        owner.Zones.Graveyard.AddCard(cratermaker);
-        cratermaker.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(cratermaker, rc).ConfigureAwait(false);
     }
 }

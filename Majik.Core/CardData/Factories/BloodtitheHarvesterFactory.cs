@@ -139,7 +139,7 @@ public static class BloodtitheHarvesterFactory
         ActivatedAbility? damageAbility = null;
         var damageEffect = new Effect(
             $"{CardName}: sac a Blood + 2 damage to any target",
-            () =>
+            async resolving =>
             {
                 // Inline Blood-sac payment. Pick the first Blood the
                 // controller controls (deterministic v1 — same picker
@@ -153,9 +153,7 @@ public static class BloodtitheHarvesterFactory
 
                 if (blood != null)
                 {
-                    owner.Zones.Battlefield.RemoveCard(blood);
-                    owner.Zones.Graveyard.AddCard(blood);
-                    blood.SetZone(ZoneType.Graveyard);
+                    await Fx.SacrificeAsync(blood, resolving).ConfigureAwait(false);
                 }
 
                 if (damageAbility != null

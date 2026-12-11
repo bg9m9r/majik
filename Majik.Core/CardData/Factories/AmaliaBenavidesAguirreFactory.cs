@@ -134,14 +134,12 @@ public static class AmaliaBenavidesAguirreFactory
                 // each battlefield up front (MoveToGraveyard mutates in place).
                 var players = ctx.Game?.AllPlayers
                     ?? (IReadOnlyList<Player>)new[] { controller };
-                foreach (var pl in ApnapOrdering.PlayersThisTurn(players))
-                {
-                    var others = pl.Zones.Battlefield.GetCards()
-                        .Creatures()
-                        .Where(c => !ReferenceEquals(c, abilitySource))
-                        .ToList();
-                    await Fx.MoveToGraveyardAsync(others.ToList<ICard>(), ZoneMoveReason.Destroy, ctx).ConfigureAwait(false);
-                }
+                var others = ApnapOrdering.PlayersThisTurn(players)
+                    .SelectMany(pl => pl.Zones.Battlefield.GetCards())
+                    .Creatures()
+                    .Where(c => !ReferenceEquals(c, abilitySource))
+                    .ToList<ICard>();
+                await Fx.MoveToGraveyardAsync(others, ZoneMoveReason.Destroy, ctx).ConfigureAwait(false);
             });
 
         var lifegainTrigger = new TriggeredAbility(

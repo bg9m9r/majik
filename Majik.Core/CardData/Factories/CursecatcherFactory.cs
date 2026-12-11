@@ -140,8 +140,7 @@ public static class CursecatcherFactory
                 if (abilitySource.Zone == ZoneType.Battlefield)
                 {
                     var controller = abilitySource.Controller ?? owner;
-                    if (eventBusInPlay != null) await Majik.Core.Primitives.Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
-                    else await Majik.Core.Primitives.Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
+                    await Majik.Core.Primitives.Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
                 }
 
                 // ---- Counter unless pay {1} ----

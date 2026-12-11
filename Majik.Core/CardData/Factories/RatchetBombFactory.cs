@@ -162,16 +162,7 @@ public static class RatchetBombFactory
                 // no-ops there (single publish either way).
                 if (abilitySource.Zone == ZoneType.Battlefield && !ctx.SourceHasLeft(abilitySource))
                 {
-                    if (eventBusInPlay != null)
-                    {
-                        await Fx.SacrificeAsync(abilitySource, ctx).ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        owner.Zones.Battlefield.RemoveCard(abilitySource);
-                        owner.Zones.Graveyard.AddCard(abilitySource);
-                        abilitySource.SetZone(ZoneType.Graveyard);
-                    }
+                    await Fx.SacrificeAsync(abilitySource, ctx).ConfigureAwait(false);
                 }
 
                 // "Each nonland permanent" — across every player's battlefield,
@@ -179,6 +170,7 @@ public static class RatchetBombFactory
                 var players = ctx.Game?.AllPlayers
                     ?? (IReadOnlyList<Player>)new[] { owner };
 
+                var leaving = new List<ICard>();
                 foreach (var p in ApnapOrdering.PlayersThisTurn(players))
                 {
                     // Snapshot — we mutate the battlefield list inside the
@@ -197,11 +189,10 @@ public static class RatchetBombFactory
                         // shape-only tests with untyped controllers still
                         // surface the destruction visibly.
                         var victimOwner = v.Owner ?? p;
-                        p.Zones.Battlefield.RemoveCard(v);
-                        victimOwner.Zones.Graveyard.AddCard(v);
-                        v.SetZone(ZoneType.Graveyard);
+                        leaving.Add(v);
                     }
                 }
+                await Fx.MoveToGraveyardAsync(leaving, ZoneMoveReason.Destroy, ctx).ConfigureAwait(false);
             });
 
         bomb.AddAbility(new ActivatedAbility(

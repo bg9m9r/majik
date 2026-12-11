@@ -744,7 +744,7 @@ public static class TokenFactory
             controller: controller,
             manaGenerated: Majik.Core.ValueObjects.ManaCost.Parse("C"),
             canActivateCheck: ManaRead.Cost(() => abilitySource.Zone == ZoneType.Battlefield),
-            additionalCostPayer: _ => SacrificeToken(abilitySource),
+            additionalCostPayer: _ => ManaAbilityCosts.SacrificeSource(abilitySource),
             tapsAsCost: false) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
 
         // CR 111.1-2 — a token is put onto the battlefield from no zone (#3933).
@@ -767,18 +767,6 @@ public static class TokenFactory
     {
         var multiplier = TreasureManaModifierStaticAbility.OnBattlefield(battlefield);
         return ManaCost.Parse(string.Concat(Enumerable.Repeat($"{{{pip}}}", multiplier)));
-    }
-
-    /// <summary>
-    /// CR 701.21 — a sacrifice-cost mana ability's payment (Treasure, Eldrazi
-    /// Spawn / Scion), through the one cost-sacrifice helper. A no-op when the
-    /// permanent has already left (the activation check should prevent it).
-    /// </summary>
-    internal static void SacrificeToken(Permanent permanent)
-    {
-        if (permanent.Zone != ZoneType.Battlefield) return;
-        if ((permanent.Controller ?? permanent.Owner) is not { } controller) return;
-        SacrificeCostHelper.Sacrifice(controller, permanent);
     }
 
     /// <summary>The abilities of a predefined token, bound to
@@ -813,7 +801,7 @@ public static class TokenFactory
             controller: controller,
             manaGenerator: ManaRead.Battlefield(source, cards => BuildTreasureMana(pip, cards)),
             canActivateCheck: ManaRead.Cost(() => !source.IsTapped && source.Zone == ZoneType.Battlefield),
-            additionalCostPayer: _ => SacrificeToken(source))
+            additionalCostPayer: _ => ManaAbilityCosts.SacrificeSource(source))
         {
             CostSacrificesOrDiscards = true,
             CostSacrificesOnlyItsSource = true,
@@ -829,7 +817,7 @@ public static class TokenFactory
             controller: controller,
             manaGenerated: ManaCost.Parse(pip),
             canActivateCheck: ManaRead.Cost(() => source.Zone == ZoneType.Battlefield),
-            additionalCostPayer: _ => SacrificeToken(source),
+            additionalCostPayer: _ => ManaAbilityCosts.SacrificeSource(source),
             tapsAsCost: false)
         {
             CostSacrificesOrDiscards = true,

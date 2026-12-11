@@ -299,8 +299,7 @@ public static class MausoleumWandererFactory
         // fires crediting the controller; bus-less = move only.
         if (card.Zone != ZoneType.Battlefield) return;
         var controller = card.Controller ?? owner;
-        if (eventBus != null) await Majik.Core.Primitives.Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
-        else await Majik.Core.Primitives.Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
+        await Majik.Core.Primitives.Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
     }
 
     private static ISpell? ResolveTargetSpell(ResolutionContext ctx)

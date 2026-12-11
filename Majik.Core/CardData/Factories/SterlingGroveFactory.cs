@@ -183,9 +183,7 @@ public static class SterlingGroveFactory
         }
 
         var holder = self.Controller ?? ownerOfSelf;
-        holder.Zones.Battlefield.RemoveCard(self);
-        ownerOfSelf.Zones.Graveyard.AddCard(self);
-        self.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(self, rc).ConfigureAwait(false);
     }
 
     /// <summary>

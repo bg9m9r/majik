@@ -5,6 +5,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
@@ -141,9 +142,9 @@ public static class PheliaExuberantShepherdFactory
         TriggeredAbility? attackTrigger = null;
         var attackCondition = Triggers.OnAttackSelf(card);
 
-        var attackEffect = Effect.WithContext(
+        var attackEffect = new Effect(
             $"{CardName}: exile another target nonland permanent; return at next end step",
-            rc =>
+            async rc =>
             {
                 var triggersInPlay = ResolvingGame.Triggers(rc, triggers);
                 if (attackTrigger == null) return;
@@ -161,24 +162,9 @@ public static class PheliaExuberantShepherdFactory
                 // owner might differ from the attack-trigger controller
                 // when the exiled permanent belongs to an opponent).
                 var targetOwner = target.Owner;
-                var targetController = target.Controller ?? targetOwner;
                 if (targetOwner == null) return;
 
-                // Remove from whichever battlefield zone currently holds
-                // it. Some test setups stash the permanent directly under
-                // the owner's battlefield even when controlled by someone
-                // else; controller-side removal is the canonical path.
-                if (targetController != null
-                    && targetController.Zones.Battlefield.GetCards().Contains(target))
-                {
-                    targetController.Zones.Battlefield.RemoveCard(target);
-                }
-                else
-                {
-                    targetOwner.Zones.Battlefield.RemoveCard(target);
-                }
-                targetOwner.Zones.Exile.AddCard(target);
-                target.SetZone(ZoneType.Exile);
+                await Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
 
                 // CR 603.7 — register a delayed end-step return rider.
                 // Skipped when no TriggerManager is wired (same posture

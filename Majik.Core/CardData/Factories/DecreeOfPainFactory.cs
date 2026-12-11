@@ -230,12 +230,8 @@ public static class DecreeOfPainFactory
 
                     // Destroy with no-regen rider (CR 701.15 — indestructible
                     // still cancels per CR 702.12b; regen shield is bypassed).
-                    foreach (var (creature, _) in pairs)
-                    {
-                        await OracleSpellBinder.MoveToGraveyardAsync(
-                            creature,
-                            Majik.Core.Zones.ZoneMoveReason.DestroyNoRegeneration, rc).ConfigureAwait(false);
-                    }
+                    await OracleSpellBinder.MoveToGraveyardAsync(
+                        pairs.Select(pair => pair.creature).ToList<ICard>(), Majik.Core.Zones.ZoneMoveReason.DestroyNoRegeneration, rc).ConfigureAwait(false);
 
                     // Per-kill discard. Only count creatures that
                     // actually moved to the graveyard — indestructible

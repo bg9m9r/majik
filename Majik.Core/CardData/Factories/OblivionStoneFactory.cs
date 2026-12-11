@@ -189,16 +189,7 @@ public static class OblivionStoneFactory
                 // so this no-ops there (single publish either way).
                 if (abilitySource.Zone == ZoneType.Battlefield)
                 {
-                    if (eventBusInPlay != null)
-                    {
-                        await Fx.SacrificeAsync(abilitySource, ctx).ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        owner.Zones.Battlefield.RemoveCard(abilitySource);
-                        owner.Zones.Graveyard.AddCard(abilitySource);
-                        abilitySource.SetZone(ZoneType.Graveyard);
-                    }
+                    await Fx.SacrificeAsync(abilitySource, ctx).ConfigureAwait(false);
                 }
 
                 // "Each nonland permanent" — across every player's battlefield,
@@ -207,6 +198,7 @@ public static class OblivionStoneFactory
                     ?? (IReadOnlyList<Player>)new[] { owner };
 
                 // Destroy pass — collect victims first, then mutate.
+                var leaving = new List<ICard>();
                 foreach (var p in ApnapOrdering.PlayersThisTurn(players))
                 {
                     var victims = p.Zones.Battlefield.GetCards()
@@ -218,11 +210,10 @@ public static class OblivionStoneFactory
                     foreach (var v in victims)
                     {
                         var victimOwner = v.Owner ?? p;
-                        p.Zones.Battlefield.RemoveCard(v);
-                        victimOwner.Zones.Graveyard.AddCard(v);
-                        v.SetZone(ZoneType.Graveyard);
+                        leaving.Add(v);
                     }
                 }
+                await Fx.MoveToGraveyardAsync(leaving, ZoneMoveReason.Destroy, ctx).ConfigureAwait(false);
 
                 // Counter-clear pass — every permanent on every scanned
                 // battlefield drops its Fate counters.

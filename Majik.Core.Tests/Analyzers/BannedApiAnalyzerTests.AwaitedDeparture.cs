@@ -24,6 +24,11 @@ public sealed partial class BannedApiAnalyzerTests
             }
         }
         namespace Majik.Core.Costs { interface IAdditionalCost { } }
+        namespace Majik.Core.Zones
+        {
+            interface IZone { bool RemoveCard(object card); }
+            class ZoneManager { public IZone Battlefield => null!; public IZone Hand => null!; }
+        }
 
         """;
 
@@ -38,9 +43,12 @@ public sealed partial class BannedApiAnalyzerTests
     [InlineData("System.Action<object> leave = Fx.Sacrifice;", 1)]
     [InlineData("System.Action leave = () => Fx.Sacrifice(c);", 1)]
     [InlineData("Fx.SacrificeAsync(c);", 0)]
+    [InlineData("z.Battlefield.RemoveCard(c);", 1)]
+    [InlineData("var held = z.Battlefield; held.RemoveCard(c);", 1)]
+    [InlineData("z.Hand.RemoveCard(c);", 0)]
     public async Task ASynchronousDeparture_IsRefused(string call, int count)
     {
-        var source = DepartureProbe + $"class D {{ void Test(Service s, object c, Z from) {{ {call} }} }}";
+        var source = DepartureProbe + $"class D {{ void Test(Service s, object c, Z from, Majik.Core.Zones.ZoneManager z) {{ {call} }} }}";
         (await Run(source)).Count(d => d.Id == AwaitedDepartureAnalyzer.Id).Should().Be(count);
     }
 

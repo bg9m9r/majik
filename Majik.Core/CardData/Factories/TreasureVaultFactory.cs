@@ -121,9 +121,9 @@ public static class TreasureVaultFactory
         // engine level, so the effect moves the land to the graveyard so
         // visible state matches), then mint X Treasures.
         // ----------------------------------------------------------------
-        var mintEffect = Effect.WithContext(
+        var mintEffect = new Effect(
             $"{CardName}: create X Treasure tokens ({{X}}{{X}}, {{T}}, Sacrifice)",
-            rc =>
+            async rc =>
             {
                 var controller = abilitySource.Controller ?? owner;
                 var x = rc.ChosenX ?? 0;
@@ -135,9 +135,7 @@ public static class TreasureVaultFactory
                 // activated, before it resolves).
                 if (abilitySource.Zone == ZoneType.Battlefield)
                 {
-                    owner.Zones.Battlefield.RemoveCard(abilitySource);
-                    owner.Zones.Graveyard.AddCard(abilitySource);
-                    abilitySource.SetZone(ZoneType.Graveyard);
+                    await Majik.Core.Primitives.Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
                 }
 
                 // CR 111.10 — each Treasure is a colourless artifact token

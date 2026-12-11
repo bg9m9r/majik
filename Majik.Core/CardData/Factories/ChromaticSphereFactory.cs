@@ -122,18 +122,7 @@ public static class ChromaticSphereFactory
     /// </summary>
     private static void SacrificeAndCantrip(Permanent sphere, Player owner)
     {
-        // CR 701.16 — sacrifice: controller moves the sphere from the
-        // battlefield to its owner's graveyard. Idempotent (the
-        // canActivateCheck gate makes a second entry unreachable in
-        // practice; the guard is belt-and-braces against a sibling
-        // colour-ability re-entry within the same step).
-        if (sphere.Zone == ZoneType.Battlefield)
-        {
-            var controller = sphere.Controller ?? owner;
-            controller.Zones.Battlefield.RemoveCard(sphere);
-            owner.Zones.Graveyard.AddCard(sphere);
-            sphere.SetZone(ZoneType.Graveyard);
-        }
+        ManaAbilityCosts.SacrificeSource(sphere);
 
         // CR 605.3 — the cantrip resolves with the mana ability (no stack).
         Fx.DrawCards(owner, 1);

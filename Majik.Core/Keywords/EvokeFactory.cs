@@ -33,7 +33,7 @@ public static class EvokeFactory
         var condition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, source) && e.ToZone == ZoneType.Battlefield);
 
-        var effect = Effect.WithContext("Evoke — sacrifice (CR 702.74b)", ctx =>
+        var effect = new Effect("Evoke — sacrifice (CR 702.74b)", async ctx =>
         {
             // CR 400.7 — "sacrifice it" is the permanent that entered: one that has
             // left is not sacrificed, also when it is back (a blink in response).
@@ -43,9 +43,7 @@ public static class EvokeFactory
             if (owner == null) return;
 
             // CR 701.16 — sacrifice: move to owner's graveyard.
-            owner.Zones.Battlefield.RemoveCard(source);
-            owner.Zones.Graveyard.AddCard(source);
-            source.SetZone(ZoneType.Graveyard);
+            await Majik.Core.Primitives.Fx.SacrificeAsync(source, ctx).ConfigureAwait(false);
         });
 
         return new TriggeredAbility(

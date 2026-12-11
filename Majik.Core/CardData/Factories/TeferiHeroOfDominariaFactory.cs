@@ -242,22 +242,17 @@ public static class TeferiHeroOfDominariaFactory
             {
                 Fx.Inline(
                     "Put target nonland permanent into its owner's library third from the top",
-                    rc =>
+                    async rc =>
                     {
                         var target = (rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
                             ? rc.ChosenTargets[0][0] as Permanent
                             : null);
-                        if (target == null) return default;
-                        if (target.HasType(CardType.Land)) return default; // "nonland permanent"
-                        if (target.Zone != ZoneType.Battlefield) return default;
-
-                        var holder = target.Controller ?? target.Owner;
-                        holder?.Zones.Battlefield.RemoveCard(target);
+                        if (target == null) return;
+                        if (target.HasType(CardType.Land)) return; // "nonland permanent"
+                        if (target.Zone != ZoneType.Battlefield) return;
 
                         // "its owner's library" (CR 401). Insert third from the top.
-                        var libOwner = target.Owner ?? owner;
-                        libOwner.Zones.Library.InsertCardAt(Minus3LibraryIndex, target);
-                        return default;
+                        await Fx.MoveToLibraryAsync(target, rc, Minus3LibraryIndex).ConfigureAwait(false);
                     }),
             },
             targetRequests: new[] { nonlandRequest }));

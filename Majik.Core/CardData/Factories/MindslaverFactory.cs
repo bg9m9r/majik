@@ -124,16 +124,7 @@ public static class MindslaverFactory
                 // moved the slaver, so this no-ops (single publish either way).
                 if (abilitySource.Zone == ZoneType.Battlefield)
                 {
-                    if (eventBusInPlay != null)
-                    {
-                        await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        owner.Zones.Battlefield.RemoveCard(abilitySource);
-                        owner.Zones.Graveyard.AddCard(abilitySource);
-                        abilitySource.SetZone(ZoneType.Graveyard);
-                    }
+                    await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
                 }
 
                 // Resolve target.

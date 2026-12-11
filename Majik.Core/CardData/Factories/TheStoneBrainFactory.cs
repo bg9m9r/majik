@@ -105,7 +105,7 @@ public static class TheStoneBrainFactory
             async rc =>
             {
                 var controller = abilitySource.Controller ?? owner;
-                ExileSelf(abilitySource, owner);
+                await ExileSelfAsync(abilitySource, owner, rc).ConfigureAwait(false);
                 if (rc.ChosenTargets.Count == 0 || rc.ChosenTargets[0].Count == 0
                     || rc.ChosenTargets[0][0] is not Player targetOpponent) return;
                 var chosenName = await CardNameChoice.AskAsync(rc, controller, nonlandOnly: false, CardName).ConfigureAwait(false);
@@ -183,12 +183,10 @@ public static class TheStoneBrainFactory
     /// Exile The Stone Brain itself (cost portion). Battlefield → owner's
     /// exile. Idempotent — same posture as Renegade Map's SacrificeSelf.
     /// </summary>
-    private static void ExileSelf(Permanent brain, Player owner)
+    private static async ValueTask ExileSelfAsync(Permanent brain, Player owner, ResolutionContext rc)
     {
         if (brain.Zone != ZoneType.Battlefield) return;
         var holder = brain.Controller ?? owner;
-        holder.Zones.Battlefield.RemoveCard(brain);
-        owner.Zones.Exile.AddCard(brain);
-        brain.SetZone(ZoneType.Exile);
+        await Fx.MoveToExileAsync(brain, rc).ConfigureAwait(false);
     }
 }

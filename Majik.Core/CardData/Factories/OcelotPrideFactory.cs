@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Tokens;
@@ -232,13 +233,7 @@ public static class OcelotPrideFactory
         }
         else
         {
-            var currentController = card.Controller;
-            if (currentController != null)
-            {
-                currentController.Zones.Battlefield.RemoveCard(card);
-            }
-            owner.Zones.Exile.AddCard(card);
-            card.SetZone(ZoneType.Exile);
+            await Fx.MoveToExileAsync(card, rc).ConfigureAwait(false);
 
             owner.Zones.Exile.RemoveCard(card);
             owner.Zones.Battlefield.AddCard(card);

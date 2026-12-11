@@ -279,9 +279,7 @@ public static class ReflectionOfKikiJikiFactory
         }
         else
         {
-            controller.Zones.Battlefield.RemoveCard(token);
-            controller.Zones.Graveyard.AddCard(token);
-            token.SetZone(ZoneType.Graveyard);
+            await Majik.Core.Primitives.Fx.SacrificeAsync(token, rc).ConfigureAwait(false);
         }
     }
 }

@@ -217,9 +217,7 @@ public static class HellsparkElementalFactory
         }
         else
         {
-            bfPlayer.Zones.Battlefield.RemoveCard(card);
-            graveyardOwner.Zones.Graveyard.AddCard(card);
-            card.SetZone(ZoneType.Graveyard);
+            await Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
         }
     }
 }

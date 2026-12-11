@@ -248,9 +248,7 @@ public static class CodexShredderFactory
             return;
         }
 
-        controller.Zones.Battlefield.RemoveCard(card);
-        owner.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
+        await Majik.Core.Primitives.Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
     }
 
     /// <summary>

@@ -8,7 +8,6 @@ loop	CardData/Factories/BurnishedHartFactory.cs	1
 loop	CardData/Factories/CollectedCompanyFactory.cs	1
 loop	CardData/Factories/FallenShinobiFactory.cs	1
 loop	CardData/Factories/GenesisWaveFactory.cs	2
-loop	CardData/Factories/GoldhoundFactory.cs	1
 loop	CardData/Factories/LifeFromTheLoamFactory.cs	1
 loop	CardData/Factories/MuxusGoblinGrandeeFactory.cs	1
 loop	CardData/Factories/OblivionSowerFactory.cs	2

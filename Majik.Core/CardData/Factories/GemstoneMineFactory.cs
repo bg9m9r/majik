@@ -132,15 +132,6 @@ public static class GemstoneMineFactory
         // "If there are no mining counters on this land, sacrifice it."
         if (land.Counters.Count(CounterType.Mining) > 0) return;
 
-        if (land.Zone != ZoneType.Battlefield) return;
-
-        // CR 701.16 — sacrifice: controller's battlefield → owner's
-        // graveyard (same inline-move posture as Chromatic Star / Lotus
-        // Petal; the engine's generic sacrifice path is a no-op stub).
-        var controller = land.Controller ?? owner;
-        var graveyardOwner = land.Owner ?? owner;
-        controller.Zones.Battlefield.RemoveCard(land);
-        graveyardOwner.Zones.Graveyard.AddCard(land);
-        land.SetZone(ZoneType.Graveyard);
+        ManaAbilityCosts.SacrificeSource(land);
     }
 }

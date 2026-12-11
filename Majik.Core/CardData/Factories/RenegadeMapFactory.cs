@@ -156,9 +156,7 @@ public static class RenegadeMapFactory
         }
 
         var controller = map.Controller ?? owner;
-        controller.Zones.Battlefield.RemoveCard(map);
-        owner.Zones.Graveyard.AddCard(map);
-        map.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(map, rc).ConfigureAwait(false);
     }
 
     /// <summary>

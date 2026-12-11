@@ -42,9 +42,9 @@ internal static class ControlSpellFactory
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
-            return new IEffect[] { new Effect("bounce", () =>
+            return new IEffect[] { new Effect("bounce", async rc =>
             {
-                if (target is ICard card) ReturnToOwnersHand(card);
+                if (target is ICard card) await Majik.Core.Primitives.Fx.BounceToHandAsync(card, rc).ConfigureAwait(false);
             }) };
         });
 
@@ -75,20 +75,4 @@ internal static class ControlSpellFactory
                     effects.Register(ControlEffects.Gain(perm, you));
             }) };
         });
-
-    private static void ReturnToOwnersHand(ICard card)
-    {
-        var owner = card.Owner;
-        if (owner != null)
-        {
-            if (card.Zone == ZoneType.Battlefield)
-                owner.Zones.Battlefield.RemoveCard(card);
-            else if (card.Zone == ZoneType.Graveyard)
-                owner.Zones.Graveyard.RemoveCard(card);
-            else if (card.Zone == ZoneType.Exile)
-                owner.Zones.Exile.RemoveCard(card);
-            owner.Zones.Hand.AddCard(card);
-        }
-        card.SetZone(ZoneType.Hand);
-    }
 }

@@ -236,9 +236,7 @@ public static class SwordOfHearthAndHomeFactory
         }
         else
         {
-            controller.Zones.Battlefield.RemoveCard(target);
-            owner.Zones.Exile.AddCard(target);
-            target.SetZone(ZoneType.Exile);
+            await Majik.Core.Primitives.Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
         }
 
         // Return half — under its owner's control (Sword's controller

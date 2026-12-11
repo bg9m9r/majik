@@ -200,9 +200,7 @@ public static class FestivalOfEmbersFactory
             return;
         }
 
-        owner.Zones.Battlefield.RemoveCard(festival);
-        owner.Zones.Graveyard.AddCard(festival);
-        festival.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(festival, rc).ConfigureAwait(false);
     }
 }
 

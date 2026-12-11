@@ -150,9 +150,7 @@ public static class ArmillarySphereFactory
         }
 
         var controller = sphere.Controller ?? owner;
-        controller.Zones.Battlefield.RemoveCard(sphere);
-        owner.Zones.Graveyard.AddCard(sphere);
-        sphere.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(sphere, rc).ConfigureAwait(false);
     }
 
     /// <summary>

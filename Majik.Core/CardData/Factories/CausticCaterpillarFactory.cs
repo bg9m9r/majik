@@ -221,7 +221,6 @@ public static class CausticCaterpillarFactory
     {
         if (card.Zone != ZoneType.Battlefield) return;
         var controller = card.Controller ?? owner;
-        if (eventBus != null) await Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
-        else await Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
+        await Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
     }
 }

@@ -2877,16 +2877,7 @@ public static class OracleActivatedAbilityBinder
                             if (token.Zone != ZoneType.Battlefield) return;
                             var holder = token.Controller ?? liveController;
                             if (!holder.Zones.Battlefield.GetCards().Contains(token)) return;
-                            var sacZones = ZoneServiceRegistry.Get(holder);
-                            if (sacZones != null)
-                            {
-                                await sacZones.MoveCardAsync(token, ZoneType.Battlefield, ZoneType.Graveyard, rc, holder).ConfigureAwait(false);
-                            }
-                            else
-                            {
-                                holder.Zones.Battlefield.RemoveCard(token);
-                                token.SetZone(ZoneType.Graveyard);
-                            }
+                            await Fx.SacrificeAsync(token, rc).ConfigureAwait(false);
                         });
 
                     var delayed = new DelayedTriggeredAbility(

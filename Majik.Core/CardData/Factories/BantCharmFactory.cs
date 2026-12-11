@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Spells;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
@@ -208,7 +209,7 @@ public static class BantCharmFactory
     private static IEffect BuildBottomCreatureEffect(
         ChosenSpellParams p,
         Func<object, object> resolver) =>
-        new Effect($"{CardName} — put target creature on the bottom of its owner's library", () =>
+        new Effect($"{CardName} — put target creature on the bottom of its owner's library", async rc =>
         {
             if (p.Targets.Count <= ModeBottomCreature) return;
             var slot = p.Targets[ModeBottomCreature];
@@ -221,15 +222,8 @@ public static class BantCharmFactory
 
             // CR 109.5 — "its owner's library" (NOT the controller's). The
             // creature leaves the battlefield and is placed on the bottom of
-            // its owner's library. The engine keys the battlefield zone by
-            // owner (see OracleSpellBinder.MoveToGraveyard), so we remove from
-            // the owner's battlefield. Library index 0 is the top, so AddCard
-            // (which appends) lands it on the bottom — same ordering contract
-            // as ScryAction's ToBottom branch.
-            var owner = target.Owner;
-            if (owner == null) return;
-            owner.Zones.Battlefield.RemoveCard(target);
-            owner.Zones.Library.AddCard(target);
+            // its owner's library.
+            await Fx.MoveToLibraryAsync(target, rc).ConfigureAwait(false);
         });
 
     private static IEffect BuildCounterInstantEffect(

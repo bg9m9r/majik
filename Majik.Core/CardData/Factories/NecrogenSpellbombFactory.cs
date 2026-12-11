@@ -115,7 +115,7 @@ public static class NecrogenSpellbombFactory
         ActivatedAbility? discardAbility = null;
         var discardEffect = new Effect(
             "Necrogen Spellbomb: target player discards a card + sac self",
-            () =>
+            async rc =>
             {
                 if (discardAbility != null
                     && discardAbility.ChosenTargets.Count > 0
@@ -125,7 +125,7 @@ public static class NecrogenSpellbombFactory
                     DiscardOneCard(victim);
                 }
 
-                SacrificeSelf(abilitySource, owner);
+                await SacrificeSelfAsync(abilitySource, owner, rc).ConfigureAwait(false);
             });
 
         discardAbility = new ActivatedAbility(
@@ -149,9 +149,9 @@ public static class NecrogenSpellbombFactory
         // ----------------------------------------------------------------
         var drawEffect = new Effect(
             "Necrogen Spellbomb: draw a card + sac self",
-            () =>
+            async rc =>
             {
-                SacrificeSelf(abilitySource, owner);
+                await SacrificeSelfAsync(abilitySource, owner, rc).ConfigureAwait(false);
 
                 Fx.DrawCards(owner, 1);
             });
@@ -193,11 +193,9 @@ public static class NecrogenSpellbombFactory
     /// sacrificed). Mirrors <see cref="AetherSpellbombFactory"/> — the
     /// generic <see cref="AdditionalCost.Pay"/> sacrifice path is a stub.
     /// </summary>
-    private static void SacrificeSelf(Permanent spellbomb, Player owner)
+    private static async ValueTask SacrificeSelfAsync(Permanent spellbomb, Player owner, ResolutionContext rc)
     {
         if (spellbomb.Zone != ZoneType.Battlefield) return;
-        owner.Zones.Battlefield.RemoveCard(spellbomb);
-        owner.Zones.Graveyard.AddCard(spellbomb);
-        spellbomb.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(spellbomb, rc).ConfigureAwait(false);
     }
 }

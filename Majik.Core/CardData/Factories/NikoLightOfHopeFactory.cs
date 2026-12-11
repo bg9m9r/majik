@@ -277,9 +277,7 @@ public static class NikoLightOfHopeFactory
         }
         else
         {
-            target.Controller?.Zones.Battlefield.RemoveCard(target);
-            targetOwner.Zones.Exile.AddCard(target);
-            target.SetZone(ZoneType.Exile);
+            await Fx.MoveToExileAsync(target, resolving).ConfigureAwait(false);
         }
 
         // CR 603.7 — register the delayed end-step return. Skipped when no

@@ -198,8 +198,6 @@ public static class SealOfCleansingFactory
             return;
         }
 
-        owner.Zones.Battlefield.RemoveCard(seal);
-        owner.Zones.Graveyard.AddCard(seal);
-        seal.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(seal, rc).ConfigureAwait(false);
     }
 }

@@ -175,14 +175,7 @@ public static class KroxaTitanFactory
                 // through Fx.Sacrifice(perm, player, bus) so a
                 // PermanentSacrificedEvent fires (CR 701.16a) crediting the
                 // controller as the sacrificing player.
-                if (eventBusInPlay != null)
-                {
-                    await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
-                }
-                else
-                {
-                    await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
-                }
+                await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
             });
 
         var sacTrigger = new TriggeredAbility(

@@ -135,8 +135,7 @@ public static class GlenElendraArchmageFactory
                 if (abilitySource.Zone == ZoneType.Battlefield)
                 {
                     var controller = abilitySource.Controller ?? owner;
-                    if (eventBusInPlay != null) await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
-                    else await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
+                    await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
                 }
 
                 // ---- Counter target noncreature spell ----

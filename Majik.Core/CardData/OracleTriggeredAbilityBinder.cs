@@ -683,9 +683,7 @@ public static class OracleTriggeredAbilityBinder
                     var ownerOfSelf = self.Owner;
                     if (ownerOfSelf == null) return;
                     var holder = self.Controller ?? ownerOfSelf;
-                    holder.Zones.Battlefield.RemoveCard(self);
-                    ownerOfSelf.Zones.Graveyard.AddCard(self);
-                    self.SetZone(ZoneType.Graveyard);
+                    await Fx.SacrificeAsync(self, fxCtx).ConfigureAwait(false);
 
                     // Search the controller's library for a colorless creature
                     // (CR 302 / CR 105). Agent picks; deterministic fallback is
@@ -766,9 +764,9 @@ public static class OracleTriggeredAbilityBinder
             // At trigger time "you" is the source's controller (CR 603.3a).
             bool ControllerHasNoArtifacts() => HasNoArtifacts(gvSelf.Controller!);
 
-            var sacEffect = Effect.WithContext(
+            var sacEffect = new Effect(
                 "~: sacrifice if you control no artifacts at end step",
-                ctx =>
+                async ctx =>
                 {
                     // CR 603.4 — re-check the intervening-if at resolution, for
                     // the controller of the resolving ability (CR 109.5).
@@ -779,9 +777,7 @@ public static class OracleTriggeredAbilityBinder
                     if (!ReferenceEquals(gvSelf.Controller, you)) return;
                     var holder = you;
                     var graveyardOwner = gvSelf.Owner!;
-                    holder.Zones.Battlefield.RemoveCard(gvSelf);
-                    graveyardOwner.Zones.Graveyard.AddCard(gvSelf);
-                    gvSelf.SetZone(ZoneType.Graveyard);
+                    await Fx.SacrificeAsync(gvSelf, ctx).ConfigureAwait(false);
                 });
 
             yield return new TriggeredAbility(
@@ -1382,9 +1378,7 @@ public static class OracleTriggeredAbilityBinder
                 var owner = sacSelf.Owner;
                 if (owner == null) return;
                 var holder = sacSelf.Controller ?? owner;
-                holder.Zones.Battlefield.RemoveCard(sacSelf);
-                owner.Zones.Graveyard.AddCard(sacSelf);
-                sacSelf.SetZone(ZoneType.Graveyard);
+                await Fx.SacrificeAsync(sacSelf, ctx).ConfigureAwait(false);
             });
         }
 

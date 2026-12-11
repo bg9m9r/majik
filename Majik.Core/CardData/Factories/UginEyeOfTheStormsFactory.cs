@@ -283,23 +283,13 @@ public static class UginEyeOfTheStormsFactory
     {
         return Fx.Inline(
             $"{CardName}: exile up to one target coloured permanent (CR 701.21)",
-            () =>
+            rc =>
             {
                 var candidates = resolver?.Invoke();
-                if (candidates == null) return;
-                foreach (var c in candidates)
-                {
-                    if (c == null) continue;
-                    if (c.Zone != ZoneType.Battlefield) continue;
-                    if (CardColors.GetColors(c).Count == 0) continue;
-
-                    var holder = c.Controller ?? c.Owner;
-                    holder?.Zones.Battlefield.RemoveCard(c);
-                    var exileOwner = c.Owner ?? ugin.Owner;
-                    exileOwner?.Zones.Exile.AddCard(c);
-                    c.SetZone(ZoneType.Exile);
-                    return; // "up to one target" — a single permanent.
-                }
+                if (candidates == null) return default;
+                // "up to one target": a single permanent.
+                var chosen = candidates.FirstOrDefault(c => c is { Zone: ZoneType.Battlefield } && CardColors.GetColors(c).Count > 0);
+                return chosen is null ? default : Fx.MoveToExileAsync(chosen, rc);
             });
     }
 }

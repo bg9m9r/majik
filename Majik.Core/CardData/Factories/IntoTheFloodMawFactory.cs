@@ -223,10 +223,7 @@ public static class IntoTheFloodMawFactory
         }
         else
         {
-            controller.Zones.Battlefield.RemoveCard(target);
-            targetOwner.Zones.Hand.AddCard(target);
-            target.SetZone(ZoneType.Hand);
-            target.SetController(targetOwner);
+            await Fx.BounceToHandAsync(target, rc).ConfigureAwait(false);
         }
         // CR 111.7 / SBA 704.5d — if the target was a token, it briefly
         // exists in its owner's Hand and is then removed from that zone

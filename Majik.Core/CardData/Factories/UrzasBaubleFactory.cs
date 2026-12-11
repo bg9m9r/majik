@@ -107,9 +107,9 @@ public static class UrzasBaubleFactory
         bauble.SetOwner(owner);
         bauble.SetController(owner);
 
-        var effect = Effect.WithContext(
+        var effect = new Effect(
             $"{CardName}: look at random hand card, register upkeep draw",
-            rc =>
+            async rc =>
             {
                 var triggerManagerInPlay = ResolvingGame.Triggers(rc, triggerManager);
                 // ----------------------------------------------------------
@@ -133,9 +133,7 @@ public static class UrzasBaubleFactory
                 // ----------------------------------------------------------
                 if (abilitySource.Zone == ZoneType.Battlefield)
                 {
-                    owner.Zones.Battlefield.RemoveCard(abilitySource);
-                    owner.Zones.Graveyard.AddCard(abilitySource);
-                    abilitySource.SetZone(ZoneType.Graveyard);
+                    await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
                 }
 
                 // ----------------------------------------------------------

@@ -162,17 +162,7 @@ public static class UginTheSpiritDragonFactory
                         }
                     }
 
-                    foreach (var c in toExile)
-                    {
-                        if (c.Zone != ZoneType.Battlefield) continue;
-                        var holder = c.Controller ?? c.Owner;
-                        holder?.Zones.Battlefield.RemoveCard(c);
-                        var exileOwner = c.Owner ?? owner;
-                        exileOwner.Zones.Exile.AddCard(c);
-                        c.SetZone(ZoneType.Exile);
-                    }
-
-                    return default;
+                    return Fx.MoveToExileAsync(toExile, rc);
                 }),
             }) { RemovesVariableLoyalty = true });
 

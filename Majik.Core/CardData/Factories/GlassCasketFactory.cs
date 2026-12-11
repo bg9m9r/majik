@@ -74,9 +74,9 @@ public static class GlassCasketFactory
         TriggeredAbility? etbTrigger = null;
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{card.Name}: exile target creature an opponent controls with mv ≤ 3 (CR 701.21)",
-            rc =>
+            async rc =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -94,7 +94,7 @@ public static class GlassCasketFactory
                 if (target.ManaCostValue.TotalValue > MaxTargetManaValue) return;
 
                 // CR 701.21 — exile until Glass Casket leaves.
-                until.Exile(etbTrigger, target);
+                await until.ExileAsync(rc, target, etbTrigger).ConfigureAwait(false);
             });
 
         etbTrigger = new TriggeredAbility(

@@ -217,9 +217,6 @@ public static class EldritchEvolutionFactory
                                 case ZoneType.Library:
                                     ownerPlayer.Zones.Library.RemoveCard(card);
                                     break;
-                                case ZoneType.Battlefield:
-                                    ownerPlayer.Zones.Battlefield.RemoveCard(card);
-                                    break;
                                 case ZoneType.Stack:
                                     // Card is on the stack — no per-player
                                     // collection to remove from. The stack

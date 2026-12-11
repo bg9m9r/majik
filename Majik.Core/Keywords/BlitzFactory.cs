@@ -134,9 +134,7 @@ public static class BlitzFactory
                 }
                 else
                 {
-                    bfPlayer.Zones.Battlefield.RemoveCard(creature);
-                    graveyardOwner.Zones.Graveyard.AddCard(creature);
-                    creature.SetZone(ZoneType.Graveyard);
+                    await Fx.SacrificeAsync(creature, ctx).ConfigureAwait(false);
                 }
             });
 

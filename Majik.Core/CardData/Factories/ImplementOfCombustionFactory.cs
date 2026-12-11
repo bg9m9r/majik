@@ -209,8 +209,6 @@ public static class ImplementOfCombustionFactory
             return;
         }
 
-        owner.Zones.Battlefield.RemoveCard(impl);
-        owner.Zones.Graveyard.AddCard(impl);
-        impl.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(impl, rc).ConfigureAwait(false);
     }
 }

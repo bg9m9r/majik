@@ -34,8 +34,8 @@ public sealed class AwaitedDepartureAnalyzer : DiagnosticAnalyzer
         "Majik.Core.Effects.ControlGrant.Settle",
         // The card of a spell, which leaves the stack.
         "Majik.Core.Spells.SpellStackExit.Leave",
-        // The cost of a token's mana ability; the payment of that cost settles.
-        "Majik.Core.Tokens.TokenFactory.SacrificeToken");
+        // "Sacrifice this" as the cost of a mana ability; its activation settles.
+        "Majik.Core.Abilities.ManaAbilityCosts.SacrificeSource");
 
     private static readonly ImmutableHashSet<string> Costs = ImmutableHashSet.Create(StringComparer.Ordinal,
         "Majik.Core.Costs.ICost", "Majik.Core.Costs.IAdditionalCost", "Majik.Core.Costs.IAlternativeCost");
@@ -76,6 +76,9 @@ public sealed class AwaitedDepartureAnalyzer : DiagnosticAnalyzer
                 return Known(call, "fromZone") is not { } from || Equals(from, battlefield)
                     ? Known(call, "toZone") is not { } to || (!Equals(to, battlefield) && !Equals(to, stack))
                     : false;
+            case "Majik.Core.Zones.IZone" or "Majik.Core.Zones.Zone" when method.Name == "RemoveCard":
+                // Out of a battlefield list by hand, as the first half of a move.
+                return call?.Instance is { } zone && IsBattlefieldList(zone);
             case ZoneService:
                 return method.Name is "MoveCardsTo" or "Sacrifice";
             case Fx or Binder:
@@ -83,6 +86,25 @@ public sealed class AwaitedDepartureAnalyzer : DiagnosticAnalyzer
             default:
                 return type == CostHelper && method.Name == "Sacrifice";
         }
+    }
+
+    // ZoneManager.Battlefield, also through a conversion or a local that holds it.
+    private static bool IsBattlefieldList(IOperation zone) => zone switch
+    {
+        IPropertyReferenceOperation { Property: { Name: "Battlefield", ContainingType: { } type } } =>
+            type.ToDisplayString() == ZoneManager,
+        IConversionOperation conversion => IsBattlefieldList(conversion.Operand),
+        IParenthesizedOperation inner => IsBattlefieldList(inner.Operand),
+        ILocalReferenceOperation { Local.DeclaringSyntaxReferences.Length: 1 } local
+            when Initializer(local) is { } value => IsBattlefieldList(value),
+        _ => false,
+    };
+
+    private static IOperation? Initializer(ILocalReferenceOperation local)
+    {
+        var declared = local.Local.DeclaringSyntaxReferences[0].GetSyntax();
+        return local.SemanticModel?.GetOperation(declared) is IVariableDeclaratorOperation declarator
+            ? declarator.GetVariableInitializer()?.Value : null;
     }
 
     private static object? Known(IInvocationOperation? call, string parameter) =>

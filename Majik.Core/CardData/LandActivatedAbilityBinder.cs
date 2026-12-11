@@ -1911,7 +1911,7 @@ public static class LandActivatedAbilityBinder
 
                 // Self-sacrifice first (CR 701.16) — before the search so the
                 // source is gone (mirrors OracleLandActivatedAbilityBinder).
-                SacrificeToOwnersGraveyard(land);
+                await SacrificeToOwnersGraveyardAsync(land, ctx).ConfigureAwait(false);
 
                 var candidates = ctrl.Zones.Library.GetCards()
                     .Where(c => CurrentTypes.HasType(c, CardType.Land)
@@ -1937,15 +1937,13 @@ public static class LandActivatedAbilityBinder
 
     /// <summary>CR 701.16 — move the source land to its owner's graveyard
     /// (sacrifice). Mirrors OracleLandActivatedAbilityBinder.</summary>
-    private static void SacrificeToOwnersGraveyard(Permanent self)
+    private static async ValueTask SacrificeToOwnersGraveyardAsync(Permanent self, ResolutionContext rc)
     {
         var owner = self.Owner;
         if (owner == null) return;
         if (self.Zone != ZoneType.Battlefield) return;
         var holder = self.Controller ?? owner;
-        holder.Zones.Battlefield.RemoveCard(self);
-        owner.Zones.Graveyard.AddCard(self);
-        self.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(self, rc).ConfigureAwait(false);
     }
 
     private static CardSubtype ParseBasicSubtype(string word) =>

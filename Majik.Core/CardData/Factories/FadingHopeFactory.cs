@@ -116,10 +116,7 @@ public static class FadingHopeFactory
         }
         else
         {
-            controller.Zones.Battlefield.RemoveCard(target);
-            targetOwner.Zones.Hand.AddCard(target);
-            target.SetZone(ZoneType.Hand);
-            target.SetController(targetOwner);
+            await Majik.Core.Primitives.Fx.BounceToHandAsync(target, ctx).ConfigureAwait(false);
         }
 
         // "If its mana value was 3 or less, scry 1." CR 701.22 — the spell's

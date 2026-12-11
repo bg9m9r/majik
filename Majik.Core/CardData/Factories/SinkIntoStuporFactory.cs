@@ -279,10 +279,7 @@ public static class SinkIntoStuporFactory
         }
         else
         {
-            controller.Zones.Battlefield.RemoveCard(target);
-            owner.Zones.Hand.AddCard(target);
-            target.SetZone(ZoneType.Hand);
-            target.SetController(owner);
+            await Majik.Core.Primitives.Fx.BounceToHandAsync(target, rc).ConfigureAwait(false);
         }
     }
 

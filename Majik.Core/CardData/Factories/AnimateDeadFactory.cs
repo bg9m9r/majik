@@ -107,7 +107,7 @@ public static class AnimateDeadFactory
 
         var ltbEffect = new Effect(
             $"{CardName} — sacrifice attached creature on LTB (CR 701.16)",
-            async rc => await SacrificeAttachedAsync(rc.SourceView(abilitySource).Status.EnchantOnly?.Current as Permanent, ResolvingGame.Zones(rc, zoneService), rc).ConfigureAwait(false));
+            async rc => await SacrificeAttachedAsync(rc.SourceView(abilitySource).Status.EnchantOnly?.Current as Permanent, rc).ConfigureAwait(false));
 
         var ltbAbility = new TriggeredAbility(
             source: card,
@@ -139,27 +139,11 @@ public static class AnimateDeadFactory
     /// (CR 603.10c — LTB sees the aura's last on-battlefield state, but
     /// the attached permanent may have moved before the sac resolves).
     /// </summary>
-    private static async ValueTask SacrificeAttachedAsync(Permanent? bearer, ZoneService? zoneService, ResolutionContext rc)
+    private static async ValueTask SacrificeAttachedAsync(Permanent? bearer, ResolutionContext rc)
     {
         if (bearer == null) return;
         if (bearer.Zone != ZoneType.Battlefield) return;
 
-        var bearerOwner = bearer.Owner ?? bearer.Controller;
-        if (bearerOwner == null) return;
-
-        if (zoneService != null)
-        {
-            await zoneService.MoveCardAsync(bearer, ZoneType.Battlefield, ZoneType.Graveyard, rc, bearerOwner).ConfigureAwait(false);
-        }
-        else
-        {
-            // The bearer's zone-owning Player owns the battlefield slot
-            // (CR 110.2) — strip from controller's battlefield, drop into
-            // owner's graveyard.
-            var controllerZone = (bearer.Controller ?? bearerOwner).Zones.Battlefield;
-            controllerZone.RemoveCard(bearer);
-            bearerOwner.Zones.Graveyard.AddCard(bearer);
-            bearer.SetZone(ZoneType.Graveyard);
-        }
+        await Majik.Core.Primitives.Fx.SacrificeAsync(bearer, rc).ConfigureAwait(false);
     }
 }

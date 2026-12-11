@@ -297,9 +297,6 @@ public static class SowingMycospawnFactory
             await zones.MoveCardAsync(permCard, ZoneType.Battlefield, ZoneType.Exile, rc).ConfigureAwait(false);
             return;
         }
-        var permController = permCard.Controller ?? permCard.Owner;
-        permController?.Zones.Battlefield.RemoveCard((Card)permCard);
-        var exileOwner = permCard.Owner ?? owner;
-        exileOwner.Zones.Exile.AddCard((Card)permCard);
+        await Fx.MoveToExileAsync(permCard, rc).ConfigureAwait(false);
     }
 }

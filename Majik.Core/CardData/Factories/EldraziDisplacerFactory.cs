@@ -184,9 +184,7 @@ public static class EldraziDisplacerFactory
         else
         {
             var holder = target.Controller ?? targetOwner;
-            holder.Zones.Battlefield.RemoveCard(target);
-            targetOwner.Zones.Exile.AddCard(target);
-            target.SetZone(ZoneType.Exile);
+            await Majik.Core.Primitives.Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
         }
 
         // CR 111.8 — a token in exile has already ceased to exist; skip the

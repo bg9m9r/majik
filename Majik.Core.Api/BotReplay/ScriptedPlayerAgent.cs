@@ -38,7 +38,7 @@ public sealed class ScriptedPlayerAgent : IPlayerAgent, IEntryDecisionAgent
     Task<T> IEntryDecisionAgent.DecideEntryAsync<T>(Decision<T> decision, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        if (_next > 0 && !_live && (Exhausted ? _script[^1] : _script[_next]).Version == 0)
+        if (_script.Count > 0 && !_live && (Exhausted ? _script[^1] : _script[_next]).Version == 0)
             throw new OutdatedBotStreamException(_next);
         return Next(BotDecisionKind.Entry) is { } payload
             ? Task.FromResult(BotDecisionCodec.DecodeEntryAnswer(payload, decision))

@@ -156,8 +156,7 @@ public static class MoggFanaticFactory
                     // overload when a bus is wired so PermanentSacrificedEvent
                     // fires crediting the controller; bus-less = move only.
                     var controller = abilitySource.Controller ?? owner;
-                    if (eventBusInPlay != null) await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
-                    else await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
+                    await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
                 }
 
                 if (pingAbility != null

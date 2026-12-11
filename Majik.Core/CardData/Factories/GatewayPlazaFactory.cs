@@ -127,9 +127,7 @@ public static class GatewayPlazaFactory
                 {
                     // Sacrifice — Battlefield → Graveyard (CR 701.17). Raw zone
                     // move, same shape as Rupture Spire's sacrifice tail.
-                    controller.Zones.Battlefield.RemoveCard(abilitySource);
-                    controller.Zones.Graveyard.AddCard(abilitySource);
-                    abilitySource.SetZone(ZoneType.Graveyard);
+                    await Majik.Core.Primitives.Fx.SacrificeAsync(abilitySource, ctx).ConfigureAwait(false);
                 }
             });
 

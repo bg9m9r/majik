@@ -102,9 +102,9 @@ public static class PortableHoleFactory
         TriggeredAbility? etbTrigger = null;
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{card.Name}: exile target nonland permanent an opponent controls with mv ≤ 2 (CR 701.21)",
-            rc =>
+            async rc =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -121,7 +121,7 @@ public static class PortableHoleFactory
                 if (target.ManaCostValue.TotalValue > MaxTargetManaValue) return;
 
                 // CR 701.21 — exile until Portable Hole leaves.
-                until.Exile(etbTrigger, target);
+                await until.ExileAsync(rc, target, etbTrigger).ConfigureAwait(false);
             });
 
         etbTrigger = new TriggeredAbility(

@@ -274,9 +274,7 @@ public static class ThroughTheBreachFactory
                 }
                 else
                 {
-                    bfPlayer.Zones.Battlefield.RemoveCard(pick);
-                    graveyardOwner.Zones.Graveyard.AddCard(pick);
-                    pick.SetZone(ZoneType.Graveyard);
+                    await Majik.Core.Primitives.Fx.SacrificeAsync(pick, rc).ConfigureAwait(false);
                 }
             });
 

@@ -176,7 +176,7 @@ public static class SanctumOfUginFactory
                 // battlefield (guard against stale events or zone
                 // manipulation by another effect).
                 if (abilitySource.Zone != ZoneType.Battlefield) return;
-                SacrificeToOwnersGraveyard(abilitySource);
+                await SacrificeToOwnersGraveyardAsync(abilitySource, ctx).ConfigureAwait(false);
 
                 // Search library for a colourless creature card (CR 302 /
                 // CR 105). Consult the agent; fall back to first candidate.
@@ -228,15 +228,13 @@ public static class SanctumOfUginFactory
     /// owner's graveyard (sacrifice). Mirrors
     /// <see cref="PrismaticVistaFactory"/>'s helper.
     /// </summary>
-    private static void SacrificeToOwnersGraveyard(Permanent self)
+    private static async ValueTask SacrificeToOwnersGraveyardAsync(Permanent self, ResolutionContext rc)
     {
         var ownerOfSelf = self.Owner;
         if (ownerOfSelf == null) return;
         if (self.Zone != ZoneType.Battlefield) return;
 
         var holder = self.Controller ?? ownerOfSelf;
-        holder.Zones.Battlefield.RemoveCard(self);
-        ownerOfSelf.Zones.Graveyard.AddCard(self);
-        self.SetZone(ZoneType.Graveyard);
+        await Majik.Core.Primitives.Fx.SacrificeAsync(self, rc).ConfigureAwait(false);
     }
 }

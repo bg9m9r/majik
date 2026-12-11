@@ -141,8 +141,6 @@ public static class MindStoneFactory
             return;
         }
 
-        owner.Zones.Battlefield.RemoveCard(stone);
-        owner.Zones.Graveyard.AddCard(stone);
-        stone.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(stone, rc).ConfigureAwait(false);
     }
 }

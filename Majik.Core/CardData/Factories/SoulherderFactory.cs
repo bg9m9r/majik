@@ -224,9 +224,7 @@ public static class SoulherderFactory
         }
         else
         {
-            controller.Zones.Battlefield.RemoveCard(target);
-            owner.Zones.Exile.AddCard(target);
-            target.SetZone(ZoneType.Exile);
+            await Majik.Core.Primitives.Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
 
             owner.Zones.Exile.RemoveCard(target);
             owner.Zones.Battlefield.AddCard(target);

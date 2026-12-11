@@ -704,6 +704,23 @@ public static class Fx
             foreach (var permanent in permanents) BounceToHand(permanent);
     }
 
+    /// <summary>CR 401.7, 610.3 - put <paramref name="card"/> into its owner's library:
+    /// <paramref name="index"/> 0 is the top, null the bottom.</summary>
+    public static ValueTask MoveToLibraryAsync(ICard card, ResolutionContext ctx, int? index = null) =>
+        MoveToLibraryAsync([card], ctx, index);
+
+    /// <summary>The same for several cards, which leave as one event.</summary>
+    public static ValueTask MoveToLibraryAsync(IReadOnlyList<ICard> cards, ResolutionContext ctx, int? index = null)
+    {
+        ArgumentNullException.ThrowIfNull(cards);
+        ArgumentNullException.ThrowIfNull(ctx);
+        // Cards made outside a game are moved by a game of no players, as they are put onto the battlefield.
+        var zones = cards.Select(card => ZoneServiceRegistry.Get(card.Owner)).FirstOrDefault(found => found is not null)
+            ?? Game.GameBuilder.BuildDetached().Services.Zones;
+        return zones.MoveCardsToAsync(
+            cards.Select(card => new ZoneMove(card, ZoneType.Library) { LibraryIndex = index }).ToArray(), ctx);
+    }
+
     /// <summary><see cref="Sacrifice(ICard)"/>, awaited.</summary>
     public static ValueTask SacrificeAsync(ICard permanent, ResolutionContext ctx) =>
         MoveToGraveyardAsync([permanent], ZoneMoveReason.Sacrifice, ctx);

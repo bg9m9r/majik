@@ -254,10 +254,7 @@ public static class SimicCharmFactory
             }
             else
             {
-                controller.Zones.Battlefield.RemoveCard(target);
-                targetOwner.Zones.Hand.AddCard(target);
-                target.SetZone(ZoneType.Hand);
-                target.SetController(targetOwner);
+                await Majik.Core.Primitives.Fx.BounceToHandAsync(target, rc).ConfigureAwait(false);
             }
         });
 }

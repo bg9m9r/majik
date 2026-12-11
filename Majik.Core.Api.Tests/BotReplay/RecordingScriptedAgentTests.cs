@@ -52,10 +52,11 @@ public class RecordingScriptedAgentTests
         await wrong.Should().ThrowAsync<InvalidOperationException>().WithMessage("*chooser*");
     }
 
-    /// <summary>A stream recorded before entry questions existed is refused at the first one,
+    /// <summary>A stream recorded before entry questions existed is refused at the first one, at its start,
     /// in its middle and at its end; past its end, once the live bot has answered, the bot is
     /// asked as in any game.</summary>
     [Theory]
+    [InlineData(false, 0, false)]
     [InlineData(false, 1, false)]
     [InlineData(false, 2, false)]
     [InlineData(false, 3, true)]

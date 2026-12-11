@@ -196,39 +196,6 @@ public static class EchoingTruthFactory
             .Where(perm => ReferenceEquals(perm, target) || CardNames.Shared(target, perm))
             .ToList();
 
-        foreach (var perm in toBounce)
-        {
-            // CR 608.2b — guard against a same-step move having already pulled
-            // this permanent off the battlefield.
-            if (perm.Zone != ZoneType.Battlefield) continue;
-
-            await ReturnToOwnersHandAsync(perm, zoneService, rc).ConfigureAwait(false);
-        }
-    }
-
-    /// <summary>
-    /// CR 701.10 — return a single permanent to its owner's hand. When a
-    /// <see cref="ZoneService"/> is supplied the move is routed through it so
-    /// replacement effects / zone-change events fire; otherwise raw zone
-    /// manipulation is used (same posture as <see cref="BoomerangFactory"/>).
-    /// </summary>
-    private static async ValueTask ReturnToOwnersHandAsync(Permanent perm, ZoneService? zoneService, ResolutionContext rc)
-    {
-        var owner = perm.Owner;
-        if (owner == null) return;
-
-        var controller = perm.Controller ?? owner;
-
-        if (zoneService != null)
-        {
-            await zoneService.MoveCardAsync(perm, ZoneType.Battlefield, ZoneType.Hand, rc).ConfigureAwait(false);
-        }
-        else
-        {
-            controller.Zones.Battlefield.RemoveCard(perm);
-            owner.Zones.Hand.AddCard(perm);
-            perm.SetZone(ZoneType.Hand);
-            perm.SetController(owner);
-        }
+        await Majik.Core.Primitives.Fx.BounceToHandAsync(toBounce.ToList<ICard>(), rc).ConfigureAwait(false);
     }
 }

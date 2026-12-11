@@ -191,9 +191,7 @@ public static class BragoKingEternalFactory
             await zones.MoveCardAsync(target, ZoneType.Battlefield, ZoneType.Exile, rc).ConfigureAwait(false);
             return;
         }
-        targetOwner.Zones.Battlefield.RemoveCard(target);
-        targetOwner.Zones.Exile.AddCard(target);
-        target.SetZone(ZoneType.Exile);
+        await Majik.Core.Primitives.Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
     }
 
     private static void ReturnTargetFromExile(Permanent target, Player targetOwner, ZoneService? zones)
