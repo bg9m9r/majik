@@ -67,7 +67,8 @@ public partial class ZoneService
         List<CardSubtype>? Subtypes,
         bool LeftFaceDownExile,
         FaceDownDeparture? LeftFaceDown,
-        bool WasToken, ICardObservation? Departure);
+        bool WasToken, ICardObservation? Departure,
+        ITriggeredAbility[]? GrantsBefore);
 
     /// <summary>A move made and not yet announced.</summary>
     private readonly record struct Announcement(
@@ -309,7 +310,10 @@ public partial class ZoneService
             card is Card { IsExiledFaceDown: true },
             FaceDownBeforeTheMove(card),
             card is Permanent { IsToken: true },
-            card.Owner?.Game?.ObserveCard?.Invoke(card, fromZone));
+            card.Owner?.Game?.ObserveCard?.Invoke(card, fromZone),
+            fromZone == ZoneType.Battlefield && card is Permanent leaving
+                ? card.Owner?.Game?.Services.Triggers.GrantedTriggers ?? leaving.ActiveEffects?.GrantedTriggerObjects()
+                : null);
     }
 
     /// <summary>CR 701.21a, 111.7 — the sacrifice a move is, read from what the

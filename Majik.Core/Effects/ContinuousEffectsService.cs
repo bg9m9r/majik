@@ -21,6 +21,8 @@ namespace Majik.Core.Effects;
 public sealed partial class ContinuousEffectsService
 {
     private readonly List<ContinuousEffect> _effects = new();
+    private readonly List<ContinuousEffect> _grantEffects = new();
+    private bool _syncingGrants;
 
     /// <summary>Registered continuous effects (the card-build double-registration
     /// guard compares counts, #3654 stage 1).</summary>
@@ -189,20 +191,20 @@ public sealed partial class ContinuousEffectsService
         // Any game event can shift an external CDA input (graveyard contents,
         // life totals, control, counts of artifacts/etc.). Bump unconditionally
         // — a spurious bump only costs a recompute, never correctness.
-        BumpGeneration();
 
         // CR 500.1 / 502.1 — track the active player so a "during your turn"
         // conditional static (WhileControllersTurnPumpEffect, Skophos Reaver)
         // can read it live without a separately-threaded turn-state parameter.
         if (e is TurnStartedEvent ts)
         {
-            ActivePlayer = ts.Player;
+            _activePlayer = ts.Player;
             // CR 514.2 — track the live turn number so the controller-keyed
             // "until your next turn" expiry sweep can tell a same-turn
             // registration (must survive this turn's already-elapsed untap)
             // apart from a prior-turn one (drops at this untap).
             _currentTurnNumber = ts.TurnNumber;
         }
+        BumpGeneration();
 
         // CR 611.2b — a "for as long as <condition>" continuous effect ends the
         // moment its condition lapses. The most common lapse is the source
@@ -254,11 +256,14 @@ public sealed partial class ContinuousEffectsService
     {
         _generation++;
         _boardRevision++;
+        SyncAbilityGrants();
     }
 
     internal void PoolChanged()
     {
-        if (_hadPoolReader) _generation++;
+        if (!_hadPoolReader) return;
+        _generation++;
+        SyncAbilityGrants();
     }
 
     internal long? ManaReaderRevision => _hadPoolReader && _effects.Any(e =>
@@ -359,6 +364,7 @@ public sealed partial class ContinuousEffectsService
         effect.NoteSourceObject();
         _effects.Add(effect);
         NoteAbilityTaker(effect);
+        if (DefinedEffects.GrantOf(effect) is not null) _grantEffects.Add(effect);
         if (effect.Layer == Layer.Copy) HasRegisteredCopyEffect = true;
         effect.OnRegistered(this);
         // CR 613 — an effect's existence/applicability frequently gates on its
@@ -402,12 +408,13 @@ public sealed partial class ContinuousEffectsService
         if (_effects.Remove(effect))
         {
             _abilityTakers.Remove(effect);
+            _grantEffects.Remove(effect);
             effect.OnExpired();
+            BumpGeneration();
             // Log-only removal surface — only when an effect was actually
             // dropped (no spurious line for unregistering an unknown effect).
             _eventBus?.Publish(new ContinuousEffectRemovedEvent(effect));
         }
-        BumpGeneration();
     }
 
     /// <summary>
@@ -515,16 +522,6 @@ public sealed partial class ContinuousEffectsService
 
     private PermanentCharacteristics ComputeCore(Permanent permanent)
     {
-        // Snapshot the generation at entry. The full pipeline below has SIDE
-        // EFFECTS (SyncAbilityGrants attaches/removes KeywordAbility markers on
-        // bearers via AddAbility/RemoveAbility), and those mutators bump the
-        // generation. We must store the cache entry against the generation we
-        // SEEDED from — not the post-side-effect value — so a grant attached
-        // mid-pass correctly invalidates this entry. The next Compute then
-        // re-seeds with the freshly-attached marker and (because Sync is
-        // idempotent) stabilizes without further bumps. Storing the
-        // post-mutation generation would mark a pre-grant seed as "fresh" and
-        // hand back stale keywords.
         var genAtEntry = _generation;
 
         // ----- (b) generation-counter cache -----------------------------
@@ -560,13 +557,6 @@ public sealed partial class ContinuousEffectsService
             return result;
         }
 
-        // CR 613.1f / 613.6e — reconcile every Layer-6 ability-grant before
-        // we walk the layer pipeline. If the grant's source has lost its abilities
-        // (Humility-class), or its source LTB'd, or the grant's bearer lost them
-        // later than the grant, the grant is revoked so downstream
-        // Card.Abilities reads see consistent state. Snapshot the reconciled
-        // abilities so a revoked marker cannot survive this read (CR 611.3a).
-        SyncAbilityGrants();
         var chars = SeedPrintedCharacteristics(permanent);
 
         var applicable = _effects
@@ -1103,6 +1093,7 @@ public sealed partial class ContinuousEffectsService
         if (_effects.Contains(effect)) return;
         _effects.Add(effect);
         NoteAbilityTaker(effect);
+        if (DefinedEffects.GrantOf(effect) is not null) _grantEffects.Add(effect);
         if (effect is DefinedEffect { Control: { } control } defined) control.Resume(defined);
         BumpGeneration();
     }
@@ -1121,6 +1112,7 @@ public sealed partial class ContinuousEffectsService
             if (!ended(e)) return false;
             dropped.Add(e);
             _abilityTakers.Remove(e);
+            _grantEffects.Remove(e);
             return true;
         });
         EndedSince?.AddRange(dropped);
@@ -1128,6 +1120,7 @@ public sealed partial class ContinuousEffectsService
         foreach (var effect in dropped)
         {
             effect.OnExpired();
+            BumpGeneration();
             // Log-only removal surface; these passes do not go through Unregister.
             _eventBus?.Publish(new ContinuousEffectRemovedEvent(effect));
         }
@@ -1191,22 +1184,32 @@ public sealed partial class ContinuousEffectsService
     /// <summary>
     /// CR 613.1f, 611.3a — puts the ability objects of every grant on the
     /// permanents that have the ability now, and takes them off the others.
-    /// The layer passes call it; a caller that changed an attachment and reads
-    /// a permanent's ability list with no pass between may too.
+    /// Characteristic mutations call this before returning. Installing or removing an
+    /// ability itself changes the board, so another grant may need a further pass.
     /// </summary>
     public void SyncAbilityGrants()
     {
-        if (_observing) return; // it changes the bearers: not from a watcher
-        foreach (var effect in _effects)
+        if (_grantEffects.Count == 0 || _observing || _syncingGrants) return;
+        _syncingGrants = true;
+        try
         {
-            if (DefinedEffects.GrantOf(effect) is { } grant) Sync(effect, grant);
+            long before;
+            do
+            {
+                before = _generation;
+                for (var i = 0; i < _grantEffects.Count; i++)
+                {
+                    var effect = _grantEffects[i];
+                    Sync(effect, DefinedEffects.GrantOf(effect)!);
+                }
+            } while (before != _generation);
         }
+        finally { _syncingGrants = false; }
     }
 
     internal void SyncAbilityGrant(ContinuousEffect effect)
     {
-        if (_observing || DefinedEffects.GrantOf(effect) is not { } grant || !_effects.Contains(effect)) return;
-        Sync(effect, grant);
+        if (_grantEffects.Contains(effect)) SyncAbilityGrants();
     }
 
     private void Sync(ContinuousEffect effect, AbilityGrant grant)
@@ -1220,6 +1223,12 @@ public sealed partial class ContinuousEffectsService
 
         var desired = new List<Permanent>();
         var data = (IDefinedEffect)effect;
+        // Rule 613.8. If a selector asks which abilities the object has, reading its
+        // materialized results would feed the grant back into its own selection.
+        var layered = data.Def.Affects is Majik.Core.Targeting.ViewSelector selector
+            && (selector.Reads & Majik.Core.Layers.CharacteristicSet.Abilities) != 0
+            && data.You?.Game is { } game && ReferenceEquals(game.Services.Effects, this)
+            ? Majik.Core.Layers.Legacy.LegacyBoard.Capture(game).Compute() : null;
         switch (data.Def.Affects)
         {
             case Majik.Core.Targeting.SourceSelector:
@@ -1239,13 +1248,22 @@ public sealed partial class ContinuousEffectsService
 
         void Consider(Permanent? permanent)
         {
-            if (permanent is not { Zone: Majik.Core.Zones.ZoneType.Battlefield } || !effect.AppliesTo(permanent)) return;
+            if (permanent is not { Zone: Majik.Core.Zones.ZoneType.Battlefield }) return;
+            if (layered is null ? !effect.AppliesTo(permanent)
+                : !layered.TryGet(permanent.Ref, out var row) || !row.Abilities.Any(a =>
+                    ReferenceEquals(a.Def, grant.Ability.Def) && a.Since == effect.Timestamp)) return;
             // CR 613.7 — "loses all abilities" takes what is earlier; a later grant stays.
             if (LatestRemovalOf(permanent) is { } removed
                 && (grant.IsCopiedValue || removed.CompareTo(effect.Timestamp) > 0)) return;
             desired.Add(permanent);
         }
     }
+
+    // In a standalone zone service there is no game-wide trigger registry. Its event
+    // still sees the grants that existed before the move, including an unbound bearer.
+    internal ITriggeredAbility[] GrantedTriggerObjects() => _grantEffects.Count == 0 ? [] : _grantEffects
+        .Select(e => DefinedEffects.GrantOf(e)!)
+        .SelectMany(g => g.Bearers.SelectMany(g.On)).OfType<ITriggeredAbility>().Distinct().ToArray();
 
     /// <summary>CR 603.10a — the triggered abilities grants have on
     /// <paramref name="permanent"/> now, for its last known information as it
@@ -1550,9 +1568,6 @@ public sealed partial class ContinuousEffectsService
 
     private IReadOnlySet<string> EffectiveKeywordsCore(Permanent creature)
     {
-        // A face or door change can revoke an existing grant (CR 611.3a).
-        // Reconcile before taking the working set of keyword markers.
-        SyncAbilityGrants();
         var chars = SeedPrintedCharacteristics(creature);
         var counters = KeywordCounters.On(creature);
 
@@ -1620,8 +1635,6 @@ public sealed partial class ContinuousEffectsService
         var chars = SeedPrintedCharacteristics(perm);
 
         if (_effects.Count == 0) return chars.Colors;
-
-        SyncAbilityGrants();
 
         // CR 613.6 — no strip filter: an effect that applies before layer 6
         // applies even if that layer then removes the ability generating it.

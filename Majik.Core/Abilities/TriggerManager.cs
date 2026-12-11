@@ -34,6 +34,15 @@ public class TriggerManager
     /// <summary>Registered triggered abilities (the card-build double-registration
     /// guard compares counts, #3654 stage 1).</summary>
     public int RegisteredCount => _abilities.Count;
+    // Rule 603.10a. A move can hold this immutable membership while the live registrations change.
+    internal ITriggeredAbility[] GrantedTriggers { get; private set; } = [];
+
+    internal void RegisterGrantedTrigger(ITriggeredAbility ability)
+    {
+        RegisterTriggeredAbility(ability);
+        if (!GrantedTriggers.Contains(ability)) GrantedTriggers = [.. GrantedTriggers, ability];
+    }
+
     private readonly List<ITriggeredAbility> _pending = new();
     private readonly HashSet<ICard> _boundCards = new();
 
@@ -168,6 +177,7 @@ public class TriggerManager
     {
         if (_abilities.Remove(ability))
         {
+            if (GrantedTriggers.Contains(ability)) GrantedTriggers = GrantedTriggers.Where(a => a != ability).ToArray();
             _abilitiesDirty = true;
             if (ability.Condition is IAbilityTriggeredCondition) _onAnotherTriggering--;
             return true;
@@ -479,6 +489,12 @@ public class TriggerManager
     /// </summary>
     private ITriggeredAbility[] WithLookBack(ITriggeredAbility[] registered, CardMovedEvent left)
     {
+        if (left.GrantsBefore is { } before)
+        {
+            if (ReferenceEquals(before, GrantedTriggers)) return registered;
+            return [.. registered.Where(a => !GrantedTriggers.Contains(a) || before.Contains(a)),
+                    .. before.Where(a => !_abilities.Contains(a))];
+        }
         if (left.LastKnown is not { GrantedTriggers.Count: > 0 } gone) return registered;
         List<ITriggeredAbility>? lookedBackAt = null;
         foreach (var granted in gone.GrantedTriggers)
@@ -988,6 +1004,7 @@ public class TriggerManager
     {
         if (_abilities.Count > 0) _abilitiesDirty = true;
         _abilities.Clear();
+        GrantedTriggers = [];
         _onAnotherTriggering = 0;
         foreach (var dropped in _pending.OfType<TriggeredAbility>()) dropped.ForgetQueuedFirings();
         _pending.Clear();

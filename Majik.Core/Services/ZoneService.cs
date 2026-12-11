@@ -404,6 +404,7 @@ public partial class ZoneService
         commit.End();
         return new Announcement(new CardMovedEvent(standIn, fromZone, to, lki.Controller)
         {
+            GrantsBefore = lki.GrantsBefore,
             Departure = lki.Departure,
             Arrival = card.Owner?.Game?.ObserveCard?.Invoke(card, to),
             RevealedCard = card,
@@ -547,11 +548,11 @@ public partial class ZoneService
     internal void RemoveFromGame(IReadOnlyList<Card> objects)
     {
         var announcements = new List<Announcement>();
-        foreach (var card in objects)
+        var before = objects.Where(c => !c.HasLeftTheGame).Select(c => (Card: c, Lki: CaptureLki(c, c.Zone))).ToArray();
+        foreach (var (card, lki) in before)
         {
             if (card.HasLeftTheGame) continue;
             var from = card.Zone;
-            var lki = CaptureLki(card, from);
             var departing = card.Ref;
             var commit = new CommitScope(card);
             try
@@ -569,6 +570,7 @@ public partial class ZoneService
             if (from != ZoneType.Battlefield) continue;
             announcements.Add(new Announcement(new CardMovedEvent(card, from, ZoneType.None, lki.Controller)
             {
+                GrantsBefore = lki.GrantsBefore,
                 Departure = lki.Departure,
                 LkiCardTypes = lki.Types,
                 LkiSubtypes = lki.Subtypes,
@@ -1044,6 +1046,7 @@ public partial class ZoneService
         {
             LkiCardTypes = lki.Types,
             LkiSubtypes = lki.Subtypes,
+            GrantsBefore = lki.GrantsBefore,
             Departure = lki.Departure,
             CastX = finalToZone == ZoneType.Battlefield ? intent.CastX : null,
             Arrival = card.Owner?.Game?.ObserveCard?.Invoke(card, finalToZone),

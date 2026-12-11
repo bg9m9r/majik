@@ -137,6 +137,11 @@ internal sealed class AbilityGrant
     /// <summary>Makes the bearers exactly <paramref name="desired"/> (CR 611.3a).</summary>
     public void Reconcile(IReadOnlyCollection<Permanent> desired)
     {
+        if (_refresh)
+        {
+            _refresh = false;
+            RevokeAll();
+        }
         if (BuiltFrom is not null)
         {
             var from = BuiltFrom();
@@ -154,6 +159,9 @@ internal sealed class AbilityGrant
         foreach (var bearer in desired)
             if (!_bearers.ContainsKey(bearer)) GiveTo(bearer);
     }
+
+    private bool _refresh;
+    internal void RequestRefresh() => _refresh = true;
 
     public void RevokeAll()
     {
@@ -197,7 +205,7 @@ internal sealed class AbilityGrant
                 && (manager ?? (bearer.Controller ?? bearer.Owner)?.Game?.Services.Triggers ?? TriggerManagerRegistry.Get())
                     is { } triggers)
             {
-                triggers.RegisterTriggeredAbility(triggered);
+                triggers.RegisterGrantedTrigger(triggered);
                 registeredWith = triggers;
             }
         }

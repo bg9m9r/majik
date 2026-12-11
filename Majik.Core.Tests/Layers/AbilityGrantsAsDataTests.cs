@@ -88,6 +88,80 @@ public sealed class AbilityGrantsAsDataTests : IDisposable
     }
 
     [Fact]
+    [Trait("Category", "Guard")]
+    public async Task ChangingEligibilityKeepsTheQueuedFiringAndUpdatesTheNextRegistration()
+    {
+        using var scope = _game.Game.EnterScope();
+        var bear = Place("Bear");
+        var lord = _game.Place(_game.Alice, new Enchantment("Lord", "{2}"));
+        var fired = 0;
+        var effects = _game.Services.Effects;
+        effects.Register(AbilityEffects.PermanentsHave(lord,
+            ObjectFilter.Is(CardSubtype.Elf) & ObjectFilter.HasCounters(), Upkeep(() => fired++)));
+        bear.Counters.Add(CounterType.PlusOnePlusOne, 1);
+        bear.Abilities.OfType<TriggeredAbility>().Should().BeEmpty();
+        bear.AddSubtype(CardSubtype.Elf);
+        var trigger = bear.Abilities.OfType<TriggeredAbility>().Should().ContainSingle().Subject;
+        _game.Services.Triggers.IsRegistered(trigger).Should().BeTrue();
+        _game.Services.EventBus.Publish(new Majik.Core.Events.StepStartedEvent(StepStateType.Upkeep, _game.Alice));
+        bear.Counters.Remove(CounterType.PlusOnePlusOne);
+        _game.Services.Triggers.IsRegistered(trigger).Should().BeFalse();
+        await _game.ResolveAsync();
+        fired.Should().Be(1, "an ability that triggered is independent of the grant (CR 113.7a)");
+    }
+
+    [Fact]
+    [Trait("Category", "Guard")]
+    public void AGrantWhoseKeywordChangesItsOwnSelectorKeepsItsBearer()
+    {
+        using var scope = _game.Game.EnterScope();
+        var bear = Place("Bear");
+        _game.Services.Effects.Register(AbilityEffects.HasWhile(
+            bear, !ObjectFilter.HasKeyword("Flying"), GrantedAbility.Keyword("Flying")));
+        bear.Abilities.OfType<KeywordAbility>().Should().ContainSingle(a => a.Keyword == "Flying");
+        bear.Counters.Add(CounterType.PlusOnePlusOne, 1);
+        bear.Abilities.OfType<KeywordAbility>().Should().ContainSingle(a => a.Keyword == "Flying");
+    }
+
+    [Fact]
+    [Trait("Category", "Guard")]
+    public void CombatMembershipChangesTheGrantBeforeAnEventIsPublished()
+    {
+        var bear = Place("Bear");
+        var effects = _game.Services.Effects;
+        effects.Register(AbilityEffects.HasWhile(bear, ObjectFilter.Attacking, Mana()));
+        var combat = _game.Game.BeginCombat(_game.Alice);
+        combat.PutAttacking(bear, Majik.Core.Combat.AttackTarget.Player(_game.Bob));
+        bear.Abilities.OfType<ManaAbility>().Should().ContainSingle();
+        _game.Game.EndCombat();
+        bear.Abilities.OfType<ManaAbility>().Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AGrantedDeathWatcherSeesEverySimultaneousDeparture(bool bearerAlsoLeaves)
+    {
+        using var scope = _game.Game.EnterScope();
+        var bearer = Place("Bearer");
+        var lord = _game.Place(_game.Alice, new Enchantment("Lord", "{2}"));
+        var other = Place("Other");
+        var fired = 0;
+        var grant = GrantedAbility.Triggered("leaves", source => new TriggeredAbility(source, source.Controller!,
+            new EventTriggerCondition<Majik.Core.Events.CardMovedEvent>((move, _) =>
+                ReferenceEquals(move.Card, other) && move.FromZone == Majik.Core.Zones.ZoneType.Battlefield),
+            effects: [new Effect("leaves", () => fired++)]));
+        _game.Services.Effects.Register(AbilityEffects.PermanentsHave(lord, ObjectFilter.Named("Bearer"), grant));
+        using (_game.Services.Zones.Simultaneously())
+        {
+            foreach (var card in bearerAlsoLeaves ? new Permanent[] { lord, bearer, other } : [lord, other])
+                _game.Services.Zones.MoveCard(card, card.Zone, Majik.Core.Zones.ZoneType.Graveyard);
+        }
+        await _game.ResolveAsync();
+        fired.Should().Be(1, "the grant was active before the entire move (CR 603.10a)");
+    }
+
+    [Fact]
     public void TransformingChangesWhatAStaticGrantAffectsOnTheFirstRead_CR611_3a()
     {
         using var scope = _game.Game.EnterScope();

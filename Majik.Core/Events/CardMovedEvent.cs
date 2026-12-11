@@ -19,6 +19,8 @@ public class CardMovedEvent : GameEvent
     public ICard Card { get; }
 
     internal ICardObservation? Departure { get; init; }
+    // Rule 603.10a. Includes a surviving permanent whose grant ended when another permanent left.
+    internal Abilities.ITriggeredAbility[]? GrantsBefore { get; init; }
     internal ICardObservation? Arrival { get; init; }
 
     /// <summary>

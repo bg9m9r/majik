@@ -423,7 +423,7 @@ public sealed class DefinedStaticEffect : StaticAbilityEffect, IDefinedEffect
     /// <summary>Makes every ability object again, for a grant whose abilities changed.</summary>
     public void Refresh()
     {
-        Grant?.RevokeAll();
+        Grant?.RequestRefresh();
         Sync();
     }
 

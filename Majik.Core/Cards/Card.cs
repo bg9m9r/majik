@@ -656,7 +656,7 @@ public partial class Card : ICard
         // every permanent in a game, bumping its generation here
         // invalidates the whole memoization cache on any zone change.
         if (enchant is not null && this is Permanent aura) aura.AttachAura(enchant);
-        if (this is Permanent p) p.ActiveEffects?.BumpGeneration();
+        ((this as Permanent)?.ActiveEffects ?? Owner?.Game?.Services.Effects)?.BumpGeneration();
         // CR 611.3a / 400.7 — what the card registered while on the
         // battlefield is undone as it leaves and made as it enters.
         if (!deferEntryNotification && previousZone != value) NotifyZoneChange(previousZone, value);

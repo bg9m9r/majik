@@ -42,7 +42,11 @@ public class Player
     public int LifeTotal
     {
         get => _lifeTotal.Value;
-        internal set => _lifeTotal = ValueObjects.LifeTotal.Create(value);
+        internal set
+        {
+            _lifeTotal = ValueObjects.LifeTotal.Create(value);
+            Game?.Services.Effects.BumpGeneration();
+        }
     }
 
     /// <summary>
@@ -760,6 +764,7 @@ public class Player
         var previous = _lifeTotal.Value;
         _lifeTotal = _lifeTotal.Add(amount);
         LifeGainedThisTurn += amount;
+        Game?.Services.Effects.BumpGeneration();
         return new LifeChangedEvent(this, previous, _lifeTotal.Value);
     }
 
@@ -799,6 +804,7 @@ public class Player
         // CR 119.3 — track life lost this turn for alt-costs/triggers
         // (Spectacle, Revolt, etc.).
         LifeLostThisTurn += amount;
+        Game?.Services.Effects.BumpGeneration();
 
         // CR 704.5a / 104.3a / 119.4 — a player with 0-or-less life loses
         // the game as a STATE-BASED ACTION, not instantaneously inside the

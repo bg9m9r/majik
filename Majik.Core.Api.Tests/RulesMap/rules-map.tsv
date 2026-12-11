@@ -1100,7 +1100,7 @@ rule	status	mechanism	owner
 603.8	implemented	CounterType; StateWhenCountersGeTriggerDef; CardDefRuntime; ...	#5329
 603.9	implemented	Game; PlayerLostEvent	
 603.10	proved in a game	CardMovedEvent; ZoneService; Scenario	
-603.10a	proved in a game	ZoneService; CardMovedEvent; PermanentState; ...	
+603.10a	proved in a game	ZoneService; CardMovedEvent; TriggerManager; ...	
 603.10b	cited elsewhere		
 603.10c	cited elsewhere		
 603.10d	not started		
@@ -1220,7 +1220,7 @@ rule	status	mechanism	owner
 611.2e	tested only		#5319
 611.2f	not started		#5319
 611.3	proved in a game	ContinuousEffect; AbilityEffects; ContinuousEffectsService; ...	
-611.3a	proved in a game	ContinuousEffectsService; CardBuildContext; DurationDef; ...	
+611.3a	proved in a game	CardBuildContext; ContinuousEffectsService; DurationDef; ...	
 611.3b	tested only		#5321
 611.3c	not started		#5321
 611.3d	not started		#5321
