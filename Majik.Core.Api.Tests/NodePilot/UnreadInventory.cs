@@ -16,7 +16,7 @@ internal static class UnreadInventory
     internal static string Table(IEnumerable<NodeReaderGuardTests.Outcome> outcomes)
     {
         var rows = new List<string> { "Grouping key\tUnread occurrences\tFailed reader and phrase\tIssue" };
-        foreach (var group in outcomes.Where(o => o.Line.Crude && (o.Tree is null || o.Line.Printed != o.Rendered))
+        foreach (var group in outcomes.Where(o => o.Line.Frozen && (o.Tree is null || o.Line.Printed != o.Rendered))
                      .GroupBy(o => o.Line.Normalised).OrderBy(g => g.Key, StringComparer.Ordinal))
         {
             var reasons = group.Select(o => Diagnose(o.Line)).Distinct().ToList();

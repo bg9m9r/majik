@@ -86,7 +86,6 @@ public sealed class PerCardGames(ITestOutputHelper output)
     [Fact]
     public async Task EveryCard_PlainOnBothRoutes_Agreement()
     {
-        var watch = System.Diagnostics.Stopwatch.StartNew();
         var results = new List<(Game Game, string Result, string? Failure)>();
         foreach (var game in Games)
         {
@@ -99,7 +98,6 @@ public sealed class PerCardGames(ITestOutputHelper output)
             results.Add((game, result, failure));
         }
         Report("Plain", results);
-        output.WriteLine($"Plain elapsed: {watch.Elapsed.TotalSeconds:F3}s");
         results.Where(r => r.Failure is not null).Select(r => Case(r.Game, r.Failure!))
             .Should().BeEmpty("each generated definition game passes and every available old activation agrees");
     }
@@ -159,7 +157,6 @@ public sealed class PerCardGames(ITestOutputHelper output)
     public async Task EveryCard_OnTheDefinitionRoute_UnderTheScenario(string scenario)
     {
         var variant = Enum.Parse<Variant>(scenario);
-        var watch = System.Diagnostics.Stopwatch.StartNew();
         var results = new List<(Game Game, string Result, string? Failure)>();
         foreach (var game in Games)
         {
@@ -174,7 +171,6 @@ public sealed class PerCardGames(ITestOutputHelper output)
             results.Add((game, failure is null ? "pass" : "fail", failure));
         }
         Report(scenario, results);
-        output.WriteLine($"{scenario} elapsed: {watch.Elapsed.TotalSeconds:F3}s");
         results.Where(r => r.Failure is not null).Select(r => Case(r.Game, r.Failure!)).Should().BeEmpty();
     }
 

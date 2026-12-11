@@ -1,9 +1,11 @@
 using FluentAssertions;
+using Majik.Core.Api.Tests.DeckValidation;
 using Majik.Core.Api.Tests.Families;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Definitions;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests.NodePilot;
@@ -26,6 +28,7 @@ public sealed class OneOffStubTests
     [InlineData(Variant.SourceLeaves)]
     [InlineData(Variant.TargetLeaves)]
     [InlineData(Variant.Replaced)]
+    [Validates(DranaKalastriaBloodchiefDefinition.Name, 2)]
     public async Task HandFilledStubPlaysOnThePrintedCard(Variant variant)
     {
         var game = new PerCardGames.Game(Line, Stub);
@@ -34,10 +37,10 @@ public sealed class OneOffStubTests
     }
 
     [Fact]
+    [Validates(DranaKalastriaBloodchiefDefinition.Name, 0)]
     public async Task CastAndPassPreservesThePrintedFlyingCreature()
     {
-        using var scene = new Scene();
-        var game = scene.Game;
+        using var game = new TestGame(playersGame: true);
         var card = (Permanent)game.Place(game.Alice, DranaKalastriaBloodchiefDefinition.Name, ZoneType.Hand);
         game.SetTurn(game.Alice);
         game.AddMana(game.Alice, "{3}{B}{B}");
@@ -48,6 +51,12 @@ public sealed class OneOffStubTests
         card.GetEffectiveToughness().Should().Be(4);
         card.HasEffectiveKeyword("Flying").Should().BeTrue();
     }
+
+    [Fact]
+    [Validates(DranaKalastriaBloodchiefDefinition.Name, 1)]
+    [ExpectsContainedFault]
+    public Task FlyingChangesLegalBlocks() =>
+        CombatKeywordLinesInAGameTests.Plays(DranaKalastriaBloodchiefDefinition.Name, "flying");
 
     [Fact]
     public async Task RemovingEitherInstructionBreaksTheGame()
