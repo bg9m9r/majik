@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -69,7 +70,8 @@ public sealed class Zoo(Scene scene, Func<bool, Player> seat, bool exchangeOwner
                 _ => throw new InvalidOperationException($"{traits.Type} is no permanent type the zoo builds."),
             };
             foreach (var extra in traits.Extra) ((Card)card).AddCardType(extra);
-            if (traits.Keyword is { } keyword) card.AddAbility(new KeywordAbility(Capitalise(keyword), card, owner));
+            if (traits.Keyword is { } keyword)
+                card.AddAbility(new KeywordAbility(Capitalise(keyword), card, owner, keyword == "toxic" ? 1 : null));
             card.SetOwner(owner);
             card.SetController(owner);
             game.Place(owner, card);
@@ -81,14 +83,30 @@ public sealed class Zoo(Scene scene, Func<bool, Player> seat, bool exchangeOwner
         foreach (var kind in traits.Counters)
             Majik.Core.Services.CountersService.Add(made, kind == "+1/+1" ? Majik.Core.Counters.CounterType.PlusOnePlusOne : Majik.Core.Counters.CounterType.MinusOneMinusOne, 1);
         if (traits.Tapped) made.Tap();
+        if (traits.Commander) game.Game.Commanders.Designate(made, owner, cards: null);
+        if (traits.Enchanted)
+        {
+            var aura = new Enchantment($"Probe Aura {_count++}", "", subtypes: [CardSubtype.Aura]);
+            aura.AddAbility(new KeywordAbility("Enchant permanent", aura, controller));
+            aura.SetOwner(controller);
+            aura.SetController(controller);
+            game.Services.Zones.PutNewObjectOntoBattlefield(aura, controller, auraEntry: AuraEntry.AttachedTo(made));
+        }
         All.Add((made, traits));
         return made;
     }
 
     /// <summary>Attackers and blockers are declared after every object is placed: one attacking player at a time (CR 506.2).</summary>
-    public void Fight()
+    public void Fight(Permanent? blockedSource = null)
     {
         var attackers = All.Where(o => o.Traits.Attacking).Select(o => o.Object).ToList();
+        Permanent? otherAttacker = null;
+        if (blockedSource is not null)
+        {
+            var controller = blockedSource.Controller!;
+            otherAttacker = scene.Game.Place(controller, new Creature($"Probe attacker {_count++}", "", 1, 1));
+            attackers.AddRange([blockedSource, otherAttacker]);
+        }
         if (attackers.Count > 0)
         {
             var attacking = attackers[0].Controller!;
@@ -98,10 +116,10 @@ public sealed class Zoo(Scene scene, Func<bool, Player> seat, bool exchangeOwner
             LiveAttack.Declare(attacking, defending, [.. attackers]);
         }
 
-        var blockers = All.Where(o => o.Traits.Blocking).Select(o => o.Object).ToList();
+        var blockers = All.Where(o => o.Traits.Blocking).ToList();
         if (blockers.Count > 0)
         {
-            var blockerSeat = blockers[0].Controller!;
+            var blockerSeat = blockers[0].Object.Controller!;
             Permanent? attacked = attackers.Count > 0 ? attackers[0] : null;
             if (attacked is null)
             {
@@ -111,7 +129,8 @@ public sealed class Zoo(Scene scene, Func<bool, Player> seat, bool exchangeOwner
                 LiveAttack.Declare(other, blockerSeat, attacked);
             }
 
-            foreach (var blocker in blockers) LiveAttack.Block(blocker, attacked);
+            foreach (var (blocker, traits) in blockers)
+                LiveAttack.Block(blocker, traits.BlocksSource ? blockedSource! : otherAttacker ?? attacked);
         }
     }
 

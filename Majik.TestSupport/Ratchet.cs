@@ -39,6 +39,11 @@ public static class Ratchet
 
         /// <summary>The files under a folder, as paths from the repository root.</summary>
         IReadOnlyList<string> Files(string folder);
+
+        /// <summary>Files containing a literal, to narrow a source scan before reading the matching files.</summary>
+        IReadOnlyList<string> FilesContaining(string folder, string extension, string literal) =>
+            [.. Files(folder).Where(file => file.EndsWith(extension, StringComparison.Ordinal)
+                && Read(file)?.Contains(literal, StringComparison.Ordinal) == true)];
     }
 
     /// <summary>The tree the test runs in.</summary>
@@ -210,5 +215,10 @@ public static class Ratchet
             (Git(root, "ls-tree", "-r", "--name-only", commit, "--", folder) ?? string.Empty)
             .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .ToList();
+
+        public IReadOnlyList<string> FilesContaining(string folder, string extension, string literal) =>
+            [.. (Git(root, "grep", "-l", "-F", "-e", literal, commit, "--", $":(glob){folder}/**/*{extension}") ?? string.Empty)
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(line => line[(commit.Length + 1)..])];
     }
 }

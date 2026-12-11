@@ -221,6 +221,41 @@ public abstract record ObjectFilter
         internal override CharacteristicSet Reads => CharacteristicSet.None;
     }
 
+    internal sealed record IsAttackingAlone : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => obj.AttackingAlone;
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+    }
+
+    internal sealed record BlocksSource : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) =>
+            obj.BlockedAttackers.Contains(scope.Source);
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+    }
+
+    internal sealed record IsCommander : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => obj.Commander;
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+    }
+
+    // CR 303.4b — a permanent is enchanted by an Aura attached to it.
+    internal sealed record IsEnchanted : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now)
+        {
+            foreach (var index in scope.View.Board.IndexesIn(ZoneType.Battlefield))
+            {
+                var attachment = scope.View.Board.Objects[index];
+                if (attachment.AttachedTo == obj.Ref && scope.View.Row(index).Subtypes.Contains(CardSubtype.Aura)) return true;
+            }
+            return false;
+        }
+
+        internal override CharacteristicSet Reads => CharacteristicSet.Subtypes;
+    }
+
     internal sealed record ExactPt(int Power, int Toughness) : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) =>
