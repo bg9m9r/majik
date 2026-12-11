@@ -273,6 +273,25 @@ public class BotDecisionCodecTests
     }
 
     [Fact]
+    public void Payment_RoundTripsWhichUnitIsSnow_AndAPhyrexianPipPaidWithLife()
+    {
+        var (self, opp) = BuildPlayers();
+        _game.Place(self, "Snow-Covered Forest");
+        _game.Place(self, "Forest");
+        var request = TestPayments.Request(self, "{1}{S}{R/P}");
+        var answer = PaymentAnswer.Of(request.Proposal!);
+        answer.Plan!.Assignments.Should().ContainSingle(a => a.Unit.Snow && a.Pays == CostSymbol.Snow);
+        answer.Plan.LifePips.Should().Equal(ManaColor.Red);
+
+        var json = System.Text.Json.JsonSerializer.Serialize(BotDecisionCodec.EncodePayment(answer));
+        var back = System.Text.Json.JsonSerializer.Deserialize<BotDecisionPayload>(json)!;
+        var decoded = BotDecisionCodec.DecodePayment(back, Ctx(self, opp), request);
+
+        decoded.Plan.Should().Be(answer.Plan);
+        request.Check(decoded).Should().BeNull("the decoded plan pays");
+    }
+
+    [Fact]
     public void Payment_ALogWrittenBeforePlans_IsReadAsThePlanItsSourcesStandFor()
     {
         // #4599 — an old log has only the sources named; none meant auto-pay.
