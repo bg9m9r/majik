@@ -64,3 +64,9 @@ abilities match the committed counter event and use the ordinary trigger
 queue and stack (CR 603.3, 714.2b). The sacrifice check uses the current
 final chapter and the live pending and stack entries for that battlefield
 object (CR 714.4, 704.5s). The facade exposes the counter kind as Lore.
+
+An awaited entry asks for the starting chapter when the Saga has read ahead.
+The deck gate refuses cards that print or grant read ahead until immediate
+returns can also await that choice (#4801). A pre-versioned save whose
+starting position or deck includes a Saga is refused before replay. Its
+command log predates the priority windows opened by chapter triggers.

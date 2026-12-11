@@ -13,6 +13,29 @@ namespace Majik.Core.Api.Tests;
 public sealed class FaceRecoveryGameTests
 {
     [Fact]
+    public async Task CurrentFableSaveRestoresResolvedChapterAtEmptyStackPriority()
+    {
+        const string name = "Fable of the Mirror-Breaker";
+        GameFacade Position() => LiveTable.Create(
+            new Seat(Hand: [name], Battlefield: ["Mountain", "Mountain", "Mountain"]), new Seat()).Facade;
+        using var original = Position();
+        var fable = original.Alice.Zones.Hand.GetCards().Single();
+        var saved = await Drive(original, p =>
+            p.LegalActions?.CastableCardIds.Contains(fable.InstanceId) == true ? LiveTable.Cast(fable) : Default(p),
+            p => p.LegalActions != null && original.LiveStack.Count == 0 &&
+                original.Alice.Zones.Battlefield.GetCards().Any(c => c.Name == "Goblin Shaman"));
+        var bytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(saved);
+        var snapshot = System.Text.Json.JsonSerializer.Deserialize<GameSnapshot>(bytes)!;
+        snapshot.RulesVersion.Should().Be(GameSnapshot.CurrentRulesVersion);
+        using var restored = await GameFacade.FromSnapshot(snapshot, Position);
+        restored.LiveStack.Count.Should().Be(0);
+        restored.Alice.Zones.Battlefield.GetCards().Should().ContainSingle(c => c.Name == "Goblin Shaman");
+        restored.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Single(c => c.Name == name)
+            .SagaState!.LoreCounters.Should().Be(1);
+        restored.GetState().Phase.Should().Be(saved.State.Phase);
+    }
+
+    [Fact]
     public async Task TargetsTheSecondPrintingBeforeOnlyThatDelverTransforms()
     {
         GameFacade Position() => LiveTable.Create(new Seat(Hand: ["Snakeskin Veil"],
