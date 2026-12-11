@@ -12,13 +12,10 @@ Wind Walk — {8}: Up to two target creatures each get +2/+2 and gain flying unt
 {1}, Sacrifice a creature of the chosen type: Target creature you control gains indestructible until end of turn.	1	Cost reader refused Sacrifice a creature of the chosen type	#5468
 {1}{B}{B}: Each creature you control with flying, deathtouch, and/or lifelink gets +1/+0 until end of turn.	1	Subject reader refused Each creature you control with flying, deathtouch, and/or lifelink	#5456
 {1}{B}{B}: Veldrane gets -3/-0 and gains forestwalk until end of turn.	1	Subject reader refused Veldrane	#5467
-{1}{B}{G}: Target creature you control with toxic gains deathtouch until end of turn.	1	Subject reader refused Target creature you control with toxic	#5457
 {1}{G}, Sacrifice ~: Two target creatures each get +2/+2 until end of turn.	1	Subject reader refused Two target creatures each	#5458
 {1}{R}: Creatures you control named ~ get +1/+0 until end of turn.	1	Subject reader refused Creatures you control named Genasi Enforcers	#5456
-{1}{W}: Target nonattacking, nonblocking creature gets +0/+2 until end of turn.	1	Subject reader refused Target nonattacking, nonblocking creature	#5457
 {2}, Sacrifice another creature or an enchantment: ~ gains first strike until end of turn.	1	Cost reader refused Sacrifice another creature or an enchantment	#5468
 {2}, {T}: All creatures get +2/+2 for as long as ~ remains tapped.	1	Duration reader refused for as long as this artifact remains tapped	#5453
-{2}, {T}: Target commander gains lifelink until end of turn.	1	Subject reader refused Target commander	#5457
 {2}, {T}: Target creature gets +0/+2 for as long as ~ remains tapped.	1	Duration reader refused for as long as this artifact remains tapped	#5453
 {2}, {T}: Target creature gets +0/+3 for as long as ~ remains tapped.	1	Duration reader refused for as long as this artifact remains tapped	#5453
 {2}, {T}: Target creature gets +1/+1 for as long as ~ remains tapped.	1	Duration reader refused for as long as this artifact remains tapped	#5453
@@ -29,12 +26,9 @@ Wind Walk — {8}: Up to two target creatures each get +2/+2 and gain flying unt
 {3}, {T}: Target creature gets +2/+0 for as long as ~ remains tapped.	1	Duration reader refused for as long as this artifact remains tapped	#5453
 {3}: Attacking creatures banded with ~ gain trample until end of turn.	1	Subject reader refused Attacking creatures banded with this creature	#5456
 {3}{B}{R}, Sacrifice a suspected creature: Target creature gets -5/-5 until end of turn.	1	Cost reader refused Sacrifice a suspected creature	#5468
-{3}{G}: Target attacking Wolf or Werewolf gains indestructible until end of turn.	1	Subject reader refused Target attacking Wolf or Werewolf	#5449
 {8}: ~ and up to one other target creature each get +3/+3 until end of turn.	1	Subject reader refused This creature and up to one other target creature each	#5458
 {B}, {T}, Sacrifice ~: Each equipped creature and Equipment you control gains deathtouch until end of turn.	1	Subject reader refused Each equipped creature and Equipment you control	#5456
 {B}: Crovax gains flying until end of turn.	1	Subject reader refused Crovax	#5467
-{B}: Target creature that's attacking alone gets +1/+1 until end of turn.	1	Subject reader refused Target creature that's attacking alone	#5457
-{B}: Target green creature blocking ~ gets -1/-1 until end of turn.	1	Subject reader refused Target green creature blocking this creature	#5457
 {B}{B}: Creatures with shadow get +1/+0 until end of turn and creatures without shadow get -1/-0 until end of turn.	1	Effect reader cannot bind two independent P/T changes	#5469
 {R/W}: Red creatures and white creatures you control gain first strike until end of turn.	1	Subject reader refused Red creatures and white creatures you control	#5456
 {R}, Sacrifice another creature or an enchantment: ~ gets +1/+0 and gains menace until end of turn.	1	Cost reader refused Sacrifice another creature or an enchantment	#5468
@@ -43,5 +37,4 @@ Wind Walk — {8}: Up to two target creatures each get +2/+2 and gain flying unt
 {R}{G}{W}: ~ and each other creature with the same name as it get +3/+3 until end of turn.	1	Subject reader refused This creature and each other creature with the same name as it	#5456
 {R}{R}: ~ and another target creature each get +1/+0 until end of turn.	1	Subject reader refused This creature and another target creature each	#5458
 {T}: Each 1/1 creature you control gets +1/+2 until end of turn.	1	Subject reader refused Each 1/1 creature you control	#5456
-{T}: Target ~ creature gets +1/+1 until end of turn.	1	Subject reader refused Target Assembly-Worker creature	#5429
 {X}{B}{B}: Target creature gets -0/-X until end of turn and ~ gets +X/+0 until end of turn.	1	Effect reader cannot bind two independent P/T changes	#5469

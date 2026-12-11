@@ -61,6 +61,12 @@ internal static class LiveDefinition
         ObjectFilter.IsBandedWithSource => scope.Source is { } source && obj is Permanent candidate
             && CombatStatus.Of(source)?.AreBandmates(source, candidate) == true,
         ObjectFilter.Blocking => obj is Permanent blocker && blocker.IsBlocking(),
+        ObjectFilter.IsAttackingAlone => obj is Permanent attacker && CombatStatus.Of(attacker)?.IsAttackingAlone(attacker) == true,
+        ObjectFilter.BlocksSource => obj is Permanent blocker && (scope.TargetSource ?? scope.Source?.Ref) is { } source
+            && CombatStatus.Of(blocker)?.AttackerRefsBlockedBy(blocker).Contains(source) == true,
+        ObjectFilter.IsCommander => (obj.Controller ?? obj.Owner)?.Game?.Commanders.IsCommander(obj) == true,
+        ObjectFilter.IsEnchanted => obj is Permanent enchanted
+            && enchanted.Attachments.Any(attachment => CurrentTypes.HasSubtype(attachment, CardSubtype.Aura)),
         ObjectFilter.ExactPt f => obj is Permanent creature && creature.IsEffectivelyCreature()
             && creature.GetEffectivePower() == f.Power && creature.GetEffectiveToughness() == f.Toughness,
         ObjectFilter.InYourTurn => scope.Effects?.ActivePlayer is { } active && ReferenceEquals(active, scope.You),
