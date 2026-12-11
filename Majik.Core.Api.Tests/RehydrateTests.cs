@@ -8,8 +8,8 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Random;
 using Majik.Core.Zones;
-using Xunit;
 using Majik.TestSupport;
+using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Api.Tests;
@@ -233,18 +233,18 @@ public class RehydrateTests
         var game = facade.FullGameTask!;
         for (var step = 0; step < 1000; step++)
         {
-            if (game.IsCompleted) return false;
+            if (game.IsCompleted) break;
             var read = channel.Reader.WaitToReadAsync().AsTask();
-            var winner = await Task.WhenAny(read, game);
-            if (winner == game) return false;
-            if (!await read) return false;
+            var winner = await Task.WhenAny(read, game).WaitAsync(HangGuard.Bound);
+            if (winner == game) break;
+            if (!await read) break;
             if (!channel.Reader.TryRead(out var prompt)) continue;
             if (stopAt is not null && stopAt(prompt)) return true;
 
-            var cmd = NextCommand(facade, prompt) with { PlayerId = prompt.PlayerId };
-            try { await facade.SubmitAsync(cmd); }
-            catch (InvalidOperationException) { return false; }
+            var cmd = SnapshotReplayTests.NextCommand(facade, prompt) with { PlayerId = prompt.PlayerId };
+            await facade.SubmitAsync(cmd).WaitAsync(HangGuard.Bound);
         }
+        await game.WaitAsync(HangGuard.Bound);
         return false;
     }
 
@@ -276,14 +276,13 @@ public class RehydrateTests
         {
             if (game.IsCompleted) break;
             var read = channel.Reader.WaitToReadAsync().AsTask();
-            var winner = await Task.WhenAny(read, game);
+            var winner = await Task.WhenAny(read, game).WaitAsync(HangGuard.Bound);
             if (winner == game) break;
             if (!await read) break;
             if (!channel.Reader.TryRead(out var prompt)) continue;
 
-            var cmd = NextCommand(facade, prompt) with { PlayerId = prompt.PlayerId };
-            try { await facade.SubmitAsync(cmd); }
-            catch (InvalidOperationException) { break; }
+            var cmd = SnapshotReplayTests.NextCommand(facade, prompt) with { PlayerId = prompt.PlayerId };
+            await facade.SubmitAsync(cmd).WaitAsync(HangGuard.Bound);
             submitted++;
 
             if (checkpoint == null && submitted >= checkpointAfter)
@@ -293,6 +292,8 @@ public class RehydrateTests
             }
         }
 
+        await game.WaitAsync(HangGuard.Bound);
+
         // If the game ended before the checkpoint point, take it now.
         checkpoint ??= facade.SaveSnapshot();
         if (checkpointAt == 0) checkpointAt = checkpoint.Log.Count;
@@ -300,34 +301,6 @@ public class RehydrateTests
         var fullLog = facade.SaveSnapshot().Log;
         var commandsSince = fullLog.Skip(checkpointAt).ToList();
         return (facade.GetState(), fullLog, checkpoint, commandsSince);
-    }
-
-    private static GameCommand NextCommand(GameFacade facade, PromptDto prompt)
-    {
-        var kinds = prompt.ExpectedKinds;
-        if (kinds.Contains(nameof(MulliganCommand)))
-            return new MulliganCommand(Keep: true);
-        if (kinds.Contains(nameof(ChooseCardsToBottomCommand)))
-        {
-            var n = prompt.BottomCount ?? 0;
-            var hand = PlayerOf(facade, prompt.PlayerId).Hand.Cards;
-            return new ChooseCardsToBottomCommand(hand.Take(n).Select(c => c.InstanceId).ToList());
-        }
-        if (kinds.Contains(nameof(DeclareAttackersCommand)))
-        {
-            var me = PlayerOf(facade, prompt.PlayerId);
-            var opp = OpponentOf(facade, prompt.PlayerId);
-            var attackers = me.Battlefield.Cards
-                .Where(c => c.Types.Contains("Creature") && !c.Tapped && !c.SummoningSickness)
-                .Select(c => new AttackerDeclarationDto(c.InstanceId, opp.Id))
-                .ToList();
-            return new DeclareAttackersCommand(attackers);
-        }
-        if (kinds.Contains(nameof(DeclareBlockersCommand)))
-            return new DeclareBlockersCommand(System.Array.Empty<BlockerDeclarationDto>());
-        if (kinds.Contains(nameof(OrderTriggersCommand)))
-            return new OrderTriggersCommand(System.Array.Empty<System.Guid>());
-        return new PassPriorityCommand();
     }
 
     // -----------------------------------------------------------------------
@@ -400,9 +373,4 @@ public class RehydrateTests
     private static List<string> ZoneIds(ZoneDto z) =>
         z.Cards.Select(c => $"{c.Name}|{c.InstanceId}").ToList();
 
-    private static PlayerDto PlayerOf(GameFacade facade, System.Guid playerId)
-        => facade.GetState().Players.First(p => p.Id == playerId);
-
-    private static PlayerDto OpponentOf(GameFacade facade, System.Guid playerId)
-        => facade.GetState().Players.First(p => p.Id != playerId);
 }

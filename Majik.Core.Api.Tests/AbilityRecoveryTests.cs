@@ -8,6 +8,7 @@ using Majik.Core.Api.Tests.DeckCardBehaviour;
 using Majik.Core.Cards;
 using Majik.Core.Random;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -34,12 +35,11 @@ public sealed class AbilityRecoveryTests
         using var game = Position();
         var prompts = Channel.CreateUnbounded<PromptDto>();
         using var sub = game.SubscribePrompts(p => prompts.Writer.TryWrite(p));
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
-        await game.StartFullGameAsync(firstPlayerSlot: firstSeat, rng: new GameRandom(19), ct: timeout.Token);
+        await game.StartFullGameAsync(firstPlayerSlot: firstSeat, rng: new GameRandom(19)).WaitAsync(HangGuard.Bound);
         ActivateLoyaltyAbilityCommand? chosen = null;
         while (chosen is null)
         {
-            var prompt = await prompts.Reader.ReadAsync(timeout.Token);
+            var prompt = await prompts.Reader.ReadAsync().AsTask().WaitAsync(HangGuard.Bound);
             GameCommand answer;
             if (prompt.ExpectedKinds.Contains(nameof(MulliganCommand))) answer = new MulliganCommand(true);
             else if (prompt.ExpectedKinds.Contains(nameof(ActivateLoyaltyAbilityCommand)))
@@ -48,11 +48,11 @@ public sealed class AbilityRecoveryTests
                 answer = chosen = new ActivateLoyaltyAbilityCommand(offer.PermanentInstanceId, offer.AbilityId);
             }
             else answer = new PassPriorityCommand();
-            await game.SubmitAsync(answer with { PlayerId = prompt.PlayerId }, timeout.Token);
+            await game.SubmitAsync(answer with { PlayerId = prompt.PlayerId }).WaitAsync(HangGuard.Bound);
         }
 
         var saved = JsonSerializer.Deserialize<GameSnapshot>(JsonSerializer.Serialize(game.SaveSnapshot()))!;
-        using var restored = await GameFacade.FromSnapshot(saved, Position, ct: timeout.Token);
+        using var restored = await GameFacade.FromSnapshot(saved, Position).WaitAsync(HangGuard.Bound);
         var permanent = restored.Seats[firstSeat].Zones.Battlefield.GetCards().OfType<Planeswalker>().Single();
         permanent.Loyalty.Should().Be(1);
         var action = (ActivateLoyaltyAbilityCommand)restored.Log.Actions.Last().Command;

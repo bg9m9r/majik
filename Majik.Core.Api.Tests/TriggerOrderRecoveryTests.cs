@@ -1,4 +1,3 @@
-using Majik.TestSupport;
 using System.Text.Json;
 using System.Threading.Channels;
 using FluentAssertions;
@@ -10,6 +9,7 @@ using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Random;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -27,13 +27,11 @@ public sealed class TriggerOrderRecoveryTests
         var originalEffects = new List<int>();
         var restoredEffects = new List<int>();
         using var game = Position(originalEffects, repeat, sharedSource, attach: attach);
-        using var timeout = new CancellationTokenSource(HangGuard.Bound);
-        var saved = await PlayThroughTriggerResolution(game, originalEffects, repeat, timeout.Token);
+        var saved = await PlayThroughTriggerResolution(game, originalEffects, repeat);
         originalEffects.Should().Equal(repeat ? [1, 2, 1] : [1, 2]);
 
-        using var replayTimeout = new CancellationTokenSource(HangGuard.Bound);
         using var restored = await GameFacade.FromSnapshot(saved,
-            () => Position(restoredEffects, repeat, sharedSource, swapProposedOrder, attach), ct: replayTimeout.Token);
+            () => Position(restoredEffects, repeat, sharedSource, swapProposedOrder, attach)).WaitAsync(HangGuard.Bound);
         restoredEffects.Should().Equal(originalEffects);
         var oldOrder = saved.Log.Select(entry => entry.Command).OfType<OrderTriggersCommand>().Single();
         var newOrder = restored.SaveSnapshot().Log.Select(entry => entry.Command).OfType<OrderTriggersCommand>().Single();
@@ -65,14 +63,13 @@ public sealed class TriggerOrderRecoveryTests
             return game;
         }
 
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
         var effects = new List<int>();
         using var game = PositionWithFirings(effects, false);
-        var snapshot = await PlayThroughTriggerResolution(game, effects, repeat: false, timeout.Token);
+        var snapshot = await PlayThroughTriggerResolution(game, effects, repeat: false);
         effects.Should().Equal(3, 7);
         var restoredEffects = new List<int>();
         using var restored = await GameFacade.FromSnapshot(snapshot,
-            () => PositionWithFirings(restoredEffects, true), ct: timeout.Token);
+            () => PositionWithFirings(restoredEffects, true)).WaitAsync(HangGuard.Bound);
         restoredEffects.Should().Equal(effects);
     }
 
@@ -83,8 +80,7 @@ public sealed class TriggerOrderRecoveryTests
     {
         var effects = new List<int>();
         using var game = Position(effects, repeat: false);
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
-        var saved = await PlayThroughTriggerResolution(game, effects, repeat: false, timeout.Token);
+        var saved = await PlayThroughTriggerResolution(game, effects, repeat: false);
         var index = saved.Log.ToList().FindIndex(entry => entry.Command is OrderTriggersCommand);
         var log = saved.Log.ToArray();
         var bindings = log[index].TriggerEntries!;
@@ -92,7 +88,7 @@ public sealed class TriggerOrderRecoveryTests
         var unmatched = saved with { InstanceKeys = legacy ? null : saved.InstanceKeys, Log = log };
         var position = legacy ? 0 : 1;
         var missingId = ((OrderTriggersCommand)log[index].Command).StackObjectIdsInOrder[position];
-        var replay = () => GameFacade.FromSnapshot(unmatched, () => Position([], repeat: false), ct: timeout.Token);
+        var replay = () => GameFacade.FromSnapshot(unmatched, () => Position([], repeat: false)).WaitAsync(HangGuard.Bound);
         await replay.Should().ThrowAsync<InvalidOperationException>()
             .WithMessage($"*command {index + 1} (OrderTriggersCommand)*StackObjectIdsInOrder[{position}]*{missingId}*");
     }
@@ -106,11 +102,10 @@ public sealed class TriggerOrderRecoveryTests
         var effects = new List<int>();
         using var scope = DeterministicIdScope.Push(new DeterministicIdSource(seed));
         using var game = Position(effects, repeat: true);
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
-        var saved = await PlayThroughTriggerResolution(game, effects, repeat: true, timeout.Token);
+        var saved = await PlayThroughTriggerResolution(game, effects, repeat: true);
         var restoredEffects = new List<int>();
         var log = legacy ? saved.Log.Select(entry => entry with { TriggerEntries = null }).ToArray() : saved.Log;
-        using var restored = await GameFacade.Rehydrate(() => Position(restoredEffects, repeat: true), seed, log, saved.EngineBuildId, ct: timeout.Token);
+        using var restored = await GameFacade.Rehydrate(() => Position(restoredEffects, repeat: true), seed, log, saved.EngineBuildId).WaitAsync(HangGuard.Bound);
         restoredEffects.Should().Equal(1, 2, 1);
         restored.SaveSnapshot().Log.Select(l => l.Command).OfType<OrderTriggersCommand>().Single()
             .StackObjectIdsInOrder.Should().Equal(log.Select(l => l.Command).OfType<OrderTriggersCommand>().Single().StackObjectIdsInOrder);
@@ -122,11 +117,10 @@ public sealed class TriggerOrderRecoveryTests
     public async Task LegacyHostSnapshotRequiresEveryWireId(bool replaceSecondId)
     {
         const int seed = 19;
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
         using var originalIds = DeterministicIdScope.Push(new DeterministicIdSource(seed));
         var effects = new List<int>();
         using var game = Position(effects, repeat: false);
-        var snapshot = await PlayThroughTriggerResolution(game, effects, repeat: false, timeout.Token);
+        var snapshot = await PlayThroughTriggerResolution(game, effects, repeat: false);
         var log = snapshot.Log.ToArray();
         var index = Array.FindIndex(log, entry => entry.Command is OrderTriggersCommand);
         var order = (OrderTriggersCommand)log[index].Command;
@@ -140,7 +134,7 @@ public sealed class TriggerOrderRecoveryTests
         using var rebuiltIds = DeterministicIdScope.Push(new DeterministicIdSource(seed));
         var restoredEffects = new List<int>();
         var restore = () => GameFacade.FromSnapshot(legacy,
-            () => Position(restoredEffects, repeat: false, swapProposedOrder: true), ct: timeout.Token);
+            () => Position(restoredEffects, repeat: false, swapProposedOrder: true)).WaitAsync(HangGuard.Bound);
         if (replaceSecondId)
         {
             await restore.Should().ThrowAsync<InvalidOperationException>()
@@ -179,15 +173,15 @@ public sealed class TriggerOrderRecoveryTests
     }
 
     private static async Task<GameSnapshot> PlayThroughTriggerResolution(
-        GameFacade game, List<int> effects, bool repeat, CancellationToken ct)
+        GameFacade game, List<int> effects, bool repeat)
     {
         var prompts = Channel.CreateUnbounded<PromptDto>();
         using var sub = game.SubscribePrompts(p => prompts.Writer.TryWrite(p));
-        await game.StartFullGameAsync(rng: new GameRandom(19), ct: ct);
+        await game.StartFullGameAsync(rng: new GameRandom(19)).WaitAsync(HangGuard.Bound);
         int count = repeat ? 3 : 2;
         while (true)
         {
-            var prompt = await prompts.Reader.ReadAsync(ct);
+            var prompt = await prompts.Reader.ReadAsync().AsTask().WaitAsync(HangGuard.Bound);
             if (effects.Count == count) break;
             GameCommand answer;
             if (prompt.ExpectedKinds.Contains(nameof(MulliganCommand))) answer = new MulliganCommand(true);
@@ -200,7 +194,7 @@ public sealed class TriggerOrderRecoveryTests
             }
             else if (prompt.ExpectedKinds.Contains(nameof(PassPriorityCommand))) answer = new PassPriorityCommand();
             else throw new InvalidOperationException(string.Join("/", prompt.ExpectedKinds));
-            await game.SubmitAsync(answer with { PlayerId = prompt.PlayerId }, ct);
+            await game.SubmitAsync(answer with { PlayerId = prompt.PlayerId }).WaitAsync(HangGuard.Bound);
         }
         foreach (var seat in game.Seats)
             JsonSerializer.Serialize(game.GetStateFor(seat.Id), JsonSerializerOptions.Web).Should().NotContain("triggerEntries");
