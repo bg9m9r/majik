@@ -23,5 +23,7 @@ public static class CastSpend
         ICard card, Player caster, IAlternativeCost? alternative, IEnumerable<IAdditionalCost>? costs = null) =>
         ManaSpendContext.ForProspectiveCast(card, caster)
             .Taking((alternative as PrintedAlternativeCost)?.Kept(card, caster))
-            .Withholding(TotalCostPayments.TappedFor(costs));
+            .Withholding(TotalCostPayments.TappedFor(costs))
+            .Taking(costs?.OfType<DelveCost>().SelectMany(part => part.PaidWith).ToArray())
+            .Reserving(costs?.Cast<object>() ?? [], (alternative as PrintedAlternativeCost)?.Spec.Life ?? 0);
 }

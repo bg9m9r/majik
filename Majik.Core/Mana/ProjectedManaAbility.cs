@@ -15,6 +15,18 @@ internal sealed class ProjectedManaAbility(IManaAbility ability, ManaBundle bund
     internal int? ChoiceIndex { get; } = bundle.Choices.Count == 0 ? null : index;
     private bool Restricted { get; } = bundle.Units.Any(u => u.Restriction != null);
     internal IReadOnlyList<ManaUnit>? ActivationPayment { get; private init; }
+    internal IReadOnlyList<Cards.ICard>? CostObjects { get; private init; }
+
+    internal static IManaAbility WithCostObjects(IManaAbility ability, IReadOnlyList<Cards.ICard> objects)
+    {
+        var projection = ability as ProjectedManaAbility;
+        return new ProjectedManaAbility(projection?.Ability ?? ability,
+            projection?.Bundle ?? new ManaBundle(UnitsOf(ability), []), null, projection?.ChoiceIndex ?? 0)
+        { ActivationPayment = projection?.ActivationPayment, CostObjects = objects };
+    }
+
+    internal static bool IsUnrestricted(IManaAbility output) =>
+        output is ProjectedManaAbility projected ? !projected.Restricted : output.SpendRestriction == null;
 
     internal static IManaAbility ForSpend(IManaAbility output, ManaSpendContext spend)
     {
@@ -29,7 +41,7 @@ internal sealed class ProjectedManaAbility(IManaAbility ability, ManaBundle bund
         var projection = ability as ProjectedManaAbility;
         return new ProjectedManaAbility(projection?.Ability ?? ability,
             projection?.Bundle ?? new ManaBundle(UnitsOf(ability), []), null, projection?.ChoiceIndex ?? 0)
-        { ActivationPayment = paid };
+        { ActivationPayment = paid, CostObjects = projection?.CostObjects };
     }
 
     public object Source => Ability.Source;
@@ -48,6 +60,25 @@ internal sealed class ProjectedManaAbility(IManaAbility ability, ManaBundle bund
 
     internal static IReadOnlyList<ManaUnit> UnitsOf(IManaAbility ability) => ability is ProjectedManaAbility projected
         ? projected.Bundle.Units : ManaAbilityActivator.UnitsOf(ability, ability.ManaGenerated);
+
+    // Project the same replacement and triggered outcomes, using the amount this
+    // occurrence will actually produce. Keep the original ability for live execution.
+    internal static IEnumerable<IManaAbility> WithProduction(IManaAbility option, ManaCost amount,
+        ManaSpendContext? spend, int demand)
+    {
+        var previous = option as ProjectedManaAbility;
+        var ability = previous?.Ability ?? option;
+        int? selected = previous?.ChoiceIndex;
+        var compact = selected is not >= 0;
+        var index = 0;
+        foreach (var bundle in TriggeredMana.Project(ability, compact, demand, amount))
+        {
+            var choice = compact ? ~index : index;
+            index++;
+            if (selected == null || selected == choice)
+                yield return new ProjectedManaAbility(ability, bundle, spend, choice);
+        }
+    }
 
     internal static IEnumerable<IManaAbility> For(IManaAbility ability, ManaSpendContext? spend, int? selectedOutput = null, bool includeFeeders = false, int demand = 1)
     {

@@ -94,25 +94,15 @@ public static class MoxAmberFactory
                 source: mox,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(code),
-                canActivateCheck: () => !abilitySource.IsTapped
-                                     && ColorAvailable(abilitySource, capturedColor)));
+                canActivateCheck: ManaRead.Battlefield(mox, cards => ColorAvailable(cards, capturedColor))));
         }
 
         return mox;
     }
 
-    /// <summary>
-    /// True if <paramref name="mox"/>'s controller controls at least one
-    /// legendary creature or planeswalker whose colour set contains
-    /// <paramref name="color"/>. Colour derived from printed mana cost
-    /// via <see cref="CardColors.GetColors"/> (CR 105).
-    /// </summary>
-    private static bool ColorAvailable(Permanent mox, ManaColor color)
+    private static bool ColorAvailable(IEnumerable<ICard> cards, ManaColor color)
     {
-        var controller = mox.Controller;
-        if (controller == null) return false;
-
-        foreach (var card in controller.Zones.Battlefield.GetCards())
+        foreach (var card in cards)
         {
             if (!card.HasSupertype(CardSupertype.Legendary)) continue;
             if (!(card.HasType(CardType.Creature) || card.HasType(CardType.Planeswalker))) continue;

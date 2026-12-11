@@ -35,7 +35,7 @@ public sealed class SacrificeAnArtifactOrDiscardCardAdditionalCost : IAdditional
     public string Description => "sacrifice an artifact or discard a card";
 
 
-    public int SacrificeCount => 1;
+    public int SacrificeCount => ChosenOption == 1 ? 0 : 1;
 
     public IReadOnlyList<Permanent> EligiblePermanents(Player player) =>
         player == null || ChosenOption == 1 ? Array.Empty<Permanent>() : SacrificeChoice.Eligible(player, p => CurrentTypes.HasType(p, CardType.Artifact));

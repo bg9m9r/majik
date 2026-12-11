@@ -198,12 +198,9 @@ public sealed class SanctumWeaverManaAbility : ManaAbility
         : base(
             source: source,
             controller: controller,
-            manaGenerator: () =>
-            {
-                var n = SanctumWeaverFactory.CountEnchantments(controller);
-                return SanctumWeaverFactory.BuildColorMana(colorPip, n);
-            },
-            canActivateCheck: () => !source.IsTapped)
+            manaGenerator: ManaRead.Battlefield(source, cards => SanctumWeaverFactory.BuildColorMana(
+                colorPip, cards.Count(c => CurrentTypes.HasType(c, CardType.Enchantment)))),
+            canActivateCheck: ManaRead.Cost(() => !source.IsTapped))
     {
         Source = source;
         ColorPip = colorPip;

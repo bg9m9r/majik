@@ -323,6 +323,8 @@ public sealed class TotalCostPaymentsInAGameTests
 
         plans.Select(p => p.Rest.ToBraceString()).Should().Equal("{2}{B}", "{3}{B}", "{4}{B}");
         plans.Should().OnlyContain(p => p.Tapped.Count == 0, "delve taps nothing");
+        plans.Select(p => p.Exiled.Count).Should().Equal(3, 2, 1);
+        plans[0].Exiled.Should().BeEquivalentTo(game.Alice.Zones.Graveyard.GetCards());
     }
 
     [Fact]

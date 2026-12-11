@@ -50,6 +50,8 @@ public sealed class SacrificeCreatureOrPayManaAdditionalCost : IAddsManaToTotalC
     /// <inheritdoc/>
     public int? ChosenOption { get; private set; }
 
+    public int SacrificeCount => ChosenOption == 1 ? 0 : 1;
+
     /// <inheritdoc/>
     public void ChooseOption(int? index) => ChosenOption = index;
 

@@ -149,8 +149,8 @@ public static class MirrexFactory
                 var chosen = colorPicker?.Invoke() ?? LotusCobraFactory.DefaultColor;
                 return LotusCobraFactory.BuildOneManaOfColor(chosen);
             },
-            canActivateCheck: () =>
-                !abilitySource.IsTapped && abilitySource.HasSummoningSickness);
+            canActivateCheck: ManaRead.Cost(() =>
+                !abilitySource.IsTapped && abilitySource.HasSummoningSickness));
 
         land.AddAbility(anyColor);
 

@@ -106,8 +106,8 @@ public static class MirrodinsCoreFactory
             source: land,
             controller: owner,
             manaGenerated: ManaCost.Parse("C"),
-            canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield
-                                    && !abilitySource.IsTapped));
+            canActivateCheck: ManaRead.Cost(() => abilitySource.Zone == ZoneType.Battlefield
+                                    && !abilitySource.IsTapped)));
 
         // ----------------------------------------------------------------
         // {T}: Put a charge counter on this land. (CR 602 — ordinary
@@ -150,10 +150,10 @@ public static class MirrodinsCoreFactory
                 source: land,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield
+                canActivateCheck: ManaRead.Cost(() => abilitySource.Zone == ZoneType.Battlefield
                                         && !abilitySource.IsTapped
-                                        && abilitySource.Counters.Count(CounterType.Charge) > 0,
-                additionalCostPayer: ManaAbilityCosts.Other("Removes a charge counter", _ => RemoveOneChargeCounter(abilitySource))));
+                                        && abilitySource.Counters.Count(CounterType.Charge) > 0),
+                additionalCostPayer: ManaAbilityCosts.RemovesCounter(CounterType.Charge, "Removes a charge counter", _ => RemoveOneChargeCounter(abilitySource))));
         }
 
         return land;

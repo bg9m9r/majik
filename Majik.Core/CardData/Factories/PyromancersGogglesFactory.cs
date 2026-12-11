@@ -76,7 +76,7 @@ public static class PyromancersGogglesFactory
             source: goggles,
             controller: owner,
             manaGenerated: ManaCost.Parse("R"),
-            canActivateCheck: () => !abilitySource.IsTapped));
+            canActivateCheck: ManaRead.Cost(() => !abilitySource.IsTapped)));
 
         // --------------------------------------------------------------
         // Copy rider — structural only (v1).

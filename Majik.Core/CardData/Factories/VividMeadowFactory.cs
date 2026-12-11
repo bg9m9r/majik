@@ -119,8 +119,8 @@ public static class VividMeadowFactory
             source: land,
             controller: owner,
             manaGenerated: ManaCost.Parse("W"),
-            canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield
-                                    && !abilitySource.IsTapped));
+            canActivateCheck: ManaRead.Cost(() => abilitySource.Zone == ZoneType.Battlefield
+                                    && !abilitySource.IsTapped)));
 
         // ----------------------------------------------------------------
         // {T}, Remove a charge counter from this land: Add one mana of any
@@ -144,10 +144,10 @@ public static class VividMeadowFactory
                 source: land,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield
+                canActivateCheck: ManaRead.Cost(() => abilitySource.Zone == ZoneType.Battlefield
                                         && !abilitySource.IsTapped
-                                        && abilitySource.Counters.Count(CounterType.Charge) > 0,
-                additionalCostPayer: ManaAbilityCosts.Other("Removes a charge counter", _ => RemoveOneChargeCounter(abilitySource))));
+                                        && abilitySource.Counters.Count(CounterType.Charge) > 0),
+                additionalCostPayer: ManaAbilityCosts.RemovesCounter(CounterType.Charge, "Removes a charge counter", _ => RemoveOneChargeCounter(abilitySource))));
         }
 
         return land;

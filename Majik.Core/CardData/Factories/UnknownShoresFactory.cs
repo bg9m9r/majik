@@ -88,12 +88,12 @@ public static class UnknownShoresFactory
                 source: land,
                 controller: owner,
                 manaGenerated: mana,
-                canActivateCheck: () =>
+                canActivateCheck: ManaRead.Cost(() =>
                 {
                     if (abilitySource.IsTapped) return false;
                     var controller = abilitySource.Controller ?? owner;
                     return controller.ManaPool.CanPay(GenericOne);
-                },
+                }),
                 additionalCostPayer: ManaAbilityCosts.PayMana(GenericOne)));
         }
 

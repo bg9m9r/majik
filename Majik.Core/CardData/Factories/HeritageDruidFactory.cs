@@ -117,7 +117,7 @@ public sealed class HeritageDruidManaAbility : ManaAbility
             // CR 605.1 — legal only while three untapped Elves you control
             // exist. No {T}/summoning-sickness gate (cost is "Tap … Elves",
             // not a {T} symbol — CR 302.6 does not apply).
-            canActivateCheck: () => tapCost.CanPay(controller),
+            canActivateCheck: ManaRead.Cost(() => tapCost.CanPay(controller)),
             // The entire cost is paying the tap-three-Elves cost.
             additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Taps three untapped Elves you control", OnlyTaps: true), ManaAbilityCosts.Pays(tapCost)),
             // CR 602.2b — Heritage Druid does NOT tap itself; the only cost

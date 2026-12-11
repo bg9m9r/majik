@@ -62,7 +62,7 @@ public static class LlanowarTribeFactory
             source: card,
             controller: owner,
             manaGenerated: ManaCost.Parse("{G}{G}{G}"),
-            canActivateCheck: () => !abilitySource.IsTapped));
+            canActivateCheck: ManaRead.Cost(() => !abilitySource.IsTapped)));
 
         return card;
     }

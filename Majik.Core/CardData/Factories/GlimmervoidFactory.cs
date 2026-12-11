@@ -101,7 +101,7 @@ public static class GlimmervoidFactory
                 source: card,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => !abilitySource.IsTapped));
+                canActivateCheck: ManaRead.Cost(() => !abilitySource.IsTapped)));
         }
 
         // ------------------------------------------------------------------

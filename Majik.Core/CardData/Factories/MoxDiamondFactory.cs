@@ -109,7 +109,7 @@ public static class MoxDiamondFactory
                 source: mox,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(code),
-                canActivateCheck: () => !abilitySource.IsTapped));
+                canActivateCheck: ManaRead.Cost(() => !abilitySource.IsTapped)));
         }
 
         // ----------------------------------------------------------------

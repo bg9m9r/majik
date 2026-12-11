@@ -99,18 +99,17 @@ public static class StarCompassFactory
             source: source,
             controller: controller,
             manaGenerated: ManaCost.Parse(colorPip),
-            canActivateCheck: () => !source.IsTapped
-                                    && ControlsBasicLandSubtype(controller, subtype));
+            canActivateCheck: ManaRead.Battlefield(source, cards => ControlsBasicLandSubtype(cards, subtype)));
 
     /// <summary>
-    /// True iff <paramref name="controller"/> controls at least one battlefield
+    /// True if the supplied battlefield contains at least one
     /// permanent that is a land carrying basic-land subtype
     /// <paramref name="subtype"/> (CR 305.6 — a Mountain "could produce" {R},
     /// etc.).
     /// </summary>
-    private static bool ControlsBasicLandSubtype(Player controller, CardSubtype subtype)
-        => controller.Zones.Battlefield.GetCards()
-            .Any(c => c.HasType(CardType.Land) && c.HasSubtype(subtype));
+    private static bool ControlsBasicLandSubtype(IEnumerable<ICard> cards, CardSubtype subtype)
+        => cards
+            .Any(c => c.HasSupertype(CardSupertype.Basic) && CurrentTypes.HasSubtype(c, subtype));
 
     /// <summary>
     /// Test/agent helper: return the colour slot for <paramref name="colorPip"/>

@@ -118,9 +118,9 @@ public static class PentadPrismFactory
                 source: prism,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield
-                                        && abilitySource.Counters.Count(CounterType.Charge) > 0,
-                additionalCostPayer: ManaAbilityCosts.Other("Removes a charge counter", _ => RemoveOneChargeCounter(abilitySource)),
+                canActivateCheck: ManaRead.Cost(() => abilitySource.Zone == ZoneType.Battlefield
+                                        && abilitySource.Counters.Count(CounterType.Charge) > 0),
+                additionalCostPayer: ManaAbilityCosts.RemovesCounter(CounterType.Charge, "Removes a charge counter", _ => RemoveOneChargeCounter(abilitySource)),
                 tapsAsCost: false));
         }
 

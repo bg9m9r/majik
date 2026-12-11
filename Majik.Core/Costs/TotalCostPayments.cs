@@ -55,7 +55,21 @@ public sealed record TotalCostPaymentHint(int Needed, int Free);
 /// <summary>What is left of a total after the first objects of a
 /// <see cref="TotalCostPayments.Plans"/> order pay their part, and the
 /// permanents tapped to do so (they make no mana for this spell).</summary>
-public sealed record TotalCostPaymentPlan(ManaCost Rest, IReadOnlyCollection<ICard> Tapped);
+public sealed record TotalCostPaymentPlan(ManaCost Rest, IReadOnlyCollection<ICard> Tapped)
+{
+    public IReadOnlyCollection<ICard> Exiled { get; init; } = [];
+
+    internal static TotalCostPaymentPlan From(ManaCost rest, IEnumerable<ICard> objects)
+    {
+        var selected = objects.ToArray();
+        return new(rest, selected.Where(c => c.Zone == Zones.ZoneType.Battlefield).ToArray())
+        {
+            Exiled = selected.Where(c => c.Zone == Zones.ZoneType.Graveyard).ToArray(),
+        };
+    }
+
+    internal Mana.ManaSpendContext ReserveIn(Mana.ManaSpendContext spend) => spend.Withholding(Tapped).Taking(Exiled);
+}
 
 /// <summary>
 /// CR 601.2f-h — the one mechanism for delve (CR 702.66), improvise
@@ -156,7 +170,7 @@ public static class TotalCostPayments
     /// only what auto-pay would take: a source that is sacrificed for mana
     /// (Lotus Bloom) is otherwise taken for mana the bot does not have, and
     /// the bot taps it for {1} instead.</param>
-    public static async Task<IReadOnlyList<IPaysPartOfTotal>> ChooseAsync(
+    public static Task<IReadOnlyList<IPaysPartOfTotal>> ChooseAsync(
         ICard spell,
         Player caster,
         IPlayerAgent agent,
@@ -166,6 +180,15 @@ public static class TotalCostPayments
         IAlternativeCost? alternative,
         Func<ManaCost, IReadOnlyCollection<ICard>, bool>? canPayRest,
         CancellationToken ct = default)
+    {
+        return ChooseAsync(spell, caster, agent, ctx, total, already, alternative,
+            canPayRest is null ? null : plan => canPayRest(plan.Rest, plan.Tapped), ct);
+    }
+
+    internal static async Task<IReadOnlyList<IPaysPartOfTotal>> ChooseAsync(
+        ICard spell, Player caster, IPlayerAgent agent, GameContext ctx, ManaCost total,
+        IEnumerable<IAdditionalCost>? already, IAlternativeCost? alternative,
+        Func<TotalCostPaymentPlan, bool>? canPayRest, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(spell);
         ArgumentNullException.ThrowIfNull(caster);
@@ -238,7 +261,6 @@ public static class TotalCostPayments
         // Kinds before the last pay all they can; the last one varies. No card
         // prints two of these keywords, so this is exact for every real card.
         var used = new HashSet<ICard>(ReferenceEqualityComparer.Instance);
-        var tapped = new List<ICard>();
         var rest = total;
         for (var i = 0; i < kinds.Count; i++)
         {
@@ -249,18 +271,15 @@ public static class TotalCostPayments
                 if (offered.Count == 0) continue;
                 rest = kind.Build(spell, offered).PayPartOf(rest);
                 foreach (var c in offered) used.Add(c);
-                tapped.AddRange(OnBattlefield(offered));
                 continue;
             }
             for (var count = offered.Count; count >= 1; count--)
             {
                 var with = offered.Take(count).ToList();
-                yield return new TotalCostPaymentPlan(
-                    kind.Build(spell, with).PayPartOf(rest),
-                    tapped.Concat(OnBattlefield(with)).ToList());
+                yield return TotalCostPaymentPlan.From(kind.Build(spell, with).PayPartOf(rest), used.Concat(with));
             }
-            if (offered.Count == 0 && tapped.Count + used.Count > 0)
-                yield return new TotalCostPaymentPlan(rest, tapped.ToList());
+            if (offered.Count == 0 && used.Count > 0)
+                yield return TotalCostPaymentPlan.From(rest, used);
         }
     }
 
@@ -283,15 +302,14 @@ public static class TotalCostPayments
     // the mana payment and is reversed, CR 732.1).
     private static int Needed(
         TotalCostPaymentKind kind, ICard spell, IReadOnlyList<ICard> offered, ManaCost rest,
-        HashSet<ICard> used, Func<ManaCost, IReadOnlyCollection<ICard>, bool>? canPayRest)
+        HashSet<ICard> used, Func<TotalCostPaymentPlan, bool>? canPayRest)
     {
         if (canPayRest is null) return 0;
-        var tappedBefore = OnBattlefield(used);
         for (var count = 0; count <= offered.Count; count++)
         {
             var with = offered.Take(count).ToList();
             var left = count == 0 ? rest : kind.Build(spell, with).PayPartOf(rest);
-            if (canPayRest(left, tappedBefore.Concat(OnBattlefield(with)).ToList())) return count;
+            if (canPayRest(TotalCostPaymentPlan.From(left, used.Concat(with)))) return count;
         }
         return offered.Count;
     }

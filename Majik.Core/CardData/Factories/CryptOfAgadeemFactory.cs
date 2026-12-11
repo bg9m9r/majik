@@ -152,9 +152,9 @@ public static class CryptOfAgadeemFactory
             source: land,
             controller: owner,
             manaGenerator: () => BuildBlackMana(CountBlackCreatureCardsInGraveyard(owner)),
-            canActivateCheck: () =>
+            canActivateCheck: ManaRead.Cost(() =>
                 !abilitySource.IsTapped
-                && owner.ManaPool.CanPay(TapAdditionalCost),
+                && owner.ManaPool.CanPay(TapAdditionalCost)),
             additionalCostPayer: ManaAbilityCosts.PayMana(TapAdditionalCost)));
 
         return land;
