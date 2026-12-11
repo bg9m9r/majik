@@ -2,6 +2,7 @@ using FluentAssertions;
 using Majik.Core.Api;
 using Majik.Core.Api.Commands;
 using Majik.Core.Api.Dtos;
+using Majik.Core.Api.Tests.DeckCardBehaviour;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
@@ -9,6 +10,8 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Random;
 using Majik.Core.Zones;
+using Majik.TestSupport;
+using Microsoft.Extensions.Time.Testing;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 
@@ -35,6 +38,87 @@ namespace Majik.Core.Api.Tests;
 public class SnapshotReplayTests
 {
     private const int Seed = 1234;
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FromSnapshot_PropagatesCallerCancellationBetweenCommands(bool openingHandReveal)
+    {
+        GameFacade Position() => LiveTable.Create(
+            openingHandReveal ? new Seat(Hand: ["Leyline of Sanctity"]) : new Seat(), new Seat()).Facade;
+        using var original = Position();
+        var snapshot = WithMulligans(original, new ChooseYesNoCommand(false) { PlayerId = original.Alice.Id });
+        var clock = new FakeTimeProvider();
+        var deadline = TimeSpan.FromSeconds(45);
+        using var caller = new CancellationTokenSource(deadline, clock);
+        var commandsBeforeCancellation = openingHandReveal ? 2 : 1;
+        GameFacade? partial = null;
+
+        var restore = GameFacade.FromSnapshot(snapshot, Position, onFacadeCreated: facade =>
+        {
+            partial = facade;
+            facade.SubscribePrompts(_ =>
+            {
+                // This runs before SubmitAsync can return from the preceding command.
+                if (facade.Log.Count == commandsBeforeCancellation)
+                    clock.Advance(deadline);
+            });
+        }, ct: caller.Token);
+
+        var failure = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => restore.WaitAsync(HangGuard.Bound));
+        Assert.Equal(caller.Token, failure.CancellationToken);
+        Assert.Equal(commandsBeforeCancellation, partial!.Log.Count);
+        Assert.True(partial.FullGameTask!.IsCompleted);
+    }
+
+    [Fact]
+    public async Task FromSnapshot_ReportsTheOutstandingCommandAfterNormalGameEnd()
+    {
+        GameFacade Position() => LiveTable.Create(new Seat(), new Seat()).Facade;
+        using var original = Position();
+        var snapshot = WithMulligans(original, new PassPriorityCommand { PlayerId = original.Alice.Id });
+        GameFacade? partial = null;
+
+        var restore = GameFacade.FromSnapshot(snapshot, Position, onFacadeCreated: facade =>
+        {
+            partial = facade;
+            facade.Bob.MarkLost();
+        });
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => restore.WaitAsync(HangGuard.Bound));
+        Assert.Equal("Game ended before command 3 (PassPriorityCommand).", failure.Message);
+        Assert.True(partial!.FullGameTask!.IsCompletedSuccessfully);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FromSnapshot_PropagatesTheDriverFault(bool afterLastCommand)
+    {
+        using var original = BuildSeededFacade();
+        var snapshot = WithMulligans(original);
+        var fault = new InvalidOperationException("Driver fault after a mulligan.");
+        var commandCount = afterLastCommand ? 2 : 1;
+        var restore = GameFacade.FromSnapshot(snapshot, BuildSeededFacade, onFacadeCreated: facade =>
+            facade.Alice.Game!.Services.Decisions.Decided += _ =>
+            {
+                if (facade.Log.Count == commandCount) throw fault;
+            });
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => restore.WaitAsync(HangGuard.Bound));
+        Assert.Same(fault, failure);
+    }
+
+    private static GameSnapshot WithMulligans(GameFacade facade, params GameCommand[] following) =>
+        facade.SaveSnapshot() with
+        {
+            Log = new GameCommand[]
+            {
+                new MulliganCommand(true) { PlayerId = facade.Alice.Id },
+                new MulliganCommand(true) { PlayerId = facade.Bob.Id },
+            }.Concat(following).Select(command => new LoggedCommand(DateTime.UnixEpoch, command)).ToArray(),
+            Seed = Seed,
+        };
 
     [Fact]
     public async Task FromSnapshot_RebuildsStructurallyEquivalentState()
@@ -148,27 +232,22 @@ public class SnapshotReplayTests
 
         for (var step = 0; step < 1000; step++)
         {
-            if (game.IsCompleted) return;
+            if (game.IsCompleted) break;
 
             var read = channel.Reader.WaitToReadAsync().AsTask();
-            var winner = await Task.WhenAny(read, game);
-            if (winner == game) return;
-            if (!await read) return;
+            var winner = await Task.WhenAny(read, game).WaitAsync(HangGuard.Bound);
+            if (winner == game) break;
+            if (!await read) break;
             if (!channel.Reader.TryRead(out var prompt)) continue;
 
             var cmd = NextCommand(facade, prompt) with { PlayerId = prompt.PlayerId };
-            try
-            {
-                await facade.SubmitAsync(cmd);
-            }
-            catch (InvalidOperationException)
-            {
-                return;
-            }
+            await facade.SubmitAsync(cmd).WaitAsync(HangGuard.Bound);
         }
+
+        await game.WaitAsync(HangGuard.Bound);
     }
 
-    private static GameCommand NextCommand(GameFacade facade, PromptDto prompt)
+    internal static GameCommand NextCommand(GameFacade facade, PromptDto prompt)
     {
         var kinds = prompt.ExpectedKinds;
 
@@ -182,6 +261,12 @@ public class SnapshotReplayTests
             var ids = hand.Take(n).Select(c => c.InstanceId).ToList();
             return new ChooseCardsToBottomCommand(ids);
         }
+
+        if (prompt.ChoiceView is { Kind: "PickOne", Conflicts: not null } legend)
+            return new ChoiceCommand(legend.Kind, [prompt.Candidates!.First().InstanceId]);
+
+        if (CleanupDiscardAnswer.For(prompt) is { } discard)
+            return discard;
 
         if (kinds.Contains(nameof(DeclareAttackersCommand)))
         {
@@ -198,9 +283,12 @@ public class SnapshotReplayTests
             return new DeclareBlockersCommand(System.Array.Empty<BlockerDeclarationDto>());
 
         if (kinds.Contains(nameof(OrderTriggersCommand)))
-            return new OrderTriggersCommand(System.Array.Empty<System.Guid>());
+            return new OrderTriggersCommand(prompt.TriggerOptions!.Select(option => option.TriggerId).ToArray());
 
-        return new PassPriorityCommand();
+        if (kinds.Contains(nameof(PassPriorityCommand)))
+            return new PassPriorityCommand();
+
+        throw new InvalidOperationException($"Unhandled replay prompt: {string.Join("/", kinds)}.");
     }
 
     // -----------------------------------------------------------------------

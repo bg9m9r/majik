@@ -9,6 +9,7 @@ using Majik.Core.Cards;
 using Majik.Core.Effects;
 using Majik.Core.Random;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -51,13 +52,12 @@ public sealed class MaskedTargetRecoveryTests
         });
         var prompts = Channel.CreateUnbounded<PromptDto>();
         using var sub = original.SubscribePrompts(p => prompts.Writer.TryWrite(p));
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
-        await original.StartFullGameAsync(rng: new GameRandom(19), ct: timeout.Token);
+        await original.StartFullGameAsync(rng: new GameRandom(19)).WaitAsync(HangGuard.Bound);
         Guid? oldMask = null;
         bool casting = false, afterDamage = false;
         while (!afterDamage)
         {
-            var prompt = await prompts.Reader.ReadAsync(timeout.Token);
+            var prompt = await prompts.Reader.ReadAsync().AsTask().WaitAsync(HangGuard.Bound);
             GameCommand answer;
             if (prompt.ExpectedKinds.Contains(nameof(MulliganCommand))) answer = new MulliganCommand(true);
             else if (prompt.ExpectedKinds.Contains(nameof(PassPriorityCommand)))
@@ -87,7 +87,7 @@ public sealed class MaskedTargetRecoveryTests
             }
             else if (prompt.ExpectedKinds.Contains(nameof(ChooseManaCommand))) answer = new ChooseManaCommand([]);
             else throw new InvalidOperationException(string.Join("/", prompt.ExpectedKinds));
-            await original.SubmitAsync(answer with { PlayerId = prompt.PlayerId }, timeout.Token);
+            await original.SubmitAsync(answer with { PlayerId = prompt.PlayerId }).WaitAsync(HangGuard.Bound);
         }
         var saved = original.SaveSnapshot();
         foreach (var stream in seatEvents.Values)
@@ -99,7 +99,7 @@ public sealed class MaskedTargetRecoveryTests
         saved.InstanceKeys.Should().NotContainKey(oldMask!.Value);
         var accepted = saved.Log.Single(l => l.Command is ChooseTargetsCommand);
         accepted.Operands!.Single().Should().BeEquivalentTo(new { Field = "TargetInstanceIds", Position = 0, Key = victim });
-        using var replay = await GameFacade.FromSnapshot(saved, () => Position(manifest), ct: timeout.Token);
+        using var replay = await GameFacade.FromSnapshot(saved, () => Position(manifest)).WaitAsync(HangGuard.Bound);
         var restored = replay.SaveSnapshot();
         restored.Log.Should().HaveCount(saved.Log.Count);
         restored.Log.Last().Command.Should().BeOfType<PassPriorityCommand>();

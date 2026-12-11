@@ -7,6 +7,7 @@ using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Random;
+using Majik.TestSupport;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 
@@ -126,21 +127,16 @@ public sealed class ConcurrentDeterministicIdTests
             if (game.IsCompleted) break;
 
             var read = channel.Reader.WaitToReadAsync().AsTask();
-            var winner = await Task.WhenAny(read, game);
+            var winner = await Task.WhenAny(read, game).WaitAsync(HangGuard.Bound);
             if (winner == game) break;
             if (!await read) break;
             if (!channel.Reader.TryRead(out var prompt)) continue;
 
             var cmd = respond(prompt) with { PlayerId = prompt.PlayerId };
-            try
-            {
-                await facade.SubmitAsync(cmd);
-            }
-            catch (InvalidOperationException)
-            {
-                break;
-            }
+            await facade.SubmitAsync(cmd).WaitAsync(HangGuard.Bound);
         }
+
+        await game.WaitAsync(HangGuard.Bound);
     }
 
     // Conservative scripted responder — fully derived from the prompt + public
@@ -153,50 +149,29 @@ public sealed class ConcurrentDeterministicIdTests
         if (kinds.Contains(nameof(MulliganCommand)))
             return new MulliganCommand(Keep: rng.Next(2) == 0);
 
-        if (kinds.Contains(nameof(ChooseCardsToBottomCommand)))
-        {
-            var n = prompt.BottomCount ?? 0;
-            var hand = PlayerOf(facade, prompt.PlayerId).Hand.Cards;
-            var ids = hand.Take(n).Select(c => c.InstanceId).ToList();
-            return new ChooseCardsToBottomCommand(ids);
-        }
-
         if (kinds.Contains(nameof(ChooseManaCommand)))
-            return new ChooseManaCommand(Array.Empty<Guid>());
+            return new ChooseManaCommand([]);
 
-        if (kinds.Contains(nameof(DeclareAttackersCommand)))
+        if (kinds.Contains(nameof(ChooseTargetsCommand)))
         {
-            var me = PlayerOf(facade, prompt.PlayerId);
-            var opp = OpponentOf(facade, prompt.PlayerId);
-            var attackers = me.Battlefield.Cards
-                .Where(c => c.Types.Contains("Creature") && !c.Tapped && !c.SummoningSickness)
-                .Select(c => new AttackerDeclarationDto(c.InstanceId, opp.Id))
-                .ToList();
-            return new DeclareAttackersCommand(attackers);
+            var opponent = facade.Seats.Single(seat => seat.Id != prompt.PlayerId);
+            var target = prompt.PlayerCandidates?.FirstOrDefault(candidate => candidate.Id == opponent.Id)?.Id
+                ?? prompt.Candidates?.FirstOrDefault()?.InstanceId;
+            return new ChooseTargetsCommand(target is { } id ? [id] : []);
         }
 
-        if (kinds.Contains(nameof(DeclareBlockersCommand)))
-            return new DeclareBlockersCommand(Array.Empty<BlockerDeclarationDto>());
-
-        if (kinds.Contains(nameof(OrderTriggersCommand)))
-            return new OrderTriggersCommand(Array.Empty<Guid>());
-
-        // Priority window: play a land if we can, else cast a spell, else pass.
-        var meP = PlayerOf(facade, prompt.PlayerId);
-        if (kinds.Contains(nameof(PlayLandCommand)))
+        // Within a priority window, choose only a land or card the game offers.
+        if (prompt.LegalActions is { } legal)
         {
-            var land = meP.Hand.Cards.FirstOrDefault(c => c.Types.Contains("Land"));
-            if (land != null && rng.Next(2) == 0)
-                return new PlayLandCommand(land.InstanceId);
-        }
-        if (kinds.Contains(nameof(CastSpellCommand)))
-        {
-            var spell = meP.Hand.Cards.FirstOrDefault(c => !c.Types.Contains("Land"));
-            if (spell != null && rng.Next(3) == 0)
-                return new CastSpellCommand(spell.InstanceId, Array.Empty<Guid>(), null, null);
+            var land = legal.PlayableLandIds.FirstOrDefault();
+            if (land != Guid.Empty && rng.Next(2) == 0)
+                return new PlayLandCommand(land);
+            var spell = legal.CastableCardIds.FirstOrDefault();
+            if (spell != Guid.Empty && rng.Next(3) == 0)
+                return new CastSpellCommand(spell, [], null, null);
         }
 
-        return new PassPriorityCommand();
+        return SnapshotReplayTests.NextCommand(facade, prompt);
     }
 
     private static GameFacade BuildDeckFacade(int seed)
@@ -255,9 +230,4 @@ public sealed class ConcurrentDeterministicIdTests
     private static List<string> ZoneIds(ZoneDto z) =>
         z.Cards.Select(c => $"{c.Name}|{c.InstanceId}").ToList();
 
-    private static PlayerDto PlayerOf(GameFacade facade, Guid playerId)
-        => facade.GetState().Players.First(p => p.Id == playerId);
-
-    private static PlayerDto OpponentOf(GameFacade facade, Guid playerId)
-        => facade.GetState().Players.First(p => p.Id != playerId);
 }

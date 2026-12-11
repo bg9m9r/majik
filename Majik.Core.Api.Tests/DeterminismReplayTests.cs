@@ -8,6 +8,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Random;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 
@@ -101,7 +102,7 @@ public class DeterminismReplayTests
         var kinds = new List<string>();
         await DriveAsync(facade, seed, prompt =>
         {
-            var cmd = NextCommand(facade, prompt);
+            var cmd = SnapshotReplayTests.NextCommand(facade, prompt);
             // Record the command KIND (not its nondeterministic ids) so the two
             // runs' decision sequences can be compared structurally.
             kinds.Add(cmd.GetType().Name);
@@ -125,7 +126,7 @@ public class DeterminismReplayTests
         var kinds = new List<string>();
         await DriveAsync(facade, seed, prompt =>
         {
-            var cmd = NextCommand(facade, prompt);
+            var cmd = SnapshotReplayTests.NextCommand(facade, prompt);
             kinds.Add(cmd.GetType().Name);
             return cmd;
         });
@@ -159,72 +160,20 @@ public class DeterminismReplayTests
         // Bounded by step count so a logic bug can never hang the suite.
         for (var step = 0; step < 1000; step++)
         {
-            if (game.IsCompleted) return;
+            if (game.IsCompleted) break;
 
             // Wait for either the next prompt or game completion.
             var read = channel.Reader.WaitToReadAsync().AsTask();
-            var winner = await Task.WhenAny(read, game);
-            if (winner == game) return;
-            if (!await read) return;
+            var winner = await Task.WhenAny(read, game).WaitAsync(HangGuard.Bound);
+            if (winner == game) break;
+            if (!await read) break;
             if (!channel.Reader.TryRead(out var prompt)) continue;
 
             var cmd = respond(prompt) with { PlayerId = prompt.PlayerId };
-            try
-            {
-                await facade.SubmitAsync(cmd);
-            }
-            catch (InvalidOperationException)
-            {
-                // Bot/closed seat or already-finished game — stop driving.
-                return;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Deterministic responder: keep on mulligan, bottom the first N cards,
-    /// attack with all eligible creatures, never block, otherwise pass.
-    /// Deliberately conservative + fully derived from the prompt + public
-    /// state so both runs take the identical path.
-    /// </summary>
-    private static GameCommand NextCommand(GameFacade facade, PromptDto prompt)
-    {
-        var kinds = prompt.ExpectedKinds;
-
-        if (kinds.Contains(nameof(MulliganCommand)))
-            return new MulliganCommand(Keep: true);
-
-        if (kinds.Contains(nameof(ChooseCardsToBottomCommand)))
-        {
-            var n = prompt.BottomCount ?? 0;
-            var hand = HandOf(facade, prompt.PlayerId);
-            var ids = hand.Take(n).Select(c => c.InstanceId).ToList();
-            return new ChooseCardsToBottomCommand(ids);
+            await facade.SubmitAsync(cmd).WaitAsync(HangGuard.Bound);
         }
 
-        if (kinds.Contains(nameof(DeclareAttackersCommand)))
-        {
-            // Attack with every untapped, non-summoning-sick creature this
-            // player controls, swinging at the opponent.
-            var me = PlayerOf(facade, prompt.PlayerId);
-            var opp = OpponentOf(facade, prompt.PlayerId);
-            var attackers = me.Battlefield.Cards
-                .Where(c => c.Types.Contains("Creature") && !c.Tapped && !c.SummoningSickness)
-                .Select(c => new AttackerDeclarationDto(c.InstanceId, opp.Id))
-                .ToList();
-            return new DeclareAttackersCommand(attackers);
-        }
-
-        if (kinds.Contains(nameof(DeclareBlockersCommand)))
-            return new DeclareBlockersCommand(System.Array.Empty<BlockerDeclarationDto>());
-
-        if (kinds.Contains(nameof(OrderTriggersCommand)))
-            // Engine default order (empty = "as presented").
-            return new OrderTriggersCommand(System.Array.Empty<System.Guid>());
-
-        // Default: pass priority (covers PassPriorityCommand prompts and any
-        // optional choice we don't script).
-        return new PassPriorityCommand();
+        await game.WaitAsync(HangGuard.Bound);
     }
 
     // -----------------------------------------------------------------------
@@ -322,12 +271,4 @@ public class DeterminismReplayTests
     private static string NameOf(GameStateDto s, System.Guid id) =>
         s.Players.FirstOrDefault(p => p.Id == id)?.Name ?? "?";
 
-    private static IReadOnlyList<CardSnapshotDto> HandOf(GameFacade facade, System.Guid playerId)
-        => PlayerOf(facade, playerId).Hand.Cards;
-
-    private static PlayerDto PlayerOf(GameFacade facade, System.Guid playerId)
-        => facade.GetState().Players.First(p => p.Id == playerId);
-
-    private static PlayerDto OpponentOf(GameFacade facade, System.Guid playerId)
-        => facade.GetState().Players.First(p => p.Id != playerId);
 }

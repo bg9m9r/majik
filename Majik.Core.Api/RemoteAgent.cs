@@ -2409,12 +2409,18 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
     private Task<T> Prompt<T>(CancellationToken ct, params Type[] acceptedKinds) =>
         Prompt<T>(whenClosed: null, ct, acceptedKinds);
 
+    // Some card decisions have no prompt token (e.g. opening-hand reveals).
+    // They still need to release the game when its driver is cancelled.
+    internal CancellationToken GameCancellation { private get; set; }
+
     /// <param name="whenClosed">The answer a closed seat gives (CR 104.3a) for
     /// a prompt whose type has no decline value of its own: the plainest legal
     /// answer, so that a game that goes on without this player (CR 800.4) is
     /// never cancelled by their leaving. Null: <see cref="Decline{T}"/>'s.</param>
     private Task<T> Prompt<T>(Func<T>? whenClosed, CancellationToken ct, params Type[] acceptedKinds)
     {
+        if (!ct.CanBeCanceled) ct = GameCancellation;
+
         TaskCompletionSource<T> tcs;
         PromptPayload? payload;
         lock (_closeLock)
@@ -2511,9 +2517,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
                 Decline(delivered, whenClosed);
                 return;
             }
-            if (t.IsCanceled) delivered.TrySetCanceled();
-            else if (t.IsFaulted) delivered.TrySetException(t.Exception!.InnerExceptions);
-            else delivered.TrySetResult(t.Result);
+            delivered.TrySetFromTask(t);
         }
     }
 
