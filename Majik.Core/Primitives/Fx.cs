@@ -691,6 +691,10 @@ public static class Fx
     public static ValueTask SacrificeAsync(ICard permanent, ResolutionContext ctx) =>
         MoveToGraveyardAsync([permanent], ZoneMoveReason.Sacrifice, ctx);
 
+    /// <summary>The same for several permanents, which are sacrificed as one event.</summary>
+    public static ValueTask SacrificeAsync(IReadOnlyList<ICard> permanents, ResolutionContext ctx) =>
+        MoveToGraveyardAsync(permanents, ZoneMoveReason.Sacrifice, ctx);
+
     /// <summary>CR 701.21a - sacrifice <paramref name="permanent"/> if it is still on the battlefield
     /// under <paramref name="you"/>'s control. Returns whether it was sacrificed.</summary>
     public static async ValueTask<bool> SacrificeIfYouControlAsync(ICard permanent, Player you, ResolutionContext ctx)

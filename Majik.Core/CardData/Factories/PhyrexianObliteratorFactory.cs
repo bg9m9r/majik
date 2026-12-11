@@ -189,14 +189,7 @@ public static class PhyrexianObliteratorFactory
             // bus is supplied so aristocrat payoffs (It That Betrays, Mayhem
             // Devil) observe the sacrifice; else the bare publish-nothing
             // overload (legacy posture).
-            if (eventBus != null)
-            {
-                Fx.Sacrifice(pick);
-            }
-            else
-            {
-                Fx.Sacrifice(pick);
-            }
+            Fx.Sacrifice(pick);
         }
     }
 }

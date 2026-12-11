@@ -229,14 +229,7 @@ public static class EmrakulTheWorldAnewFactory
                     .ToList();
                 foreach (var creature in creatures)
                 {
-                    if (bus is not null)
-                    {
-                        Majik.Core.Primitives.Fx.Sacrifice(creature);
-                    }
-                    else
-                    {
-                        Majik.Core.Primitives.Fx.Sacrifice(creature);
-                    }
+                    Majik.Core.Primitives.Fx.Sacrifice(creature);
                 }
             });
 
