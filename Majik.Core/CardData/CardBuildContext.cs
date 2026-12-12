@@ -1,7 +1,9 @@
 using Majik.Core.Abilities;
+using Majik.Core.Combat;
 using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData;
 
@@ -79,6 +81,17 @@ public sealed record CardBuildContext(Player Owner, CardEntity? Entity, GameServ
     /// for a <c>static</c> function, which is handed the card.</summary>
     public void ContinuousEffectWhileOnBattlefield(Majik.Core.Cards.Permanent card, Func<Majik.Core.Cards.Permanent, ContinuousEffect> build) =>
         WhileOnBattlefield(card, BattlefieldRegistrations.Effect(card, Services.Effects, build));
+
+    /// <summary>CR 611.3a — a static combat restriction whose selector and battlefield
+    /// registration follow the source into a simulated game.</summary>
+    public void ContinuousEffectWhileOnBattlefield(Majik.Core.Cards.Permanent card, CombatRestriction restriction, Selector which)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        RuleEffects.ValidateStaticSelector(which);
+        _ = RuleEffects.ChangeFor(restriction);
+        card.AddBattlefieldRegistration(BattlefieldRegistrations.Effect(card, Services.Effects, restriction, which),
+            rebindAfterEffects: true);
+    }
 
     /// <summary><see cref="WhileOnBattlefield(Majik.Core.Cards.ICard, Func{Action})"/>
     /// for a <c>static</c> function, which is handed the card and the game's services.</summary>

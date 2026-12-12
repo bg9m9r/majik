@@ -5,6 +5,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 
 namespace Majik.Core.CardData.Factories;
@@ -86,8 +87,6 @@ public static class SteelOfTheGodheadFactory
                 $"Expected '{CardName}' to materialise as an Enchantment but got "
                 + $"'{built.GetType().Name}'.");
         }
-        Permanent abilitySource = card;
-
         if (continuousEffects != null)
         {
             // CR 613 — white clause: +1/+1 (Layer 7c) and lifelink (Layer 6)
@@ -113,17 +112,11 @@ public static class SteelOfTheGodheadFactory
                 power: PowerBoost,
                 toughness: ToughnessBoost));
 
-            // CR 509.1c — blue clause: "can't be blocked." Predicate-mode
-            // restriction gating on the enchanted creature being blue, so it
-            // tracks re-attachment and colour changes. IsActiveGate ties the
-            // restriction to the aura being on the battlefield AND attached.
+            // CR 509.1b — read the enchanted creature's current colour.
             continuousEffects.Register(RuleEffects.StaticCant(
                 card,
                 CombatRestriction.CannotBeBlocked,
-                c =>
-                    ReferenceEquals(abilitySource.AttachedTo, c)
-                    && (c.ActiveEffects?.EffectiveColors(c)
-                        ?? CardColors.GetColors(c)).Contains(ManaColor.Blue)));
+                Selector.AttachedToMatching(ObjectFilter.Is(ManaColor.Blue))));
         }
 
         return card;

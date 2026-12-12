@@ -1,5 +1,7 @@
 using Majik.Core.Cards;
+using Majik.Core.Combat;
 using Majik.Core.Game;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.Effects;
 
@@ -18,6 +20,9 @@ internal static class BattlefieldRegistrations
             effects.Register(effect);
             return () => effects.Unregister(effect);
         };
+
+    public static Func<Action> Effect(Permanent card, ContinuousEffectsService effects, CombatRestriction restriction, Selector which) =>
+        Effect(card, effects, source => RuleEffects.StaticCant(source, restriction, which));
 
     public static Func<Action> Of(Permanent card, GameServices services, Func<Permanent, GameServices, Action> register) =>
         () => register(card, services);

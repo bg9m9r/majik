@@ -815,7 +815,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         _ => false,
     };
 
-    // Card targets use the id this player knows them by.
+    // CR 601.2d — a card recipient uses the id this player knows it by.
     private Guid RecipientId(object target) => target switch
     {
         ICard card => StateSnapshotter.IdFor(card, _player),

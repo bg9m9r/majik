@@ -450,8 +450,8 @@ public sealed class DefinedStaticEffect : StaticAbilityEffect, IDefinedEffect
     public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
 
     public override bool AppliesTo(Permanent permanent) =>
-        Rule is not null ? Rule.Which?.Invoke(permanent) ?? ReferenceEquals(permanent, _bearer)
-        : DefinedEffects.Picks(this, _service!, permanent);
+        Rule is { UsesSelector: false } legacy ? legacy.Which?.Invoke(permanent) ?? ReferenceEquals(permanent, _bearer)
+            : DefinedEffects.Picks(this, _service!, permanent);
 
     public override void Apply(CreatureCharacteristics chars) => DefinedEffects.Apply(this, _service!, chars);
 
@@ -468,10 +468,11 @@ public sealed class DefinedStaticEffect : StaticAbilityEffect, IDefinedEffect
     internal override ContinuousEffect? CloneForSim(
         Permanent clonedSource, Func<IReadOnlyList<Player>>? clonedPlayers) =>
         // The cloner rebinds the grant and a data-only rule's required ability. RuleBinding can hold live callbacks.
-        Rule is null
+        Rule is null or { UsesSelector: true }
             ? new DefinedStaticEffect(_def, _layer, clonedSource, _namesSource, Grant)
             {
                 SelfGrant = SelfGrant,
+                Rule = Rule,
                 RequiredAbility = _layer == Layer.Rules ? RequiredAbility : null,
             }
             : null;

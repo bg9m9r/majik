@@ -1220,7 +1220,7 @@ rule	status	mechanism	owner
 611.2e	tested only		#5319
 611.2f	not started		#5319
 611.3	proved in a game	RuleEffects; ContinuousEffect; AbilityEffects; ...	
-611.3a	proved in a game	ContinuousEffectsService; CardBuildContext; DurationDef; ...	
+611.3a	proved in a game	CardBuildContext; ContinuousEffectsService; DurationDef; ...	
 611.3b	tested only		#5321
 611.3c	not started		#5321
 611.3d	not started		#5321
@@ -2757,7 +2757,7 @@ rule	status	mechanism	owner
 721.3d	not started		
 721.4	not started		
 721.5	not started		
-722.1	not started		
+722.1	implemented	DecisionChannel	
 722.2	not started		
 722.2a	not started		
 722.2b	not started		
