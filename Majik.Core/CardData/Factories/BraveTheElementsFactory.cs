@@ -200,36 +200,39 @@ public static class BraveTheElementsFactory
 
         var granted = new List<Creature>();
         // CR 608.2 — the set of affected creatures is fixed at resolution.
-        foreach (var card in caster.Zones.Battlefield.GetCards().ToList())
+        using (Majik.Core.Primitives.Fx.ChangeTogether(caster))
         {
-            if (card is not Creature creature) continue;
-            if (creature.Zone != ZoneType.Battlefield) continue;
-
-            // CR 105 / CR 202.2 — "white creatures you control": colour comes
-            // from mana-cost pips and any colour indicator.
-            if (!CardColors.GetColors(creature).Contains(ManaColor.White)) continue;
-
-            if (creature.ActiveEffects is not null)
+            foreach (var card in caster.Zones.Battlefield.GetCards().ToList())
             {
-                // CR 613.1f — Layer 6 ability grant. Self-sourced (the granted
-                // creature is the effect source) so the grant outlives the spell
-                // card leaving the stack; expires at end of turn (CR 514.2).
-                var grant = AbilityEffects.Gains(creature, GrantedAbility.Protection(quality));
-                creature.ActiveEffects.Register(grant);
-                // Materialise the grant on the same priority window so target /
-                // damage / attach legality reads it immediately (CR 700.2a).
-                grant.Sync();
-            }
-            else
-            {
-                // No layers service wired (shape-only path): attach the marker
-                // directly so it is inspectable. EOT cleanup for this path is
-                // unavailable without a service — same posture as
-                // GiverOfRunesFactory's no-service branch.
-                creature.AddAbility(new ProtectionAbility(quality));
-            }
+                if (card is not Creature creature) continue;
+                if (creature.Zone != ZoneType.Battlefield) continue;
 
-            granted.Add(creature);
+                // CR 105 / CR 202.2 — "white creatures you control": colour comes
+                // from mana-cost pips and any colour indicator.
+                if (!CardColors.GetColors(creature).Contains(ManaColor.White)) continue;
+
+                if (creature.ActiveEffects is not null)
+                {
+                    // CR 613.1f — Layer 6 ability grant. Self-sourced (the granted
+                    // creature is the effect source) so the grant outlives the spell
+                    // card leaving the stack; expires at end of turn (CR 514.2).
+                    var grant = AbilityEffects.Gains(creature, GrantedAbility.Protection(quality));
+                    creature.ActiveEffects.Register(grant);
+                    // Materialise the grant on the same priority window so target /
+                    // damage / attach legality reads it immediately (CR 700.2a).
+                    grant.Sync();
+                }
+                else
+                {
+                    // No layers service wired (shape-only path): attach the marker
+                    // directly so it is inspectable. EOT cleanup for this path is
+                    // unavailable without a service — same posture as
+                    // GiverOfRunesFactory's no-service branch.
+                    creature.AddAbility(new ProtectionAbility(quality));
+                }
+
+                granted.Add(creature);
+            }
         }
 
         return granted;

@@ -159,6 +159,7 @@ public static class AvacynsJudgmentFactory
                                 ? NormalizeAllocation(distribute(legal, total), legal, total)
                                 : DefaultAllocation(legal, total);
 
+                            using var change = Fx.ChangeTogether(allocation.Keys.FirstOrDefault());
                             foreach (var (target, amount) in allocation)
                             {
                                 if (amount <= 0) continue;

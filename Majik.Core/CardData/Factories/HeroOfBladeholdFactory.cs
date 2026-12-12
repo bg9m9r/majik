@@ -121,6 +121,7 @@ public static class HeroOfBladeholdFactory
             {
                 if (attackingCreaturesSource == null) return;
                 var attackers = attackingCreaturesSource() ?? Array.Empty<Creature>();
+                using var change = Majik.Core.Primitives.Fx.ChangeTogether(attackers.FirstOrDefault());
                 foreach (var atk in attackers)
                 {
                     if (atk == null) continue;

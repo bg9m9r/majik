@@ -186,10 +186,13 @@ public static class TeferiHeroOfDominariaFactory
                                     .OfType<Land>()
                                     .Take(Plus1MaxUntap)
                                     .ToList();
-                                foreach (var land in chosenLands)
+                                using (Fx.ChangeTogether(untapRc))
                                 {
-                                    if (land.Zone != ZoneType.Battlefield) continue;
-                                    Majik.Core.Primitives.Fx.Untap(land);
+                                    foreach (var land in chosenLands)
+                                    {
+                                        if (land.Zone != ZoneType.Battlefield) continue;
+                                        Majik.Core.Primitives.Fx.Untap(land);
+                                    }
                                 }
                                 return default;
                             });

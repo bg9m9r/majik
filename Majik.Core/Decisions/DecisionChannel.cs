@@ -216,6 +216,10 @@ public sealed class DecisionChannel : IDecisions
         int sequence,
         CancellationToken ct)
     {
+        if (policy.RequiresCorrection && decision.CorrectionReason is { } reason)
+            return await AwaitCorrection(decider, kind, policy, decision, sequence, reason, decision.Fallback, ct)
+                .ConfigureAwait(false);
+
         for (var refusals = 0; ;)
         {
             TAnswer answer;
@@ -245,29 +249,61 @@ public sealed class DecisionChannel : IDecisions
             var refused = new RefusedAnswer(sequence, decision, answer, check, kind);
             Interlocked.Increment(ref kind == SeatKind.Remote ? ref _illegalRemote : ref _illegalBot);
             Refused?.Invoke(refused);
-            if (policy.OnIllegal == IllegalAnswerResponse.RefuseAndAskAgain)
+            if (policy.RequiresCorrection)
             {
                 // A protocol error of the seat: the same decision again, and
                 // the next prompt says what was wrong with the last answer.
                 if (++refusals <= policy.MaxRefusals)
                 {
-                    (decider as AgentDecider)?.Agent.NotifyActionReversed($"That answer is not allowed: {check.Problem}.");
+                    (decider as ICorrectionDecider)?.NotifyRefusal(refused);
                     continue;
                 }
+                return await AwaitCorrection(decider, kind, policy, decision, sequence, check.Problem!,
+                    decision.Corrected(answer), ct).ConfigureAwait(false);
             }
-            else
-            {
-                if (refusals++ < decision.AsksAgain) continue;
-                // A defect of the seat's program. Not thrown: the game goes on
-                // by the rules, and the report is what a test fails on.
-                Game.EngineDiagnostics.Report(
-                    Game.EngineDiagnostics.WithOrigin(new IllegalAnswerException(refused), new System.Diagnostics.StackTrace()),
-                    (decision.Context.SourceName is { } source ? $"{source}: " : "")
-                        + $"{decision.For?.Name} answered a decision with something it does not allow; the fallback was taken");
-            }
+            if (refusals++ < decision.AsksAgain) continue;
+            // A defect of the seat's program. The diagnostic lets hosts and tests report it.
+            Game.EngineDiagnostics.Report(
+                Game.EngineDiagnostics.WithOrigin(new IllegalAnswerException(refused), new System.Diagnostics.StackTrace()),
+                (decision.Context.SourceName is { } source ? $"{source}: " : "")
+                    + $"{decision.For?.Name} answered a decision with something it does not allow; the fallback was taken");
             RequireEntryAnswer(decision, kind, AnswerOrigin.FallbackIllegalAnswer);
             return Take(decision, decision.Corrected(answer), AnswerOrigin.FallbackIllegalAnswer, sequence);
         }
+    }
+
+    private async Task<TAnswer> AwaitCorrection<TAnswer>(
+        IDecider decider, SeatKind kind, SeatPolicy policy, Decision<TAnswer> decision, int sequence,
+        string reason, TAnswer suggestion, CancellationToken ct)
+    {
+        if (decider is not ICorrectionDecider interactive) throw new UnsupportedCorrectionException(decision);
+
+        ct.ThrowIfCancellationRequested();
+        DecisionProposal<TAnswer>? proposal = decision.Check(suggestion).IsLegal ? new(suggestion) : null;
+        var correction = new DecisionCorrection<TAnswer>(sequence, decision, reason, proposal);
+        using var limit = policy.Timeout is { } allowed ? TimeLimit(allowed, ct) : null;
+        TAnswer answer;
+        try
+        {
+            Interlocked.Increment(ref _put);
+            answer = decision.Read(await interactive.Correct(correction, limit?.Token ?? ct).ConfigureAwait(false));
+        }
+        catch (CorrectionSeatClosedException)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (proposal is not { } legal || !decision.Check(legal.Answer).IsLegal) throw;
+            return Take(decision, legal.Answer, AnswerOrigin.FallbackSeatClosed, sequence);
+        }
+        catch (OperationCanceledException) when (limit is { IsCancellationRequested: true } && !ct.IsCancellationRequested)
+        {
+            return TakeFallback(decision, kind, AnswerOrigin.FallbackTimedOut, sequence);
+        }
+
+        ct.ThrowIfCancellationRequested();
+        if (decision.Check(answer) is { IsLegal: false } rejected)
+            throw new InvalidOperationException($"The correction completed with an illegal answer: {rejected.Problem}");
+        Decided?.Invoke(new DecisionLogEntry(sequence, decision, answer, AnswerOrigin.Decider));
+        return decision.Accepted(answer);
     }
 
     private static CancellationTokenSource TimeLimit(TimeSpan allowed, CancellationToken ct)

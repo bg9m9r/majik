@@ -187,6 +187,7 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
     private readonly ObjectTracking _tracking;
     private ContinuousEffectsService? _service;
     private bool _controlLost;
+    internal BoundDuration? Condition { get; private set; }
 
     internal DefinedEffect(
         ContinuousEffectDef def,
@@ -196,7 +197,8 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
         bool fromItself = false,
         bool whileOnBattlefield = false,
         ObjectTracking tracking = ObjectTracking.ThisObject,
-        AbilityGrant? grant = null)
+        AbilityGrant? grant = null,
+        ICard? durationSource = null)
     {
         Grant = grant;
         _def = def;
@@ -207,19 +209,9 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
         _whileOnBattlefield = whileOnBattlefield;
         _tracking = tracking;
         if (anchor is not null) Tracks(anchor, tracking);
+        if (def.Duration is DurationDef.Conditional condition)
+            Condition = new BoundDuration(condition, durationSource, anchor, you);
     }
-
-    /// <summary>CR 611.2b, 400.7 — the effect also ends once <paramref name="source"/> is no
-    /// longer the object it is now ("for as long as [source] remains on the battlefield").</summary>
-    internal DefinedEffect AndWhileRemains(Permanent source)
-    {
-        _whileRemains = source;
-        Tracks(source);
-        return this;
-    }
-
-    // Held so that a copy of the game tracks its own copy of it.
-    private Permanent? _whileRemains;
 
     /// <summary>Rule 613.2a: the behaviour owned by this layer 1 copy effect.</summary>
     internal CopyGifts? Copy { get; set; }
@@ -306,7 +298,8 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
     public override bool IsActive() =>
         _def.Duration == DurationDef.UntilYouLoseControl
             ? StillUnderControl()
-            : (!_whileOnBattlefield || _anchor!.Zone == ZoneType.Battlefield) && (Control?.Holds() ?? true);
+            : (!_whileOnBattlefield || _anchor!.Zone == ZoneType.Battlefield) && (Condition is not { } duration
+                || (_service is null ? duration.Holds(_anchor?.ActiveEffects) : !duration.Ended));
 
     /// <summary>"Until you lose control of it": over once another player controls
     /// the object, even if control comes back. The effect is created while the
@@ -362,8 +355,9 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
         {
             Control = Control?.ForCopy(),
             Rule = Rule,
+            Condition = Condition,
         };
-        return _whileRemains is { } source ? copy.AndWhileRemains(source) : copy;
+        return copy;
     }
 
     /// <summary>A player named by the effect itself (an emblem's "you").</summary>
@@ -371,12 +365,9 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
 
     internal override ContinuousEffect? CloneForSim(
         Permanent clonedSource, Func<IReadOnlyList<Player>>? clonedPlayers) =>
-        DefinedEffects.RuleOf(this) switch
-        {
-            null or RuleChange.Saddled => ForCopy(clonedSource, _you),
-            RuleChange.BlockCapacity when IsLive() => ForCopy(clonedSource, _you),
-            _ => null,
-        };
+        // Copy data-only rules. Other bindings may close over the live game.
+        DefinedEffects.RuleOf(this) is null or RuleChange.Saddled or RuleChange.CantUntapDuringStep or RuleChange.BlockCapacity
+            ? ForCopy(clonedSource, _you) : null;
 }
 
 /// <summary>CR 611.3 — the effect of a static ability of a permanent, as data.</summary>

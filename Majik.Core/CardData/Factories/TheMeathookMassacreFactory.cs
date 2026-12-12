@@ -142,13 +142,16 @@ public static class TheMeathookMassacreFactory
                 var players = rc.Game?.AllPlayers
                     ?? (IReadOnlyList<Player>)new[] { rc.You(abilitySource) };
 
-                foreach (var p in players)
+                using (Fx.ChangeTogether(rc))
                 {
-                    foreach (var c in p.Zones.Battlefield.GetCards().Creatures())
+                    foreach (var p in players)
                     {
-                        if (c.ActiveEffects != null)
+                        foreach (var c in p.Zones.Battlefield.GetCards().Creatures())
                         {
-                            c.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(c, -x, -x));
+                            if (c.ActiveEffects != null)
+                            {
+                                c.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(c, -x, -x));
+                            }
                         }
                     }
                 }
@@ -234,9 +237,12 @@ public static class TheMeathookMassacreFactory
                 // build and made the drain INERT in real games (resolver-null
                 // bug class; mirrors Stormbreath #2540 / Grist #2549).
                 var controller = ctx.You(abilitySource);
-                foreach (var opp in ContextOpponents.Of(ctx, controller))
+                using (Fx.ChangeTogether(ctx))
                 {
-                    Fx.LoseLife(opp, 1);
+                    foreach (var opp in ContextOpponents.Of(ctx, controller))
+                    {
+                        Fx.LoseLife(opp, 1);
+                    }
                 }
                 return ValueTask.CompletedTask;
             });

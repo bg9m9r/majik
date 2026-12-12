@@ -218,6 +218,7 @@ public static class InsidiousRootsFactory
         // CR 122 — "then put a +1/+1 counter on each Plant you control." The
         // just-created token is itself a Plant the controller controls, so it
         // gets a counter too (becoming 1/2). Read the live battlefield fresh.
+        using var change = Fx.ChangeTogether(controller);
         foreach (var plant in controller.Zones.Battlefield.GetCards()
                      .OfType<Permanent>()
                      .Where(p => p.Zone == ZoneType.Battlefield

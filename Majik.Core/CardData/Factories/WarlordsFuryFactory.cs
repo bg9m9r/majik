@@ -94,15 +94,18 @@ public static class WarlordsFuryFactory
                         // ActiveEffects service is used when a shared
                         // continuous-effects service was not supplied (mirrors
                         // CrashThroughFactory).
-                        foreach (var creature in caster.Zones.Battlefield
-                            .GetCards()
-                            .Creatures()
-                            .ToList())
+                        using (Fx.ChangeTogether(continuousEffects ?? caster.Game?.Services.Effects))
                         {
-                            var svc = continuousEffects ?? creature.ActiveEffects;
-                            if (svc == null) continue;
-                            svc.Register(
-                                AbilityEffects.GrantUntilEndOfTurn(creature, GrantedFirstStrike));
+                            foreach (var creature in caster.Zones.Battlefield
+                                .GetCards()
+                                .Creatures()
+                                .ToList())
+                            {
+                                var svc = continuousEffects ?? creature.ActiveEffects;
+                                if (svc == null) continue;
+                                svc.Register(
+                                    AbilityEffects.GrantUntilEndOfTurn(creature, GrantedFirstStrike));
+                            }
                         }
 
                         // CR 608.2e step 2 — cantrip rider: draw a card.

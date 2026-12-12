@@ -112,6 +112,7 @@ public static class SelflessSpiritFactory
 
                 if (continuousEffectsInPlay == null) return;
 
+                using var change = Majik.Core.Primitives.Fx.ChangeTogether(continuousEffectsInPlay);
                 foreach (var creature in (rc.Controller ?? owner).Zones.Battlefield
                     .GetCards()
                     .Creatures()

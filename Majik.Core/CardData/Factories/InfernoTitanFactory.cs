@@ -232,6 +232,7 @@ public static class InfernoTitanFactory
             ? NormalizeAllocation(distribute(targets, DamageTotal), targets, DamageTotal)
             : DefaultAllocation(targets, DamageTotal);
 
+        using var change = Fx.ChangeTogether(allocation.Keys.FirstOrDefault());
         foreach (var (target, amount) in allocation)
         {
             if (amount <= 0) continue;

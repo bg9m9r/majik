@@ -118,6 +118,7 @@ public static class ReanimateFactory
         var candidatePlayers = allPlayers
             ?? (IReadOnlyList<Player>)new[] { caster };
 
+        using var change = Fx.ChangeTogether(caster);
         foreach (var p in ApnapOrdering.PlayersThisTurn(candidatePlayers))
         {
             if (p == null) continue;

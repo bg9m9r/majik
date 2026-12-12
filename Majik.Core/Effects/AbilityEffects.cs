@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Definitions;
 using Majik.Core.Layers;
 using Majik.Core.Players;
 using Majik.Core.Targeting;
@@ -69,7 +70,20 @@ public static class AbilityEffects
     /// (CR 611.2b). The caller checks that <paramref name="source"/> is still there as the
     /// effect is made: if it is not, there is no effect.</summary>
     public static DefinedEffect LoseAllWhileRemains(Permanent target, Permanent source) =>
-        LoseAll(target).AndWhileRemains(Required(source));
+        new(OnOne(new LayerPart.Abilities(AbilityChange.RemoveAll), new DurationDef.Conditional(
+                Seq.Of(new DurationCondition(DurationObject.Source, DurationState.OnBattlefield)))),
+            Layer.Abilities, Required(target), durationSource: Required(source));
+
+    internal static DefinedEffect GrantWhile(Permanent target, string keyword, ICard? source, Player you,
+        DurationDef.Conditional duration)
+    {
+        const string protection = "protection from ";
+        var grant = keyword.StartsWith(protection, StringComparison.OrdinalIgnoreCase)
+            ? new AbilityGrant(GrantedAbility.Protection(keyword[protection.Length..]))
+            : null;
+        return new DefinedEffect(OnOne(grant is null ? Add(keyword) : Added(grant), duration),
+            Layer.Abilities, target, you, grant: grant, durationSource: source);
+    }
 
     // ---- what an animated permanent's own ability gives (a manland) ----
 

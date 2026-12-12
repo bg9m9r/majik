@@ -22,6 +22,7 @@ internal static class CountersSpellFactory
             return new IEffect[] { new Effect($"put {string.Join(" and ", counters.Select(c => $"{c.Amount} {c.Type.Name}"))} counters", () =>
             {
                 if (target is not Permanent perm) return;
+                using var change = Majik.Core.Primitives.Fx.ChangeTogether(perm);
                 foreach (var (type, amount) in counters) CountersService.Add(perm, type, amount);
             }) };
         });
@@ -45,6 +46,7 @@ internal static class CountersSpellFactory
         EffectFactory: _ => new IEffect[] { Effect.WithContext("+1/+1 counter to each", rc =>
         {
             var you = rc.YouOf(caster);
+            using var change = Majik.Core.Primitives.Fx.ChangeTogether(rc);
             foreach (var c in you.Zones.Battlefield.GetCards().Creatures())
             {
                 CountersService.Add(c, CounterType.PlusOnePlusOne, 1);
@@ -81,6 +83,7 @@ internal static class CountersSpellFactory
     private static void GrantUntilEndOfTurn(Permanent c, IReadOnlyList<string>? keywords)
     {
         if (keywords is null) return;
+        using var change = Majik.Core.Primitives.Fx.ChangeTogether(c);
         foreach (var keyword in keywords)
             c.ActiveEffects!.Register(AbilityEffects.GrantUntilEndOfTurn(c, keyword));
     }
@@ -115,6 +118,7 @@ internal static class CountersSpellFactory
             EffectFactory: chosen => new IEffect[] { Effect.WithContext($"each {named.Text} {p:+#;-#;0}/{t:+#;-#;0} EOT", ctx =>
             {
                 var you = ctx.YouOf(caster);
+                using var change = Majik.Core.Primitives.Fx.ChangeTogether(ctx);
                 foreach (var c in named.Select(you, chosen, ctx.Game?.TurnState))
                 {
                     if (c.ActiveEffects != null)
@@ -137,6 +141,7 @@ internal static class CountersSpellFactory
         EffectFactory: _ => new IEffect[] { Effect.WithContext($"creatures +{p}/+{t} EOT", rc =>
         {
             var you = rc.YouOf(caster);
+            using var change = Majik.Core.Primitives.Fx.ChangeTogether(effects);
             foreach (var c in you.Zones.Battlefield.GetCards().Creatures())
             {
                 effects.Register(PtEffects.PumpUntilEndOfTurn(c, p, t));
@@ -151,6 +156,7 @@ internal static class CountersSpellFactory
         EffectFactory: _ => new IEffect[] { Effect.WithContext($"creatures gain {keyword} EOT", rc =>
         {
             var you = rc.YouOf(caster);
+            using var change = Majik.Core.Primitives.Fx.ChangeTogether(effects);
             foreach (var c in you.Zones.Battlefield.GetCards().Creatures())
             {
                 effects.Register(AbilityEffects.GrantUntilEndOfTurn(c, keyword));

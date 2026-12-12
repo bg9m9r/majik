@@ -225,6 +225,8 @@ public sealed record Distribute(Player For, DecisionContext Context, int Total, 
     /// to each recipient; null for every other division.</summary>
     public CombatDamageChoice? Combat { get; init; }
 
+    internal override string? CorrectionReason => Combat is { KeepsStepLegal: not null } combat ? combat.PromptNote : null;
+
     private int Count => Recipients?.Count ?? 0;
 
     public override DecisionCheck Check(IReadOnlyList<int> answer)
@@ -232,15 +234,16 @@ public sealed record Distribute(Player For, DecisionContext Context, int Total, 
         if (answer is null) return DecisionCheck.Illegal("no answer");
         if (Combat is { } combat)
         {
-            return CombatDamageAssignment.IsLegal(combat, answer)
-                ? DecisionCheck.Legal
-                : DecisionCheck.Illegal("not a legal assignment of combat damage");
+            var check = CombatDamageAssignment.CheckDivision(combat, answer);
+            return check.IsLegal ? check
+                : DecisionCheck.Illegal($"not a legal assignment of combat damage. {check.Problem}");
         }
         if (answer.Count != Count) return DecisionCheck.Illegal($"{answer.Count} amounts for {Count} recipients");
         if (answer.Any(amount => amount < 1)) return DecisionCheck.Illegal("each recipient gets at least 1");
-        return answer.Sum() == Total
+        var total = answer.Sum(amount => (long)amount);
+        return total == Total
             ? DecisionCheck.Legal
-            : DecisionCheck.Illegal($"the amounts add up to {answer.Sum()}, not {Total}");
+            : DecisionCheck.Illegal($"the amounts add up to {total}, not {Total}");
     }
 
     /// <summary>Combat damage: lethal to each in order. Otherwise an even

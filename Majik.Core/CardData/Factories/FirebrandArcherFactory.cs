@@ -123,9 +123,12 @@ public static class FirebrandArcherFactory
                 // burn INERT in real games (resolver-null bug class; mirrors
                 // Stormbreath #2540 / Grist #2549).
                 var controller = ctx.You(abilitySource);
-                foreach (var opp in ContextOpponents.Of(ctx, controller))
+                using (Fx.ChangeTogether(ctx))
                 {
-                    Fx.DealDamageAny(opp, DamageAmount);
+                    foreach (var opp in ContextOpponents.Of(ctx, controller))
+                    {
+                        Fx.DealDamageAny(opp, DamageAmount);
+                    }
                 }
                 return ValueTask.CompletedTask;
             });

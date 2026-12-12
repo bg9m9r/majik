@@ -629,6 +629,7 @@ public static partial class SagaBinder
             .Take(2)
             .ToList();
 
+        using var change = Fx.ChangeTogether(effects);
         foreach (var creature in targets)
         {
             // CR 613.4c — Layer 7c +P/+T (PumpUntilEndOfTurnEffect, +2/+2).

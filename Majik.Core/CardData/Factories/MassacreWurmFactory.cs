@@ -114,15 +114,18 @@ public static class MassacreWurmFactory
                 var players = rc.Game?.AllPlayers;
                 if (players == null) return ValueTask.CompletedTask; // shape path — no opponents
 
-                foreach (var p in players)
+                using (Fx.ChangeTogether(rc))
                 {
-                    // "creatures your opponents control" — skip the controller's
-                    // own creatures (CR 102.1).
-                    if (ReferenceEquals(p, controller)) continue;
-
-                    foreach (var c in p.Zones.Battlefield.GetCards().Creatures())
+                    foreach (var p in players)
                     {
-                        c.ActiveEffects?.Register(PtEffects.PumpUntilEndOfTurn(c, -2, -2));
+                        // "creatures your opponents control" — skip the controller's
+                        // own creatures (CR 102.1).
+                        if (ReferenceEquals(p, controller)) continue;
+
+                        foreach (var c in p.Zones.Battlefield.GetCards().Creatures())
+                        {
+                            c.ActiveEffects?.Register(PtEffects.PumpUntilEndOfTurn(c, -2, -2));
+                        }
                     }
                 }
                 return ValueTask.CompletedTask;

@@ -94,6 +94,7 @@ public static class WildernessReclamationFactory
                 // CR 701.20 — untap each Land the controller controls.
                 // Permanent.Untap() throws on an already-untapped
                 // permanent, so each call is gated by IsTapped.
+                using var change = Majik.Core.Primitives.Fx.ChangeTogether(rc);
                 foreach (var land in controller.Zones.Battlefield.GetCards().OfType<Land>())
                 {
                     Majik.Core.Primitives.Fx.Untap(land);

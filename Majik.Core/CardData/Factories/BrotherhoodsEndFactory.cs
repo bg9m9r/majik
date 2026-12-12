@@ -196,6 +196,7 @@ public static class BrotherhoodsEndFactory
                 () =>
                 {
                     var seen = new HashSet<Permanent>();
+                    using var change = Fx.ChangeTogether(allPlayers);
                     foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                     {
                         foreach (var perm in pl.Zones.Battlefield.GetCards()

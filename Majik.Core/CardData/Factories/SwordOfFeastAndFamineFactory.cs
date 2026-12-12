@@ -177,6 +177,7 @@ public static class SwordOfFeastAndFamineFactory
                 //    (CR 701.20). Permanent.Untap() throws on an
                 //    already-untapped permanent, so each call is gated.
                 var controller = rc.You(abilitySource);
+                using var change = Majik.Core.Primitives.Fx.ChangeTogether(controller);
                 foreach (var land in controller.Zones.Battlefield.GetCards().OfType<Land>())
                 {
                     Majik.Core.Primitives.Fx.Untap(land);

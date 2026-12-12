@@ -15,8 +15,8 @@ public abstract partial record EffectDef
             if (keywords.Count == 0) throw new ArgumentException("At least one keyword.", nameof(keywords));
             if (keywords.Any(k => k.Value is not null))
                 throw new ArgumentException("A keyword with a number is not granted by this node yet.", nameof(keywords));
-            if (!Equals(duration, DurationDef.UntilEndOfTurn))
-                throw new ArgumentException("Only an until-end-of-turn grant is built.", nameof(duration));
+            if (duration != DurationDef.UntilEndOfTurn && duration is not DurationDef.Conditional)
+                throw new ArgumentException("Only a timed or conditional grant is built.", nameof(duration));
             Who = who;
             Keywords = keywords;
             Duration = duration;
@@ -38,14 +38,20 @@ public abstract partial record EffectDef
 
         private ValueTask Change(EffectContext context, IReadOnlyList<object> group)
         {
-            // The one duration built (CR 514.2, 611.2a): a node that holds another is not played as if it held this one.
-            if (!Equals(Duration, DurationDef.UntilEndOfTurn))
-                throw new NotSupportedException($"A {Duration.GetType().Name} change is not built: only until end of turn.");
+            if (Duration != DurationDef.UntilEndOfTurn && Duration is not DurationDef.Conditional)
+                throw new NotSupportedException($"A {Duration.GetType().Name} duration is not supported.");
+            using var change = Affecting.ChangeTogether(group);
             foreach (var affected in group)
             {
                 if (Affecting.Permanent(affected, Who) is not { } creature) continue;
                 foreach (var keyword in Keywords)
-                    GrantTo(creature, keyword.Name);
+                {
+                    if (Duration is DurationDef.Conditional condition)
+                        creature.ActiveEffects!.Register(AbilityEffects.GrantWhile(
+                            creature, keyword.Name, context.CurrentSource, context.Controller, condition), context.Resolution);
+                    else
+                        GrantTo(creature, keyword.Name);
+                }
             }
             return ValueTask.CompletedTask;
         }

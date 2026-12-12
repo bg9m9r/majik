@@ -1,6 +1,9 @@
 using FluentAssertions;
 using Majik.Core.Cards;
+using Majik.Core.Counters;
 using Majik.Core.Definitions;
+using Majik.Core.Layers;
+using Majik.Core.Primitives;
 using Majik.Core.Effects;
 using Majik.Core.Keywords;
 using Majik.Core.Zones;
@@ -85,12 +88,13 @@ public sealed partial class AbilityRun
     }
 
     private static IEnumerable<string?> ReferencesOf(ActivatedAbilityDef tree) =>
-        PilotReadings.Nodes(tree).Where(n => n is CostDef.SacrificeSelf or Affected.ThisObject or Affected.AttachedHost)
+        PilotReadings.Nodes(tree).Where(n => n is CostDef.SacrificeSelf or Affected.ThisObject or Affected.AttachedHost or DurationDef.Conditional)
             .Select(n => n switch
             {
                 CostDef.SacrificeSelf cost => cost.PrintedReference,
                 Affected.ThisObject subject => subject.PrintedReference,
                 Affected.AttachedHost attached => attached.Attachment.ToString(),
+                DurationDef.Conditional duration => duration.SourceWords,
                 _ => throw new InvalidOperationException(),
             });
 
@@ -135,12 +139,50 @@ public sealed partial class AbilityRun
         }
     }
 
+    private static DurationDef? DurationOf(EffectDef effect) => effect switch
+    {
+        EffectDef.ModifyPt pump => pump.Duration,
+        EffectDef.GrantKeywords grant => grant.Duration,
+        _ => null,
+    };
+
+    private bool Holds(DurationDef duration) =>
+        duration is not DurationDef.Conditional || Variant != Variant.SourceLeaves;
+
+    private static bool TracksSourceTapped(DurationDef? duration) =>
+        duration is DurationDef.Conditional condition
+        && condition.Conditions.Any(c => c is { Object: DurationObject.Source, State: DurationState.Tapped });
+
     private void CheckEffects()
+    {
+        CheckEffectsAt(Holds, checkDeaths: true);
+
+        Game.Services.Effects.ExpireEndOfTurn();
+        CheckEffectsAt(duration => duration is DurationDef.Conditional && Holds(duration));
+
+        if (!_steps.Any(s => TracksSourceTapped(DurationOf(s.Effect)))) return;
+        if (Source.Zone == ZoneType.Battlefield && Source.IsTapped)
+        {
+            if (Variant == Variant.Replaced)
+            {
+                Source.Counters.Add(CounterType.Stun);
+                Fx.Untap(Source).Should().BeFalse("a stun counter replaces the untap (CR 122.1d)");
+                CheckEffectsAt(duration => duration is DurationDef.Conditional && Holds(duration));
+            }
+            Fx.Untap(Source);
+        }
+        CheckEffectsAt(duration => duration is DurationDef.Conditional && Holds(duration) && !TracksSourceTapped(duration));
+        if (Source.Zone == ZoneType.Battlefield) Fx.Tap(Source, You);
+        CheckEffectsAt(duration => duration is DurationDef.Conditional && Holds(duration) && !TracksSourceTapped(duration));
+    }
+
+    private void CheckEffectsAt(Func<DurationDef, bool> applies, bool checkDeaths = false)
     {
         var deltas = new Dictionary<Permanent, (int Power, int Toughness)>();
         var granted = new Dictionary<Permanent, HashSet<string>>();
         foreach (var step in _steps)
         {
+            if (DurationOf(step.Effect) is not { } duration || !applies(duration)) continue;
             switch (step.Effect)
             {
                 case EffectDef.ModifyPt pump:
@@ -165,7 +207,7 @@ public sealed partial class AbilityRun
         // Nothing leaves but what was paid, what the scenario took and a creature whose toughness is 0 (CR 704.5f).
         var paid = _sacrificeMatches.Values.SelectMany(m => m).Select(m => m.Object).Where(o => o.Zone != ZoneType.Battlefield).ToHashSet();
         if (_costs.Any(c => c.Cost is CostDef.SacrificeSelf)) paid.Add(Source);
-        foreach (var o in Universe.Select(u => u.Object).Where(o => !_left.Contains(o) && !paid.Contains(o)))
+        foreach (var o in Universe.Select(u => u.Object).Where(o => checkDeaths && !_left.Contains(o) && !paid.Contains(o)))
         {
             var dies = o.IsEffectivelyCreature() && _before[o].Toughness + deltas.GetValueOrDefault(o).Toughness <= 0;
             o.Zone.Should().Be(dies ? Gone : ZoneType.Battlefield, $"{o.Name}: the ability moves nothing");
@@ -186,15 +228,6 @@ public sealed partial class AbilityRun
                     $"{o.Name}: {keyword} is there exactly when the ability gave it");
         }
 
-        // CR 514.2, 611.2a — until end of turn: gone as the cleanup step ends.
-        Game.Services.Effects.ExpireEndOfTurn();
-        foreach (var o in objects)
-        {
-            var before = _before[o];
-            o.GetEffectivePower().Should().Be(before.Power, $"{o.Name}: power is back as the turn ends");
-            o.GetEffectiveToughness().Should().Be(before.Toughness);
-            foreach (var keyword in Granted) ObjectBefore.Has(o, keyword).Should().Be(before.Keywords[keyword], $"{o.Name}: {keyword} is gone as the turn ends");
-        }
     }
 
     // CR 102.3, 800.4 — what a seat has that the ability did not touch is what it had.

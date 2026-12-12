@@ -142,6 +142,7 @@ public static class VivienChampionOfTheWildsFactory
             (rc, targets) =>
         {
             var continuousEffectsInPlay = ResolvingGame.Effects(rc, continuousEffects);
+            using var change = Majik.Core.Primitives.Fx.ChangeTogether(continuousEffectsInPlay);
             foreach (var creature in targets.OfType<Creature>())
             {
 

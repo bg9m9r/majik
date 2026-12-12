@@ -120,6 +120,7 @@ public static class ParadiseMantleFactory
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
+            using var change = Majik.Core.Primitives.Fx.ChangeTogether(continuousEffects);
             foreach (var pip in Colors)
             {
                 var colorPip = pip;

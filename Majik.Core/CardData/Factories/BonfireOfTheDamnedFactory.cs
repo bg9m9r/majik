@@ -155,6 +155,7 @@ public static class BonfireOfTheDamnedFactory
 
                             // CR 119.2 + CR 306.7 — primary damage to player
                             // or planeswalker. DealDamageAny routes PW → loyalty.
+                            using var change = Fx.ChangeTogether(rawTarget);
                             Fx.DealDamageAny(rawTarget, x);
 
                             // CR 109.5 — "that player or that planeswalker's

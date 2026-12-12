@@ -178,9 +178,12 @@ public static class GlaringFleshrakerFactory
                 // burn INERT in real games (resolver-null bug class; mirrors
                 // Stormbreath #2540 / Grist #2549).
                 var controller = ctx.You(abilitySource);
-                foreach (var opp in ContextOpponents.Of(ctx, controller))
+                using (Fx.ChangeTogether(ctx))
                 {
-                    Fx.DealDamageAny(opp, EtbDamageAmount);
+                    foreach (var opp in ContextOpponents.Of(ctx, controller))
+                    {
+                        Fx.DealDamageAny(opp, EtbDamageAmount);
+                    }
                 }
                 return ValueTask.CompletedTask;
             });

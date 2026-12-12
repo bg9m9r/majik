@@ -750,6 +750,7 @@ public static class ManlandBinder
                         .Creatures()
                         .Where(c => !ReferenceEquals(c, land))
                         .ToList();
+                    using var change = Fx.ChangeTogether(ctrl);
                     foreach (var creature in others)
                     {
                         ResolvingGame.Effects(rc, effects).Register(PtEffects.PumpUntilEndOfTurn(creature, p, t));

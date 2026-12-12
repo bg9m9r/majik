@@ -5,6 +5,7 @@ using Majik.Core.Cards;
 using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Rules;
 using Majik.Core.Zones;
 using Xunit;
@@ -66,14 +67,19 @@ public sealed class CardBuildContextGuardTests
                 $"{name}'s factory gives its abilities; the binders must not add more");
     }
 
-public static TheoryData<string, ZoneType> ContextNamesByDestination()
+    public static TheoryData<string, ZoneType> ContextNamesByDestination()
     {
         var data = new TheoryData<string, ZoneType>();
         foreach (var n in NamedCardFactory.ContextEntryPointNames)
-            foreach (var z in new[] { ZoneType.Graveyard, ZoneType.Exile, ZoneType.Hand, ZoneType.Library })
+            foreach (var z in Destinations())
                 data.Add(n, z);
         return data;
     }
+
+    public static TheoryData<ZoneType> DestinationCases() => new(Destinations());
+
+    private static IEnumerable<ZoneType> Destinations() =>
+        Enum.GetValues<ZoneType>().Where(zone => zone is not (ZoneType.Battlefield or ZoneType.None));
 
     /// <summary>
     /// The lifetime rule (CardBuildContext): what a card registers while on
@@ -87,23 +93,53 @@ public static TheoryData<string, ZoneType> ContextNamesByDestination()
     [MemberData(nameof(ContextNamesByDestination))]
     public void EnterThenLeave_LeavesEveryServiceAsBeforeEntering(string name, ZoneType destination)
     {
-        var (card, s, owner) = BuiltInLibrary(name);
+        using var game = new TestGame();
+        var owner = game.Alice;
+        var s = game.Services;
+        var card = game.Place(owner, name, ZoneType.Library);
         var before = Counts(s, card);
 
         s.Zones.MoveCard(card, ZoneType.Library, ZoneType.Battlefield, owner);
-        ((Card)card).ActiveBattlefieldRegistrations.Should().Be(((Card)card).BattlefieldRegistrationCount,
+        card.ActiveBattlefieldRegistrations.Should().Be(card.BattlefieldRegistrationCount,
             $"{name} makes its battlefield registrations as it enters");
+        var onBattlefield = Counts(s, card);
 
         s.Zones.MoveCard(card, ZoneType.Battlefield, destination, owner);
+        card.Zone.Should().Be(destination);
         Counts(s, card).Should().BeEquivalentTo(before,
             $"{name} leaving the battlefield for the {destination} must undo what it registered there");
 
         // A direct move (no ZoneService, no CardMovedEvent) is undone the same way.
         s.Zones.MoveCard(card, destination, ZoneType.Battlefield, owner);
+        card.Zone.Should().Be(ZoneType.Battlefield);
+        Counts(s, card).Should().BeEquivalentTo(onBattlefield,
+            $"{name} must restore its registrations once when it enters again from {destination}");
         owner.Zones.Battlefield.RemoveCard(card);
         owner.Zones.Graveyard.AddCard(card);
         Counts(s, card).Should().BeEquivalentTo(before,
             $"{name} moved off the battlefield directly must undo what it registered there");
+    }
+
+    [Theory]
+    [MemberData(nameof(DestinationCases))]
+    public void DeckBuiltReplacement_AppliesOnceOnEachEntry(ZoneType destination)
+    {
+        using var game = new TestGame();
+        var owner = game.Alice;
+        var card = game.Enter(owner, "Boon Reflection");
+
+        AssertLifeGain(2);
+        game.Services.Zones.MoveCard(card, ZoneType.Battlefield, destination, owner);
+        AssertLifeGain(1);
+        game.Services.Zones.MoveCard(card, destination, ZoneType.Battlefield, owner);
+        AssertLifeGain(2);
+
+        void AssertLifeGain(int expected)
+        {
+            var before = owner.LifeTotal;
+            Fx.GainLife(owner, 1);
+            (owner.LifeTotal - before).Should().Be(expected, "CR 614.5 applies each replacement exactly once");
+        }
     }
 
     [Theory]

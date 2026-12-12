@@ -224,18 +224,9 @@ public sealed partial class ContinuousEffectsService
             BumpGeneration(GrantMutation.Tapped);
         else BumpGeneration();
 
-        // CR 611.2b — a "for as long as <condition>" continuous effect ends the
-        // moment its condition lapses. The most common lapse is the source
-        // leaving the battlefield ("for as long as you control this" / "for as
-        // long as this remains on the battlefield" — Sower of Temptation). That
-        // departure rides a CardMovedEvent off the battlefield; pruning here
-        // drops any now-inactive effect and fires its OnExpired teardown (e.g. a
-        // ControlEffects restoring the prior controller) as soon as
-        // the game next processes events — the SBA-style condition check the
-        // persistent-steal duration needs, without a separate sweep boundary.
-        // #5293 — of a simultaneous move, once, after every move of it has
-        // been looked at (CR 603.10a): control that lasts while a Sower of
-        // Temptation stays ends after the creatures dying with it were seen.
+        // ZoneService has already settled conditional durations between
+        // departure and arrival matching. Prune other expired registrations
+        // once per departure event, including a simultaneous batch (CR 400.7).
         var leftTheBattlefield = e switch
         {
             CardMovedEvent { Simultaneous: not null } => false,
@@ -251,6 +242,9 @@ public sealed partial class ContinuousEffectsService
             try { Prune(); }
             finally { _pruning = false; }
         }
+
+        // Other events (for example life changes) can affect layered power.
+        if (_powerDurations != 0 && e is not (CardMovedEvent or CardsMovedTogetherEvent)) EndFailedDurations();
     }
 
     private bool _pruning;
@@ -285,6 +279,17 @@ public sealed partial class ContinuousEffectsService
             && (kind is null || Layers.CounterRules.Keyword(kind) is not null))
             changed |= GrantMutation.Keywords;
         BumpGeneration(changed);
+    }
+
+    // CR 208.3: a noncreature permanent has no power. Observing the layer
+    // answers here cannot materialize abilities while a duration is evaluated.
+    internal bool PowerAtMost(Permanent left, Permanent right) => Observe(() =>
+        left.IsEffectivelyCreature() && right.IsEffectivelyCreature()
+        && left.GetEffectivePower() <= right.GetEffectivePower());
+
+    private void EndFailedPowerDurations()
+    {
+        if (_powerDurations != 0) EndFailedDurations();
     }
 
     internal void PoolChanged()
@@ -368,9 +373,127 @@ public sealed partial class ContinuousEffectsService
         finally { _registeringCopy = previous; }
     }
 
-    public void Register(ContinuousEffect effect)
+    private int _conditionalEffects;
+    private int _powerDurations;
+    private int _simultaneousDepth;
+
+    /// <summary>Rule 611.2b. The member writes of one rules event share a duration checkpoint.
+    /// A nested write joins its enclosing change. Each successive instruction opens its own.</summary>
+    internal SimultaneousChange ChangeTogether()
+    {
+        _simultaneousDepth++;
+        return new(this);
+    }
+
+    internal readonly struct SimultaneousChange(ContinuousEffectsService service) : IDisposable
+    {
+        public void Dispose()
+        {
+            if (--service._simultaneousDepth != 0) return;
+            if (service._startingTogether != null) service.StartGroup();
+            if (service._conditionalEffects != 0 || service._matchAfterDurations != null) service.EndFailedDurations();
+        }
+    }
+
+    // A simulation installs the registrations of an already-existing board.
+    // Power conditions cannot be judged until the whole board is installed.
+    internal bool RestoringSimulationEffects { private get; set; }
+    private bool _endingConditionalEffects;
+    private Action? _matchAfterDurations;
+
+    // CR 603.10. Only recognition waits. Replacements, registrations and the
+    // event bus continue to run while the instruction writes its members.
+    internal bool WaitForDurations(TriggerManager triggers)
+    {
+        if (RestoringSimulationEffects || (_simultaneousDepth == 0 && !_endingConditionalEffects)) return false;
+        if (_conditionalEffects == 0 && _matchAfterDurations is null && !_endingConditionalEffects) return false;
+        _matchAfterDurations ??= triggers.MatchAfterDurations;
+        return true;
+    }
+
+    internal bool PreventsUntapDuringStep(Permanent target) =>
+        _conditionalEffects != 0 && _effects.Any(e =>
+            DefinedEffects.RuleOf(e) is RuleChange.CantUntapDuringStep && e.IsLive() && e.AppliesTo(target));
+
+    /// <summary>CR 611.2b: settle after a real change, before priority or SBAs.
+    /// A control teardown can make more durations fail.</summary>
+    internal void EndFailedDurations()
+    {
+        if (_simultaneousDepth != 0 || _endingConditionalEffects || RestoringSimulationEffects) return;
+        if (_conditionalEffects == 0 && _matchAfterDurations == null) return;
+        _endingConditionalEffects = true;
+        try
+        {
+            while (_conditionalEffects != 0)
+            {
+                // Read the complete board before changing even one effect's applicability.
+                // Each nonempty pass removes every failure permanently before the next read.
+                List<BoundDuration>? failed = null;
+                foreach (var effect in _effects)
+                    if (effect is DefinedEffect { Condition: { } duration }
+                        && (effect.TrackedObjectGone() || !duration.Holds(this)))
+                        (failed ??= []).Add(duration);
+
+                if (failed is null) break;
+                foreach (var duration in failed) duration.End();
+                Drop(static effect => effect is DefinedEffect { Condition.Ended: true });
+            }
+        }
+        finally { _endingConditionalEffects = false; }
+        if (_matchAfterDurations is { } match)
+        {
+            _matchAfterDurations = null;
+            match();
+        }
+    }
+
+    private List<(DefinedEffect Effect, ResolutionContext? Resolution)>? _startingTogether;
+
+    // CR 611.2b. The new effects of a group all test whether they can begin on the
+    // same board. Applying the first pump cannot decide whether its peers start.
+    private void StartGroup()
+    {
+        _simultaneousDepth++;
+        try
+        {
+            while (_startingTogether is { } pending)
+            {
+                _startingTogether = null;
+                pending.RemoveAll(entry => entry.Effect.TrackedObjectGone() || !entry.Effect.Condition!.CanStart(this, entry.Resolution));
+                foreach (var entry in pending) Install(entry.Effect);
+            }
+        }
+        finally { _simultaneousDepth--; }
+    }
+
+    private void CountDuration(BoundDuration duration, int change)
+    {
+        _conditionalEffects += change;
+        if (duration.ReadsPower) _powerDurations += change;
+    }
+
+    public void Register(ContinuousEffect effect) => Register(effect, null);
+
+    internal void Register(ContinuousEffect effect, ResolutionContext? resolution)
     {
         if (effect == null) throw new ArgumentNullException(nameof(effect));
+        if (!RestoringSimulationEffects && effect is DefinedEffect { Condition: { } duration } defined)
+        {
+            if (_simultaneousDepth != 0)
+            {
+                effect.StampTrackedObjects();
+                (_startingTogether ??= []).Add((defined, resolution));
+                return;
+            }
+            // CR 611.2b: a duration that failed before applying does nothing.
+            if (!duration.CanStart(this, resolution)) return;
+        }
+        Install(effect);
+    }
+
+    private void Install(ContinuousEffect effect)
+    {
+        if (effect is DefinedEffect { Condition: { } duration }) CountDuration(duration, 1);
         if (effect is IDefinedEffect defined && defined.Def.ManaRead.ReadsPool) _hadPoolReader = true;
         _registeringCopy?.StampStaticAbility(effect);
         // CR 514.2 — stamp the registration turn so a controller-keyed "until
@@ -413,7 +536,8 @@ public sealed partial class ContinuousEffectsService
         // CR 613 — log-only surface for the portal action log. Public info
         // (battlefield), no per-viewer masking. Null bus (sim / unit
         // construction) → silently skipped.
-        _eventBus?.Publish(new ContinuousEffectAddedEvent(effect));
+        if (_eventBus is { } bus) bus.Publish(new ContinuousEffectAddedEvent(effect));
+        else EndFailedPowerDurations();
     }
 
     /// <summary>
@@ -429,6 +553,7 @@ public sealed partial class ContinuousEffectsService
             .Where(e => e.Control is not null && ReferenceEquals(e.NamedPlayer, player))
             .ToList();
         EndedSince?.AddRange(theirs);
+        using var change = ChangeTogether();
         foreach (var effect in theirs) Unregister(effect);
     }
 
@@ -436,9 +561,19 @@ public sealed partial class ContinuousEffectsService
     {
         // CR 613 — fire the teardown hook (e.g. restore a temporarily swapped
         // controller) only if the effect was actually registered here.
+        if (_startingTogether != null)
+        {
+            for (var i = 0; i < _startingTogether.Count; i++)
+                if (ReferenceEquals(_startingTogether[i].Effect, effect))
+                {
+                    _startingTogether.RemoveAt(i);
+                    return;
+                }
+        }
         if (_effects.Remove(effect))
         {
             _abilityTakers.Remove(effect);
+            if (effect is DefinedEffect { Condition: { } duration }) CountDuration(duration, -1);
             _grantEffects.Remove(effect);
             UntrackSelfAbilityGrant(effect);
             effect.OnExpired();
@@ -447,6 +582,7 @@ public sealed partial class ContinuousEffectsService
             // dropped (no spurious line for unregistering an unknown effect).
             _eventBus?.Publish(new ContinuousEffectRemovedEvent(effect));
         }
+        if (_eventBus is null) EndFailedPowerDurations();
     }
 
     /// <summary>
@@ -466,7 +602,8 @@ public sealed partial class ContinuousEffectsService
         // CR 613 — an effect that mutated real game state on registration must
         // restore it when it is dropped for going inactive (e.g. a temporary
         // control swap whose target left the battlefield).
-        Drop(e => e.HasEnded() || e.TrackedObjectGone());
+        using var change = ChangeTogether();
+        Drop(e => e is not DefinedEffect { Condition: not null } && (e.HasEnded() || e.TrackedObjectGone()));
         // Effects may have changed AND permanents may have left play; clear
         // opportunistically to bound cache growth, and bump so any survivor's
         // recompute reflects the dropped effects.
@@ -1138,6 +1275,11 @@ public sealed partial class ContinuousEffectsService
         if (_effects.Contains(effect)) return;
         _effects.Add(effect);
         NoteAbilityTaker(effect);
+        if (effect is DefinedEffect { Condition: { } duration })
+        {
+            duration.Resume();
+            CountDuration(duration, 1);
+        }
         if (DefinedEffects.GrantOf(effect) is not null) _grantEffects.Add(effect);
         TrackSelfAbilityGrant(effect);
         if (effect is DefinedEffect { Control: { } control } defined) control.Resume(defined);
@@ -1152,12 +1294,14 @@ public sealed partial class ContinuousEffectsService
     /// </summary>
     private int Drop(Func<ContinuousEffect, bool> ended)
     {
+        using var change = ChangeTogether();
         var dropped = new List<ContinuousEffect>();
         _effects.RemoveAll(e =>
         {
             if (!ended(e)) return false;
             dropped.Add(e);
             _abilityTakers.Remove(e);
+            if (e is DefinedEffect { Condition: { } duration }) CountDuration(duration, -1);
             _grantEffects.Remove(e);
             UntrackSelfAbilityGrant(e);
             return true;

@@ -642,6 +642,7 @@ public class Permanent : Card
     /// </summary>
     internal void ChangedControlOnBattlefield(Majik.Core.Zones.Zone held, Majik.Core.Players.Player controller)
     {
+        State.ControlChangeCount++;
         held.HandOver(this, (Majik.Core.Zones.Zone)controller.Zones.Battlefield);
         // CR 302.6 — its new controller has not controlled it continuously
         // since their most recent turn began.
@@ -801,17 +802,27 @@ public class Permanent : Card
     /// </summary>
     public void Untap()
     {
+        SetUntapped();
+        ActiveEffects?.EndFailedDurations();
+        AnnounceUntapped();
+    }
+
+    internal void SetUntapped()
+    {
         if (!State.IsTapped)
         {
             throw new InvalidOperationException("Permanent is not tapped");
         }
 
         State.IsTapped = false;
+        State.UntapCount++;
         // CR 613 — see Tap(): tap state gates some continuous effects.
         ActiveEffects?.BumpGeneration(Effects.GrantMutation.Tapped);
+    }
+
+    internal void AnnounceUntapped() =>
         Majik.Core.Events.EventBusRegistry.Get(Controller)
             ?.Publish(new Majik.Core.Domain.DomainEvents.PermanentUntappedEvent(this));
-    }
 
     /// <summary>CR 701.31 — it is monstrous. A property of the object on the
     /// battlefield: a creature that returns is not monstrous.</summary>

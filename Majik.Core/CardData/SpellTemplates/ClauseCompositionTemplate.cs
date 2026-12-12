@@ -635,6 +635,7 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate, SpellTemplateCov
                     var effectsInPlay = Majik.Core.Abilities.ResolvingGame.Effects(rc, effects);
                     // No effects service → silently skip (lossy v1 fallback).
                     if (effectsInPlay == null) return;
+                    using var change = Majik.Core.Primitives.Fx.ChangeTogether(effectsInPlay);
                     foreach (var slot in _params.Targets)
                     {
                         foreach (var obj in slot)
@@ -654,6 +655,7 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate, SpellTemplateCov
                 {
                     var effectsInPlay = Majik.Core.Abilities.ResolvingGame.Effects(rc, effects);
                     if (effectsInPlay == null) return;
+                    using var change = Majik.Core.Primitives.Fx.ChangeTogether(effectsInPlay);
                     foreach (var slot in _params.Targets)
                     {
                         foreach (var obj in slot)

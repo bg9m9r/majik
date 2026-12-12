@@ -516,6 +516,11 @@ public partial class ZoneService
 
         public void RequireExchange(Permanent outgoing, Permanent incoming) =>
             (_exchanges ??= []).Add((outgoing, incoming));
+
+        // Synchronous scopes include non-move writes in the same SBA pass (CR 704.3).
+        // Awaited preparation, including entry payments and retries, precedes the event.
+        private readonly ContinuousEffectsService.SimultaneousChange? _writes =
+            batch is null ? zones.Triggers?.Layers?.ChangeTogether() : null;
         private bool _closed;
 
         public void Add(PendingMove move, PreparedMove? ready = null)
@@ -583,18 +588,25 @@ public partial class ZoneService
             // Moves the announcements cause are events of their own.
             zones._simultaneous = null;
 
-            if (_moves is not null)
-                CommitTogether(_moves.OrderBy(entry => entry.Index).ToList());
-            else if (_first is { } single && _exchanges is not null)
-                CommitTogether([single]);
-            else if (_first is { } only && Prepare(only) is { } ready)
-                zones.CommitAndAnnounce(ready, _beforeCommit);
-            else _beforeCommit?.Invoke();
+            // CR 603.10, 611.2b. Keep the departure matches made on the old board.
+            // Settle all writes before registering and matching ordinary arrivals.
+            IReadOnlyList<Announcement>? made = null;
+            using (_writes ?? zones.Triggers?.Layers?.ChangeTogether())
+            {
+                if (_moves is not null)
+                    made = CommitTogether(_moves.OrderBy(entry => entry.Index).ToList());
+                else if (_first is { } single && _exchanges is not null)
+                    made = CommitTogether([single]);
+                else if (_first is { } only && Prepare(only) is { } ready)
+                    made = zones.CommitOne(ready, _beforeCommit);
+                else _beforeCommit?.Invoke();
+            }
+            if (made is not null) zones.AnnounceTogether(made);
             if (_after is not null)
                 foreach (var after in _after) after();
         }
 
-        private void CommitTogether(List<Entry> moves)
+        private List<Announcement> CommitTogether(List<Entry> moves)
         {
             var made = new List<Announcement>(moves.Count);
             var entering = false;
@@ -662,7 +674,7 @@ public partial class ZoneService
                     }
             }
 
-            zones.AnnounceTogether(made);
+            return made;
         }
     }
 

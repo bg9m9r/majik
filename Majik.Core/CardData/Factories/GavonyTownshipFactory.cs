@@ -104,6 +104,7 @@ public static class GavonyTownshipFactory
             rc =>
             {
                 var controller = abilitySource.Controller ?? owner;
+                using var change = Majik.Core.Primitives.Fx.ChangeTogether(rc);
                 foreach (var creature in FindCreaturesControlled(controller))
                 {
                     CountersService.Add(creature, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements));

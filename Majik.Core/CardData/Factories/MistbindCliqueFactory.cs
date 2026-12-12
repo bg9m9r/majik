@@ -133,6 +133,7 @@ public static class MistbindCliqueFactory
                 var lands = battlefield.GetCards()
                     .OfType<Land>()
                     .ToList();
+                using var change = Majik.Core.Primitives.Fx.ChangeTogether(rc);
                 foreach (var land in lands)
                 {
                     Majik.Core.Primitives.Fx.Tap(land, rc.You(abilitySource));

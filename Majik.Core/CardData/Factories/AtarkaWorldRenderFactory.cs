@@ -136,6 +136,7 @@ public static class AtarkaWorldRenderFactory
                 var controller = rc.You(abilitySource);
                 var attackers = attackingCreaturesSource() ?? Array.Empty<Creature>();
 
+                using var change = Majik.Core.Primitives.Fx.ChangeTogether(rc);
                 foreach (var atk in attackers)
                 {
                     if (atk == null) continue;

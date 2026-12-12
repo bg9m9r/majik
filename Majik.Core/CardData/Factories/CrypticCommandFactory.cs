@@ -214,6 +214,7 @@ public static class CrypticCommandFactory
             // AllPlayers there is no player list to read.
             var players = p.AllPlayers;
             if (players == null) return;
+            using var change = Fx.ChangeTogether(caster);
             foreach (var pl in ApnapOrdering.PlayersThisTurn(players))
             {
                 if (ReferenceEquals(pl, caster)) continue;

@@ -545,7 +545,7 @@ public sealed class TurnDriver
         // "neither" until a daybound permanent/effect cares) is unaffected.
         CheckDayNightUntapTransition();
 
-        UntapStep(activePlayer);
+        await UntapStep(activePlayer, ct).ConfigureAwait(false);
 
         // CR 514.2 — "until your next turn" continuous effects whose controller
         // is the active player end now that this player's turn has begun. The
@@ -853,7 +853,7 @@ public sealed class TurnDriver
         _eventBus?.Publish(new Majik.Core.Events.PhaseStateChangedEvent(previous, turnState));
     }
 
-    private void UntapStep(Player active)
+    private async Task UntapStep(Player active, CancellationToken ct)
     {
         var permanents = active.Zones.Battlefield.GetCards().OfType<Permanent>().ToList();
 
@@ -865,7 +865,14 @@ public sealed class TurnDriver
         foreach (var card in permanents)
         {
             if (!card.IsTapped) continue;
-            if (Majik.Core.Effects.UntapStepRestrictions.ShouldSkipUntap(card, active)) continue;
+            if (Majik.Core.Effects.UntapStepRestrictions.ShouldSkipUntap(card, active)
+                || _continuousEffects?.PreventsUntapDuringStep(card) == true) continue;
+            if (Majik.Core.Abilities.MayRemainTappedAbility.AppliesTo(card)
+                && _agents.TryGetValue(active, out var agent)
+                && await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(
+                    new Majik.Core.Decisions.YesNo(active, new Majik.Core.Decisions.DecisionContext(
+                        Majik.Core.Decisions.DecisionReason.May, $"Leave {card.Name} tapped?")) { Card = card }, ct)
+                    .ConfigureAwait(false)) continue;
             candidates.Add(card);
         }
 
@@ -876,35 +883,25 @@ public sealed class TurnDriver
         var blockedByCap = Majik.Core.Effects.UntapStepRestrictions
             .ApplyCountCaps(candidates, active);
 
+        if (blockedByCap.Count > 0) candidates.RemoveAll(blockedByCap.Contains);
+        // CR 502.3: include the permanents with an extra untap in this same action.
+        candidates.AddRange(Majik.Core.Effects.UntapStepRestrictions.ExtraUntapsDuring(active));
+        Majik.Core.Primitives.Fx.UntapTogether(candidates, _continuousEffects);
+
         foreach (var card in permanents)
         {
-            if (!Majik.Core.Effects.UntapStepRestrictions.ShouldSkipUntap(card, active)
-                && !blockedByCap.Contains(card))
-            {
-                // CR 502.3 — stun counters are applied by the funnel (CR 122.1d).
-                Majik.Core.Primitives.Fx.Untap(card);
-            }
             // CR 502 — clears summoning sickness, loyalty-once-per-turn,
             // and any other turn-scoped per-permanent flags. Always runs,
             // even for permanents whose untap was gated by a skip or cap.
             card.ResetTurnState();
         }
 
-        // CR 502.3 + the printed static — "untap this permanent during each
-        // OTHER player's untap step" (Endbringer). Permanents controlled by
-        // a non-active player that carry the extra-untap rider also untap
-        // now. Their ResetTurnState is NOT run here (that belongs to their
-        // own controller's turn-beginning); only the untap fires.
-        foreach (var extra in Majik.Core.Effects.UntapStepRestrictions
-                     .ExtraUntapsDuring(active))
-        {
-            Majik.Core.Primitives.Fx.Untap(extra);
-        }
     }
 
     private static void AdvanceSagas(Player active)
     {
         // CR 714.3b. All of these placements precede priority and trigger ordering.
+        using var change = Fx.ChangeTogether(active);
         foreach (var permanent in active.Zones.Battlefield.GetCards().OfType<Permanent>().ToList())
         {
             if (permanent.SagaState?.FinalChapter > 0 && CurrentTypes.HasSubtype(permanent, CardSubtype.Saga))
@@ -1579,6 +1576,7 @@ public sealed class TurnDriver
         // 1. Discarding to the maximum hand size (CR 514.1) is done first, by
         // DiscardToMaximumHandSizeAsync, because the active player chooses.
 
+        using var change = _continuousEffects?.ChangeTogether();
         // 2. Remove damage from creatures.
         //    Also drop any remaining regeneration shields (CR 701.15a /
         //    CR 514.2 — shields are "until end of turn"). Done in the

@@ -132,12 +132,15 @@ public static class ExsanguinateFactory
                     // CR 109.5 / CR 119.3 — each opponent (every non-caster
                     // player who hasn't left the game, CR 800.4a) loses X life.
                     var lifeLost = 0;
-                    foreach (var p in ApnapOrdering.PlayersThisTurn(allPlayers))
+                    using (Fx.ChangeTogether(caster))
                     {
-                        if (ReferenceEquals(p, caster)) continue;
-                        if (p.HasLost) continue;
-                        Fx.LoseLife(p, x);
-                        lifeLost += x;
+                        foreach (var p in ApnapOrdering.PlayersThisTurn(allPlayers))
+                        {
+                            if (ReferenceEquals(p, caster)) continue;
+                            if (p.HasLost) continue;
+                            Fx.LoseLife(p, x);
+                            lifeLost += x;
+                        }
                     }
 
                     // CR 119.3 — "you gain life equal to the life lost this

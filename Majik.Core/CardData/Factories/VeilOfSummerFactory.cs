@@ -114,6 +114,7 @@ public static class VeilOfSummerFactory
             // CR 611.2c, 702.11d — "you and permanents you control gain hexproof
             // from blue and from black until end of turn": the permanents are the
             // ones the caster controls as Veil resolves, of every type (#5299).
+            using var change = Fx.ChangeTogether(continuousEffects);
             foreach (var perm in caster.Zones.Battlefield.GetCards().OfType<Permanent>().ToList())
             {
                 continuousEffects.Register(

@@ -212,16 +212,19 @@ public sealed partial class Game
         // (CR 610.3). Their cards' abilities are bound until then.
         Services.Zones.RemoveFromGame(owned);
         foreach (var card in owned) Services.Triggers.UnbindCard(card);
-        foreach (var emblem in player.RemoveEmblems())
+        using (Services.Effects.ChangeTogether())
         {
-            foreach (var ability in emblem.Abilities.OfType<ITriggeredAbility>())
+            foreach (var emblem in player.RemoveEmblems())
             {
-                Services.Triggers.UnregisterTriggeredAbility(ability);
-            }
-            foreach (var effect in emblem.Effects)
-            {
-                if (effect is ContinuousEffect continuous) Services.Effects.Unregister(continuous);
-                else (effect as IDisposable)?.Dispose();
+                foreach (var ability in emblem.Abilities.OfType<ITriggeredAbility>())
+                {
+                    Services.Triggers.UnregisterTriggeredAbility(ability);
+                }
+                foreach (var effect in emblem.Effects)
+                {
+                    if (effect is ContinuousEffect continuous) Services.Effects.Unregister(continuous);
+                    else (effect as IDisposable)?.Dispose();
+                }
             }
         }
 

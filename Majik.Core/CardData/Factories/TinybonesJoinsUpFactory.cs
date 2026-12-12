@@ -161,6 +161,7 @@ public static class TinybonesJoinsUpFactory
             () =>
             {
                 if (legendTrigger == null || legendTrigger.ChosenTargets.Count == 0) return;
+                using var change = Fx.ChangeTogether(legendTrigger.ChosenTargets[0].FirstOrDefault());
                 foreach (var raw in legendTrigger.ChosenTargets[0])
                 {
                     if (raw is not Player victim) continue; // CR 608.2b illegal-target filter

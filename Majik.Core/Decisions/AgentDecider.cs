@@ -109,10 +109,17 @@ internal interface IEntryPromptScreen
 /// (<see cref="UnansweredDecisionException"/>): the adapter never makes up an
 /// answer.
 /// </summary>
-internal sealed class AgentDecider(IPlayerAgent agent) : IDecider
+internal sealed class AgentDecider(IPlayerAgent agent) : IDecider, ICorrectionDecider
 {
     /// <summary>The agent that answers.</summary>
     public IPlayerAgent Agent { get; } = agent ?? throw new ArgumentNullException(nameof(agent));
+
+    public void NotifyRefusal(RefusedAnswer refusal) => Agent.NotifyActionReversed(refusal.Notice);
+
+    public Task<TAnswer> Correct<TAnswer>(DecisionCorrection<TAnswer> correction, CancellationToken ct) =>
+        Agent is ICorrectionDecider interactive
+            ? interactive.Correct(correction, ct)
+            : throw new UnsupportedCorrectionException(correction.Decision);
 
     public Task<TAnswer> Decide<TAnswer>(Decision<TAnswer> decision, CancellationToken ct = default)
     {

@@ -105,9 +105,12 @@ public static class SheoldredTheApocalypseFactory
                 var controller = ctx.You(abilitySource);
                 Fx.GainLife(controller, 2);
 
-                foreach (var opp in ContextOpponents.Of(ctx, controller))
+                using (Fx.ChangeTogether(ctx))
                 {
-                    Fx.LoseLife(opp, 2);
+                    foreach (var opp in ContextOpponents.Of(ctx, controller))
+                    {
+                        Fx.LoseLife(opp, 2);
+                    }
                 }
                 return ValueTask.CompletedTask;
             });

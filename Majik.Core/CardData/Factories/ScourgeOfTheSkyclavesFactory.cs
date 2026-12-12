@@ -107,10 +107,13 @@ public static class ScourgeOfTheSkyclavesFactory
 
                 // CR 608.2 — snapshot the loss per player at resolution; each
                 // is an independent life-loss (CR 119.3, not damage).
-                foreach (var player in ApnapOrdering.PlayersThisTurn(players))
+                using (Fx.ChangeTogether(ctx))
                 {
-                    if (player == null) continue;
-                    Fx.LoseLife(player, HalfRoundedUp(player.LifeTotal));
+                    foreach (var player in ApnapOrdering.PlayersThisTurn(players))
+                    {
+                        if (player == null) continue;
+                        Fx.LoseLife(player, HalfRoundedUp(player.LifeTotal));
+                    }
                 }
 
                 return ValueTask.CompletedTask;

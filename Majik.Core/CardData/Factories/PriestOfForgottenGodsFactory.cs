@@ -173,7 +173,10 @@ public static class PriestOfForgottenGodsFactory
 
                         // CR 119.3 — life loss happens regardless of whether
                         // the player controls a creature to sacrifice.
-                        foreach (var p in affected) Fx.LoseLife(p, 2);
+                        using (Fx.ChangeTogether(ctx))
+                        {
+                            foreach (var p in affected) Fx.LoseLife(p, 2);
+                        }
 
                         // CR 701.16 — "sacrifice a creature of their choice".
                         // CR 101.4 — the affected players choose in APNAP order,
