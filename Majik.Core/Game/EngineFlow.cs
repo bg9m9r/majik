@@ -24,6 +24,18 @@ public static class EngineFlow
         set => Owner.Value = value;
     }
 
+    internal static IDisposable Enter(Game game)
+    {
+        var scope = new Restore(Current);
+        Current = game;
+        return scope;
+    }
+
+    private sealed class Restore(object? previous) : IDisposable
+    {
+        public void Dispose() => Current = previous;
+    }
+
     /// <summary>
     /// Invoke an external callback with the engine-flow mark cleared, restoring
     /// it afterwards. Exceptions propagate to the caller.

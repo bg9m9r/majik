@@ -33,7 +33,6 @@ public sealed class DepartureRecordingTests
     {
         var table = GameFacade.Create(FacadeSeats.Table(3));
         var game = table.Game;
-        game.RecordDeparture = table.Log.AppendDeparture;
         var requests = new[] { 2, 0, 1 }.Select(i => game.ConcedeWhenNextChecked(table.Seats[i])).ToArray();
         await game.SettleConcessionsAsync();
         await Task.WhenAll(requests).WaitAsync(HangGuard.Bound);
@@ -52,7 +51,6 @@ public sealed class DepartureRecordingTests
         var options = web ? JsonSerializerOptions.Web : JsonSerializerOptions.Default;
         var table = GameFacade.Create(FacadeSeats.Table(4) with { SeatingSeed = 91 });
         var game = table.Game;
-        game.RecordDeparture = table.Log.AppendDeparture;
         GameCommand pass = new PassPriorityCommand { PlayerId = table.Seats[0].Id };
         table.Log.Append(pass);
         await game.TakeUpConcessionsAsync(DepartureBoundary.StateCheck);
@@ -112,7 +110,6 @@ public sealed class DepartureRecordingTests
     {
         var table = GameFacade.Create(FacadeSeats.Table(3));
         var game = table.Game;
-        game.RecordDeparture = table.Log.AppendDeparture;
         var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         table.AliceAgent().BeforeAnswerPickupForTest = () => { held.TrySetResult(); return release.Task; };
@@ -182,7 +179,6 @@ public sealed class DepartureRecordingTests
     {
         var table = GameFacade.Create(FacadeSeats.Table(4));
         var game = table.Game;
-        game.RecordDeparture = table.Log.AppendDeparture;
         var first = game.ConcedeWhenNextChecked(table.Seats[2]);
         var copy = GameStateCloner.Clone(table.Seats);
         var fork = copy.Players[0].Game!;
@@ -210,7 +206,6 @@ public sealed class DepartureRecordingTests
     public async Task AThreeSeatForkCannotDisturbALivePromptOrReceiveLiveLosses()
     {
         var table = GameFacade.Create(FacadeSeats.Table(3));
-        table.Game.RecordDeparture = table.Log.AppendDeparture;
         await table.StartAsync().WaitAsync(HangGuard.Bound);
         string Fingerprint() => StateFingerprint.Of(table.Seats, table.LiveStack, table.Triggers.PendingCount);
         var before = Fingerprint();
@@ -235,12 +230,12 @@ public sealed class DepartureRecordingTests
     }
 
     [Fact]
-    public async Task ProductionFacadeDoesNotWriteUntilReplayIsInstalled()
+    public async Task ProductionFacadeWritesAtPreStart()
     {
         var table = GameFacade.Create(FacadeSeats.Table(3));
         await table.ConcedeAsync(table.Seats[1].Id).WaitAsync(HangGuard.Bound);
         Assert.Single(table.Game.Departures);
-        Assert.Empty(table.SaveSnapshot().Log);
+        Assert.IsType<LoggedDeparture>(Assert.Single(table.SaveSnapshot().Log).Command);
         Assert.Equal(DepartureBoundary.PreStart, table.Game.LastDeparturePoint.Boundary);
     }
 
@@ -283,7 +278,6 @@ public sealed class DepartureRecordingTests
     {
         var table = GameFacade.Create(FacadeSeats.Table(4));
         var game = table.Game;
-        game.RecordDeparture = table.Log.AppendDeparture;
         var first = game.ConcedeWhenNextChecked(table.Seats[0]);
         var second = game.ConcedeWhenNextChecked(table.Seats[1]);
         game.Leave(table.Seats[0], LeaveReason.Lost);

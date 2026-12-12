@@ -343,6 +343,9 @@ public sealed class PriorityLoop
                 }
 
                 activePlayer.Game?.Checkpoint(DepartureBoundary.Action);
+                // CR 800.4a: PlayerLeft already transferred priority during
+                // the wait. Never apply a closed seat's decline to its successor.
+                if (current.HasLost) continue;
                 if (action is PriorityAction.PassAction)
                 {
                     _priority.PassPriority();
