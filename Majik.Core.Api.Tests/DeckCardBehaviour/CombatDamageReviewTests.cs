@@ -84,7 +84,12 @@ public sealed class CombatDamageReviewTests
         await Submit(facade, review, Division(review, (0, 1), (1, 4)));
         var accepted = facade.SaveSnapshot();
         using var finalIds = DeterministicIdScope.Push(new DeterministicIdSource(Seed));
-        using var completed = await GameFacade.FromSnapshot(accepted, TwoBlockers).WaitAsync(HangGuard.Bound);
+        var replayedDamage = new List<CombatDamageDealtEvent>();
+        using var completed = await GameFacade.FromSnapshot(accepted, TwoBlockers,
+            onFacadeCreated: f => f.EventBus.Subscribe<CombatDamageDealtEvent>(replayedDamage.Add)).WaitAsync(HangGuard.Bound);
+        prompts.Damage.Should().HaveCount(4);
+        replayedDamage.Select(e => (e.SourceInstanceId, e.TargetInstanceId, e.Amount)).Should()
+            .Equal(prompts.Damage.Select(e => (e.SourceInstanceId, e.TargetInstanceId, e.Amount)));
         completed.Log.Count.Should().Be(accepted.Log.Count);
         completed.GetState().Players.Should().BeEquivalentTo(accepted.State.Players);
     }
@@ -186,6 +191,39 @@ public sealed class CombatDamageReviewTests
         }
         prompts.Damage.Where(e => e.SourceCard == trampler).Select(e => (e.TargetCard!.Name, e.Amount))
             .Should().Equal(multiPoint ? [(knight.Name, 3), (bears.Name, 1)] : [(knight.Name, 1)]);
+    }
+
+    [Fact]
+    public async Task ArcLightning_TheOtherDivisionRouteAlsoAcceptsAnEditedCorrection()
+    {
+        // CR 601.2d. Both division routes reach the same channel limit.
+        var table = LiveTable.Create(new Seat(Hand: ["Arc Lightning"], Battlefield: ["Mountain", "Mountain", "Mountain"]),
+            new Seat());
+        using var facade = table.Facade;
+        var spell = table.In(table.Alice, ZoneType.Hand, "Arc Lightning");
+        table.TargetAnswer = _ => new ChooseTargetsCommand([table.Alice.Id, table.Bob.Id]);
+        var divisions = new List<PromptDto>();
+        table.DivisionAnswer = p =>
+        {
+            divisions.Add(p);
+            return divisions.Count <= 9 ? Division(p, (0, 0), (1, 3)) : Division(p, (0, 1), (1, 2));
+        };
+        var cast = false;
+        await table.RunAsync(_ =>
+        {
+            if (cast || !table.IsMain) return null;
+            cast = true;
+            return LiveTable.Cast(spell);
+        });
+
+        table.Problems.Should().BeEmpty();
+        divisions.Should().HaveCount(10);
+        var review = divisions.Last();
+        review.Notice.Should().Contain("at least 1");
+        review.DamageDivisionView!.Targets.Select(t => (t.TargetId, t.SuggestedAmount))
+            .Should().Equal((table.Alice.Id, (int?)2), (table.Bob.Id, (int?)1));
+        table.Alice.LifeTotal.Should().Be(19);
+        table.Bob.LifeTotal.Should().Be(18);
     }
 
     private static GameFacade TwoBlockers() =>

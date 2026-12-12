@@ -2265,158 +2265,88 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         }
     }
 
-    /// <summary>
-    /// CR 601.2d / CR 119.4 — divide-damage allocation prompt (Inferno Titan,
-    /// Fury, Avacyn's Judgment, Arc Lightning, …). The baseline answer
-    /// even-splits the damage, which silently auto-allocated for remote (human)
-    /// players — they never saw a "how do you want to divide this?" UI. This
-    /// override stashes a <see cref="DamageDivisionViewDto"/> (source name,
-    /// total, one labelled row per already-chosen target in engine slot order)
-    /// onto the prompt payload and awaits a
-    /// <see cref="ChooseDamageDivisionCommand"/> back from the client. The
-    /// command's per-target amounts are mapped back to the engine's slot order
-    /// by id in <see cref="Resolve"/>; the downstream
-    /// <see cref="DamageDivisionDefaults.Normalize"/> (run by
-    /// <see cref="Majik.Core.Game.SpellCastFlow"/> / the trigger dispatch seam)
-    /// then guarantees a legal split (each ≥1, summing to the printed total),
-    /// so a malformed wire payload can never deal the wrong amount.
-    /// <para>
-    /// Behaviour-preserving until the portal UI lands: a client that simply
-    /// echoes an even split (or one that the engine normalises to even) deals
-    /// exactly what the pre-prompt default did. The new contract surfaces the
-    /// CHOICE; it doesn't change any default damage.
-    /// </para>
-    /// </summary>
+    /// <summary>CR 601.2d — each chosen target must receive at least one damage.</summary>
     public Task<IReadOnlyList<int>> ChooseDamageDivisionAsync(
         GameContext? ctx,
         ICard source,
         int totalDamage,
         IReadOnlyList<object> targets,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(source);
-        ArgumentNullException.ThrowIfNull(targets);
-        // No targets → nothing to divide; mirror the baseline answer (empty
-        // split) without firing a prompt the portal can't render.
-        if (targets.Count == 0)
-        {
-            return Task.FromResult<IReadOnlyList<int>>(Array.Empty<int>());
-        }
-        // Mirror the other prompt overrides: stash before Prompt fires
-        // PromptRequested observers, guard by checking _pending so we don't
-        // smear stash on top of a still-pending prompt.
-        if (_pending != null)
-        {
-            throw new InvalidOperationException("A prompt is already pending.");
-        }
-        var targetRows = targets
-            .Select(t => new DamageDivisionTargetDto(
-                DamageDivisionTargetId(t),
-                DamageDivisionTargetName(t, _player)))
-            .ToList();
-        _pendingDamageDivisionTargets = targets;
-        _pendingPayload = new PromptPayload(
-            Candidates: null,
-            Label: $"Divide {totalDamage} damage",
-            DamageDivisionView: new DamageDivisionViewDto(
-                SourceCardName: StateSnapshotter.DisplayName(source, _player),
-                TotalDamage: totalDamage,
-                Targets: targetRows));
-        try
-        {
-            // A closed seat (CR 104.3a): one to each target (CR 601.2d), the rest to the first.
-            return Prompt<IReadOnlyList<int>>(
-                () => targets.Select((_, i) => i == 0 ? Math.Max(totalDamage - (targets.Count - 1), 0) : 1).ToList(),
-                ct, typeof(ChooseDamageDivisionCommand));
-        }
-        catch
-        {
-            _pendingDamageDivisionTargets = null;
-            _pendingPayload = null;
-            throw;
-        }
-    }
+        CancellationToken ct = default) =>
+        PresentDivision(source, totalDamage, targets, combat: null, correction: null, ct);
 
-    /// <summary>
-    /// #4125 — CR 510.1c-d, 702.19b: a person divides a creature's combat
-    /// damage. Surfaced as the divide-damage prompt
-    /// (<see cref="PromptDto.DamageDivisionView"/> with
-    /// <see cref="DamageDivisionViewDto.Combat"/> true) and answered with a
-    /// <see cref="ChooseDamageDivisionCommand"/>. The engine asks only when
-    /// more than one division is legal, and replaces an illegal answer with
-    /// the default (each target's <see cref="DamageDivisionTargetDto.SuggestedAmount"/>).
-    /// </summary>
+    /// <summary>CR 510.1c-d, 702.19b — the controller assigns combat damage and
+    /// confirms or edits a proposed correction before any damage is dealt.</summary>
     public Task<IReadOnlyList<int>> ChooseCombatDamageAssignmentAsync(
         GameContext? ctx,
         CombatDamageChoice choice,
-        CancellationToken ct = default) =>
-        PresentCombatDivision(choice, correction: null, ct);
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(choice);
+        return PresentDivision(choice.Source, choice.Total, choice.Recipients.Select(r => r.Target).ToList(),
+            choice, correction: null, ct);
+    }
 
     void ICorrectionDecider.NotifyRefusal(RefusedAnswer refusal) => NotifyActionReversed(refusal.Notice);
 
     Task<TAnswer> ICorrectionDecider.Correct<TAnswer>(DecisionCorrection<TAnswer> correction, CancellationToken ct)
     {
-        if ((Decision)correction.Decision is not Distribute { Combat: { } choice })
+        if ((Decision)correction.Decision is not Distribute split
+            || (split.Combat?.Source ?? split.Context.Source) is not { } source)
             throw new UnsupportedCorrectionException(correction.Decision);
         var division = (DecisionCorrection<IReadOnlyList<int>>)(object)correction;
-        return (Task<TAnswer>)(object)PresentCombatDivision(choice, division, ct);
+        return (Task<TAnswer>)(object)PresentDivision(source, split.Total, split.Recipients, split.Combat, division, ct);
     }
 
-    private Task<IReadOnlyList<int>> PresentCombatDivision(
-        CombatDamageChoice choice, DecisionCorrection<IReadOnlyList<int>>? correction, CancellationToken ct)
+    private Task<IReadOnlyList<int>> PresentDivision(
+        ICard source, int total, IReadOnlyList<object> targets, CombatDamageChoice? combat,
+        DecisionCorrection<IReadOnlyList<int>>? correction, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(choice);
-        if (choice.Recipients.Count == 0)
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(targets);
+        if (targets.Count == 0) return Task.FromResult<IReadOnlyList<int>>(Array.Empty<int>());
+        if (_pending != null) throw new InvalidOperationException("A prompt is already pending.");
+
+        var suggested = correction is null && combat is not null
+            ? CombatDamageAssignment.DefaultDivision(combat) : correction?.Proposal?.Answer;
+        var targetRows = targets.Select((target, i) => new DamageDivisionTargetDto(
+            DamageDivisionTargetId(target),
+            DamageDivisionTargetName(target, _player),
+            LethalDamage: combat?.Recipients[i].Lethal,
+            SuggestedAmount: suggested?[i])
         {
-            return Task.FromResult<IReadOnlyList<int>>(Array.Empty<int>());
-        }
-        if (_pending != null)
-        {
-            throw new InvalidOperationException("A prompt is already pending.");
-        }
-        var suggested = correction is null ? CombatDamageAssignment.DefaultDivision(choice) : correction.Proposal?.Answer;
-        var targets = choice.Recipients.Select(r => r.Target).ToList();
-        var targetRows = choice.Recipients
-            .Select((r, i) => new DamageDivisionTargetDto(
-                DamageDivisionTargetId(r.Target),
-                DamageDivisionTargetName(r.Target, _player),
-                LethalDamage: r.Lethal,
-                SuggestedAmount: suggested?[i])
-            {
-                MinimumAmount = CombatDamageAssignment.MinimumAmount(choice, i),
-            })
-            .ToList();
-        var label = $"Assign {StateSnapshotter.DisplayName(choice.Source, _player)}'s {choice.Total} combat damage";
+            MinimumAmount = combat is null ? null : CombatDamageAssignment.MinimumAmount(combat, i),
+        }).ToList();
+        var name = StateSnapshotter.DisplayName(source, _player);
+        var label = combat is null ? $"Divide {total} damage" : $"Assign {name}'s {total} combat damage";
         if (correction is not null)
         {
             var instruction = suggested is null ? "Enter a legal division." : "Confirm or correct the suggested division.";
             label = $"{label}. {correction.Reason.TrimEnd('.')}. {instruction}";
             Judge<IReadOnlyList<int>>(answer =>
             {
-                using var scope = choice.KeepsStepLegal is null ? null : _player.Game?.EnterScope();
+                using var scope = combat?.KeepsStepLegal is null ? null : _player.Game?.EnterScope();
                 return correction.Check(answer);
             });
         }
-        else if (choice.PromptNote is { } note)
+        else if (combat?.PromptNote is { } note)
             label = $"{label}. {note}";
 
         _pendingDamageDivisionTargets = targets;
         _pendingPayload = new PromptPayload(
             Label: label,
             Notice: correction?.Reason,
-            DamageDivisionView: new DamageDivisionViewDto(
-                SourceCardName: StateSnapshotter.DisplayName(choice.Source, _player),
-                TotalDamage: choice.Total,
-                Targets: targetRows,
-                Combat: true,
-                Trample: choice.Trample,
-                MinimumPerTarget: 0));
+            DamageDivisionView: new DamageDivisionViewDto(name, total, targetRows,
+                Combat: combat is not null, Trample: combat?.Trample ?? false, MinimumPerTarget: combat is null ? 1 : 0));
         try
         {
-            return correction is null
-                ? Prompt<IReadOnlyList<int>>(() => suggested!, ct, typeof(ChooseDamageDivisionCommand))
-                : Prompt<IReadOnlyList<int>>(static () => throw new CorrectionSeatClosedException(), ct,
+            if (correction is not null)
+                return Prompt<IReadOnlyList<int>>(static () => throw new CorrectionSeatClosedException(), ct,
                     clearOnCancellation: true, typeof(ChooseDamageDivisionCommand));
+
+            // CR 104.3a — retain the ordinary closed-seat answer for each kind of division.
+            return Prompt<IReadOnlyList<int>>(() => suggested ??
+                targets.Select((_, i) => i == 0 ? Math.Max(total - (targets.Count - 1), 0) : 1).ToList(),
+                ct, typeof(ChooseDamageDivisionCommand));
         }
         catch
         {
