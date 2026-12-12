@@ -99,6 +99,9 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     internal Layers.Timestamp CopyEffect { get; set; }
     internal int? CopiedFlipFace { get; set; }
 
+    // CR 113.7a — this identity travels with the firing even after its grant is gone.
+    internal bool GrantedByConditionalSelfGrant { get; set; }
+
     public DateTime Timestamp { get; private set; }
     internal int? ReplayTriggerSlot { get; private set; }
     public object Source { get; }

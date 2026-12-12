@@ -31,6 +31,7 @@ internal abstract class Activatable
     public abstract IReadOnlyList<ICost> Costs { get; }
 
     public virtual int MinimumX => 0;
+    public virtual int GenericDiscount(Player activator) => 0;
 
     public abstract IReadOnlyList<TargetRequest> TargetRequests { get; }
 
@@ -69,6 +70,8 @@ internal abstract class Activatable
         public override IReadOnlyList<ICost> Costs => ability.Costs;
 
         public override int MinimumX => _concrete?.MinimumX ?? 0;
+        public override int GenericDiscount(Player activator) => _concrete?.IsBoast == true
+            ? Keywords.BoastAbility.GenericDiscount(activator) : 0;
 
         public override IReadOnlyList<TargetRequest> TargetRequests =>
             _concrete?.TargetRequests ?? Array.Empty<TargetRequest>();

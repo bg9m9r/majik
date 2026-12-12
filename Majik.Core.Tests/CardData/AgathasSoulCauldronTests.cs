@@ -585,14 +585,10 @@ public class AgathasSoulCauldronTests
     }
 
     [Fact]
-    public void Grant_ImprintedJoragaTreespeaker_ReHomesOnlyOwnManaAbility_NotQuotedAnthem()
+    public void Grant_ImprintedJoragaTreespeaker_OmitsManaFromBothLevelBands()
     {
-        // Joraga Treespeaker's LEVEL 5+ line is an anthem that GRANTS a quoted
-        // "{T}: Add {G}{G}." to OTHER Elves — that quoted ability is not Joraga's
-        // OWN activated ability, so Agatha must re-home Joraga's LEVEL 1-4
-        // "{T}: Add {G}{G}." mana ability EXACTLY ONCE, never twice (CR 613.1f /
-        // 702.49). This is the mana-ability re-source-able shape the Joraga
-        // deferral closes.
+        // CR 113.6, 711.2. Both level bands grant mana abilities on the
+        // battlefield. Cauldron reads the card in exile, where neither grant applies.
         var alice = _game.Alice;
         var bus = _game.Services.EventBus;
         var effects = _game.Services.Effects;
@@ -625,15 +621,10 @@ public class AgathasSoulCauldronTests
 
         Resolve(TapAbility(cauldron), joraga);
 
-        var granted = bearer.Abilities.OfType<IManaAbility>()
-            .Where(a => a.ManaGenerated.Green == 2)
-            .ToList();
-        granted.Should().ContainSingle(
-            "Joraga's OWN {T}: Add {G}{G} is re-homed exactly once — the LEVEL 5+ "
-            + "quoted anthem ability is granted to OTHER Elves, not Joraga, so it "
-            + "is NOT re-homed to the Agatha bearer (CR 613.1f / 702.49)");
-        granted[0].Source.Should().BeSameAs(bearer,
-            "the granted mana ability is re-homed to the BEARER, not the exiled card");
+        joraga.Zone.Should().Be(ZoneType.Exile);
+        cauldron.ImprintedCards.Should().Contain(joraga);
+        bearer.Abilities.OfType<IManaAbility>().Should().BeEmpty(
+            "Agatha's Soul Cauldron reads the exiled card, whose level bands are inactive");
     }
 
     [Fact]

@@ -34,7 +34,8 @@ public static class GameStateCloner
     /// it and their behaviour reaches its services only.
     ///
     /// <para><b>Stack cloning scope:</b> spells keep their targets and announced X
-    /// and carry no effects. Activated and triggered abilities are omitted (#5533).</para>
+    /// and carry no effects. Inherent rules triggers carry their firing. Card abilities
+    /// already on the stack need reconstruction (#5533).</para>
     ///
     /// <para><b>TurnState Guid keys:</b> <see cref="Player.Id"/> is NOT preserved
     /// by <see cref="Player.CloneEmpty"/> (the clone gets a fresh Guid); therefore
@@ -157,7 +158,7 @@ public static class GameStateCloner
             playerMap[p].SimCastingRestrictions = restrictions;
         services.Services.Registries.Casting = restrictions;
 
-        // Pass 3 (optional): clone the stack (Spell objects only).
+        // Pass 3 (optional): clone the stack objects supported by the simulation.
         Majik.Core.Stack.Stack? clonedStack = null;
         if (liveStack != null)
             clonedStack = Majik.Core.Stack.Stack.CloneFrom(liveStack, cardMap, playerMap, live => rebinder.Rebind(live)!);
@@ -180,7 +181,8 @@ public static class GameStateCloner
         //   a) Find the live ContinuousEffectsService by scanning the original
         //      players' battlefields for any permanent with ActiveEffects != null.
         //      All battlefield permanents share one CES in production, so the
-        //      first hit gives us the shared instance.
+        //      first hit gives us the shared instance. If no permanent supplies it,
+        //      the seated game's service can still have effects in other zones.
         //   b) If none found (no live CES), skip — every cloned permanent stays
         //      with ActiveEffects == null and returns base P/T, which is correct
         //      for boards that never had a CES wired.
@@ -209,7 +211,8 @@ public static class GameStateCloner
                         return perm.ActiveEffects;
                 }
             }
-            return null;
+            // A seated game can have a graveyard grant even with an empty battlefield.
+            return players.FirstOrDefault()?.Game?.Services.Effects is { EffectCount: > 0 } effects ? effects : null;
         }
 
         var liveCes = FindLiveCes();

@@ -60,6 +60,7 @@ public sealed record GrantedAbility(AbilityDef Def, Func<Permanent, IReadOnlyLis
         ArgumentNullException.ThrowIfNull(ability);
         AbilityDef def = ability switch
         {
+            KeywordAbility keyword => new AbilityDef.Keyword(keyword.Keyword) { Value = keyword.Arg },
             ITriggeredAbility => new AbilityDef.Triggered(text),
             IActivatedAbility or IManaAbility or LoyaltyAbility => new AbilityDef.Activated(text),
             _ => new AbilityDef.Other(text),

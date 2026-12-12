@@ -95,6 +95,9 @@ public static class KeywordBinder
         var printedKeywords = PrintedKeywords(entity);
         foreach (var kw in printedKeywords)
         {
+            // CR 702.178a — the printed paragraph is the static grant that builds
+            // its child. Its keyword identity comes from that same ability.
+            if (kw.Name == SpeedRules.MaxSpeed) continue;
             var existing = card.Abilities.OfType<KeywordAbility>()
                 .Where(k => string.Equals(k.Keyword, kw.Name, StringComparison.OrdinalIgnoreCase))
                 .ToList();
