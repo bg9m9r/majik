@@ -30,6 +30,27 @@ internal static class LiveDefinition
         _ => throw Refused(selector),
     };
 
+    /// <summary>Whether <see cref="Matches"/> can read this whole filter from the live game.</summary>
+    public static bool Supports(ObjectFilter? filter) => filter switch
+    {
+        ObjectFilter.And f => Supports(f.A) && Supports(f.B),
+        ObjectFilter.Or f => Supports(f.A) && Supports(f.B),
+        ObjectFilter.Not f => Supports(f.A),
+        ObjectFilter.WithAttached f => Supports(f.Attachment),
+        ObjectFilter.YouControlOne f => Supports(f.Matching),
+        ObjectFilter.AnyObject or ObjectFilter.HasCardType or ObjectFilter.HasCardSubtype or ObjectFilter.HasCardSupertype
+            or ObjectFilter.SourceIsAttached or ObjectFilter.IsAttachedToTheSource or ObjectFilter.UnspentManaBelow
+            or ObjectFilter.DevotionBelow or ObjectFilter.HasColor or ObjectFilter.WithKeyword or ObjectFilter.PowerCompared
+            or ObjectFilter.ControlledByYou or ObjectFilter.NotTheSource or ObjectFilter.HasChosenCreatureType
+            or ObjectFilter.IsAToken or ObjectFilter.IsTappedNow or ObjectFilter.IsMonstrous or ObjectFilter.IsAttackingNow or ObjectFilter.Blocking
+            or ObjectFilter.IsBlockedNow or ObjectFilter.HasName or ObjectFilter.SharesTheSourcesName
+            or ObjectFilter.IsAttackingAlone or ObjectFilter.BlocksSource or ObjectFilter.IsCommander or ObjectFilter.ExactPt
+            or ObjectFilter.InYourTurn or ObjectFilter.NoSpellCastByYouThisTurn or ObjectFilter.OwnedByTheController
+            or ObjectFilter.SourceCounters or ObjectFilter.WithCounters or ObjectFilter.IsTheAttachedHost
+            or ObjectFilter.SharesTypeWithHost => true,
+        _ => false,
+    };
+
     public static bool Matches(ObjectFilter filter, in LiveScope scope, Card obj) => filter switch
     {
         ObjectFilter.AnyObject => true,

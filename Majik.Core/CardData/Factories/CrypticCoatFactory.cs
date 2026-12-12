@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -129,13 +130,11 @@ public static class CrypticCoatFactory
             continuousEffects.Register(
                 PtEffects.AttachedBoost(card, power: BoostPower, toughness: BoostToughness));
 
-            // CR 509.1b — "can't be blocked". Predicate-mode restriction
-            // matching the live equipped creature; gated on the Coat being
-            // on the battlefield AND attached. Persistent (not "this turn").
+            // CR 509.1b — the restriction follows the equipped creature.
             continuousEffects.Register(RuleEffects.StaticCant(
                 card,
                 CombatRestriction.CannotBeBlocked,
-                c => ReferenceEquals(abilitySource.AttachedTo, c)));
+                Selector.AttachedTo));
         }
 
         // --------------------------------------------------------------
