@@ -19,7 +19,8 @@ public static class StateFingerprint
         ZoneType.Exile, ZoneType.Stack, ZoneType.Command, ZoneType.Sideboard,
     ];
 
-    public static string Of(IReadOnlyList<Player> players, Majik.Core.Stack.Stack? stack, int pendingTriggers)
+    public static string Of(IReadOnlyList<Player> players, Majik.Core.Stack.Stack? stack, int pendingTriggers,
+        bool includeStackIdentity = false)
     {
         var text = new StringBuilder();
         foreach (var player in players)
@@ -37,7 +38,13 @@ public static class StateFingerprint
             }
         }
         if (stack is not null)
-            text.Append("stack: ").AppendLine(string.Join(", ", stack.GetAll().Select(o => o.GetType().Name)));
+        {
+            var entries = stack.GetAll();
+            var descriptions = includeStackIdentity
+                ? entries.Zip(stack.GetEntryIds(), (entry, id) => $"{entry.GetType().Name}#{id:N} ({entry.Controller.Name})")
+                : entries.Select(entry => entry.GetType().Name);
+            text.Append("stack: ").AppendLine(string.Join(", ", descriptions));
+        }
         return text.Append("waiting triggers: ").Append(pendingTriggers).ToString();
     }
 
