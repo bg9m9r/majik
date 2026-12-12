@@ -49,6 +49,11 @@ public static class RuleEffects
     /// <summary>CR 400.7, 611.2 — this battlefield object can block any number of attackers this turn.</summary>
     public static DefinedEffect UnlimitedBlocksThisTurn(Permanent target) => BlockPermissionThisTurn(target, null);
 
+    /// <summary>CR 509.1c — this creature blocks each attacker this turn if able.</summary>
+    public static DefinedEffect BlockEachAttackerThisTurn(Permanent target) =>
+        Created(new RuleChange.MustBlockEachAttacker(), target, untilEndOfTurn: true, new RuleBinding(),
+            fromItself: true, whileOnBattlefield: true);
+
     private static DefinedEffect BlockPermissionThisTurn(Permanent target, Quantity? additional)
     {
         ArgumentNullException.ThrowIfNull(target);

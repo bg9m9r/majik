@@ -369,7 +369,7 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
         DefinedEffects.RuleOf(this) switch
         {
             null or RuleChange.Saddled or RuleChange.CantUntapDuringStep => ForCopy(clonedSource, _you),
-            RuleChange.BlockCapacity when IsLive() => ForCopy(clonedSource, _you),
+            RuleChange.BlockCapacity or RuleChange.MustBlockEachAttacker when IsLive() => ForCopy(clonedSource, _you),
             _ => null,
         };
 }

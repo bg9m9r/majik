@@ -397,7 +397,8 @@ public interface IPlayerAgent
         GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default);
 
     /// <summary>
-    /// Declare blockers (Rule 509). Each blocker assigned to one attacker. Both
+    /// Declare blockers (Rule 509). Each blocker may block distinct attackers
+    /// up to its capacity. Both
     /// lists are typed <see cref="Permanent"/> so an animated manland can be
     /// offered as a blocker and an animated land can be among the attackers
     /// (deferral <c>animated-noncreature-as-combatant</c>, 4B).

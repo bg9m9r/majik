@@ -101,6 +101,7 @@ public partial class CombatDeclarationInAGameTests
                 : p.ExpectedKinds.Contains(nameof(DeclareBlockersCommand)) ? new DeclareBlockersCommand(Array.Empty<BlockerDeclarationDto>())
                 : p.ExpectedKinds.Contains(nameof(OrderTriggersCommand)) ? new OrderTriggersCommand(p.TriggerOptions!.Select(o => o.TriggerId).ToList())
                 : p.ExpectedKinds.Contains(nameof(ChooseManaCommand)) ? new ChooseManaCommand(Array.Empty<Guid>())
+                : p.ExpectedKinds.Contains(nameof(ChooseYesNoCommand)) ? new ChooseYesNoCommand(true)
                 // #4125 — a combat damage division: the engine's suggestion.
                 : p.DamageDivisionView is { } division ? new ChooseDamageDivisionCommand(division.Targets
                     .Select(r => new DamageDivisionAllocationDto(r.TargetId, r.SuggestedAmount ?? 0)).ToList())

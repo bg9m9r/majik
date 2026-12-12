@@ -13,6 +13,39 @@
     },
     "cantBlockAlone": {
       "type": "boolean"
+    },
+    "maxAttackers": {
+      "default": 1,
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "requirementWeights": {
+      "items": {
+        "format": "int32",
+        "pattern": "^-?(?:0|[1-9]\\d*)$",
+        "type": [
+          "integer",
+          "string"
+        ]
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "taxedAttackerIds": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
     }
   },
   "required": [
