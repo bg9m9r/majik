@@ -6,6 +6,7 @@ using Majik.Core.Cards;
 using Majik.Core.Combat;
 using Majik.Core.Definitions;
 using Majik.Core.Events;
+using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Layers;
 using Majik.Core.Players;
@@ -23,7 +24,7 @@ namespace Majik.Core.Tests.Simulation;
 public sealed class StackForkKnownGapsTests
 {
     [Fact]
-    public async Task TwoWolfRunActivations_KnownGap5533()
+    public async Task TwoWolfRunActivations_HaveDistinctOmittedOccurrences()
     {
         using var live = new TestGame(carol: new());
         var bear = (Permanent)live.Place(live.Bob, "Grizzly Bears");
@@ -32,11 +33,15 @@ public sealed class StackForkKnownGapsTests
         await ActivateWolfRun(live, otherBear, 1);
         live.Services.Stack.GetEntryIds().Distinct().Should().HaveCount(2);
 
-        await ObserveForksAsync(live, game =>
+        var expected = live.Services.Stack.GetEntryIds().Select((id, ordinal) =>
+            new StackCopyIssue(ordinal, id, StackCopyKind.Activation, StackCopyReason.UnsupportedActivation));
+        await ObserveForksAsync(live, copy =>
         {
-            game.Services.Stack.Count.Should().Be(0);
-            Pump(game, bear).Should().Be((2, false));
-            Pump(game, otherBear).Should().Be((2, false));
+            copy.State.StackCopyIssues.Should().Equal(expected);
+            copy.State.IncompleteStackEntryCount.Should().Be(2);
+            copy.Game.Services.Stack.Count.Should().Be(0);
+            Pump(copy.Game, bear).Should().Be((2, false));
+            Pump(copy.Game, otherBear).Should().Be((2, false));
         });
 
         await live.ResolveAsync();
@@ -59,17 +64,50 @@ public sealed class StackForkKnownGapsTests
         live.Services.Triggers.PendingCount.Should().Be(1);
         if (onStack) live.Services.Triggers.PutPendingTriggersOnStack(live.Alice);
 
-        await ObserveForksAsync(live, game =>
+        await ObserveForksAsync(live, copy =>
         {
-            game.Services.Triggers.PendingCount.Should().Be(0);
-            game.Services.Stack.Count.Should().Be(0);
-            Spirits(game.Players[2]).Should().Be(0);
+            copy.Game.Services.Triggers.PendingCount.Should().Be(0);
+            copy.Game.Services.Stack.Count.Should().Be(0);
+            Spirits(copy.Game.Players[2]).Should().Be(0);
         });
 
         await live.ResolveAsync();
         Spirits(live.Carol).Should().Be(1); // CR 111.7, 603.3a, 603.10a
         Spirits(live.Alice).Should().Be(0);
         Spirits(live.Bob).Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InherentSpeedFiring_CarriesOnceAndHonorsExplicitEmptySelection(bool stacked)
+    {
+        using var live = new TestGame();
+        live.SetTurn(live.Alice);
+        SpeedRules.Change(live.Alice, 1);
+        live.Bob.LoseLife(1);
+        live.Services.Triggers.PendingCount.Should().Be(1);
+        if (stacked) live.Services.Triggers.PutPendingTriggersOnStack(live.Alice);
+
+        var explicitCopy = Fork(live.Game);
+        var implicitCopy = SandboxGame.From(live.Players, new GameRandom(1), _ => new ScriptedAgent { PlainAnswers = true });
+        var empty = GameBuilder.BuildDetached().Services.Stack;
+        var emptyCopy = SandboxGame.From(live.Players, new GameRandom(1), _ => new ScriptedAgent(), empty);
+        implicitCopy.State.Stack.Should().BeNull();
+        emptyCopy.State.Stack.Should().BeSameAs(emptyCopy.Game.Services.Stack);
+        emptyCopy.Game.Services.Stack.Count.Should().Be(0);
+        emptyCopy.Game.Services.Triggers.PendingCount.Should().Be(stacked ? 0 : 1);
+        explicitCopy.State.StackCopyIssues.Should().BeEmpty();
+        foreach (var copy in new[] { explicitCopy, implicitCopy })
+        {
+            copy.Game.Services.Triggers.PendingCount.Should().Be(stacked ? 0 : 1);
+            copy.Game.Services.Stack.GetEntryIds().Should().Equal(live.Services.Stack.GetEntryIds());
+            using (copy.Driver.Open()) await copy.Driver.PriorityRoundAsync();
+            copy.State.PlayerFor(live.Alice).Speed.Should().Be(2);
+            copy.Game.Services.Stack.Count.Should().Be(0);
+            copy.Game.Services.Triggers.PendingCount.Should().Be(0);
+        }
+        live.Alice.Speed.Should().Be(1);
     }
 
     [Fact]
@@ -129,7 +167,7 @@ public sealed class StackForkKnownGapsTests
 
     [Fact]
     [StackWitness(typeof(TriggeredAbility))]
-    public async Task StackedMaxSpeedFiringSurvivesGrantLossOnlyInLiveGame_KnownGap5533()
+    public async Task MaxSpeedSandwich_KeepsSpellsAndReportsOmittedFiringInSourceOrder()
     {
         using var live = new TestGame();
         var source = live.Place(live.Alice, new Creature("Trigger bearer", "", 1, 2));
@@ -153,10 +191,15 @@ public sealed class StackForkKnownGapsTests
         live.Services.Stack.Count.Should().Be(3);
         live.Services.Stack.GetAll()[1].Should().BeOfType<TriggeredAbility>().Which.SourceObject.Should().Be(source.Ref);
 
-        await ObserveForksAsync(live, game =>
+        var ids = live.Services.Stack.GetEntryIds();
+        await ObserveForksAsync(live, copy =>
         {
-            game.Services.Stack.Count.Should().Be(0);
-            Pump(game, source).Power.Should().Be(1);
+            copy.Game.Services.Stack.GetEntryIds().Should().Equal(ids[0], ids[2]);
+            copy.State.StackCopyIssues.Should().Equal(
+                new StackCopyIssue(0, ids[0], StackCopyKind.Spell, StackCopyReason.MissingSpellProgram),
+                new StackCopyIssue(1, ids[1], StackCopyKind.Trigger, StackCopyReason.UnsupportedTrigger),
+                new StackCopyIssue(2, ids[2], StackCopyKind.Spell, StackCopyReason.MissingSpellProgram));
+            Pump(copy.Game, source).Power.Should().Be(1);
         });
         await live.ResolveAsync();
         live.Bob.LifeTotal.Should().Be(16);
@@ -224,7 +267,7 @@ public sealed class StackForkKnownGapsTests
         StateFingerprint.Of(game.Players, game.Services.Stack, game.Services.Triggers.PendingCount,
             includeStackIdentity: true);
 
-    private static async Task ObserveForksAsync(TestGame live, Action<Majik.Core.Game.Game> observe)
+    private static async Task ObserveForksAsync(TestGame live, Action<SandboxGame> observe)
     {
         var before = Fingerprint(live.Game);
         var fork = Fork(live.Game);
@@ -233,10 +276,12 @@ public sealed class StackForkKnownGapsTests
         var siblingBefore = Fingerprint(sibling.Game);
         foreach (var copy in new[] { child, fork })
         {
-            // Characterize the first loss before driving priority, then the inert outcome.
-            observe(copy.Game);
-            using (copy.Driver.Open()) await copy.Driver.PriorityRoundAsync();
-            observe(copy.Game);
+            observe(copy);
+            if (copy.State.IncompleteStackEntryCount != 0)
+                Assert.Throws<IncompleteStackCopyException>(() => copy.Driver);
+            else
+                using (copy.Driver.Open()) await copy.Driver.PriorityRoundAsync();
+            observe(copy);
             Fingerprint(live.Game).Should().Be(before);
             Fingerprint(sibling.Game).Should().Be(siblingBefore);
         }

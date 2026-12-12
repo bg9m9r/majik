@@ -171,8 +171,11 @@ public static class GameStateCloner
 
         // Pass 3 (optional): clone the stack objects supported by the simulation.
         Majik.Core.Stack.Stack? clonedStack = null;
-        if (liveStack != null)
-            clonedStack = Majik.Core.Stack.Stack.CloneFrom(liveStack, cardMap, playerMap, live => rebinder.Rebind(live)!);
+        if (liveStack is not null)
+        {
+            clonedStack = services.Services.Stack;
+            clonedStack.RestoreFrom(liveStack, cardMap, playerMap, rebinder);
+        }
 
         // Pass 4 (optional): clone the per-turn tally, remapping Guid keys.
         TurnState? clonedTurnState = null;

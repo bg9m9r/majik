@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Majik.Core.Cards;
 using Majik.Core.Effects;
 using Majik.Core.Game;
@@ -16,11 +17,17 @@ public sealed class ClonedGame
     public required IReadOnlyDictionary<Guid, ICard> CardMap { get; init; }        // InstanceId -> cloned card
 
     /// <summary>
-    /// Cloned stack, or null if no live stack was provided to
-    /// <see cref="GameStateCloner.Clone"/>. Carries spells and the inherent rules
-    /// triggers supported by the simulation.
+    /// The game's own stack when explicitly selected, or null when no stack was supplied.
+    /// A spell without an executable program remains available for inspection.
     /// </summary>
     public Majik.Core.Stack.Stack? Stack { get; init; }
+
+    /// <summary>Problems restoring supplied stack entries, in source order. An empty report
+    /// does not describe pending triggers or work suspended outside the stack.</summary>
+    public ImmutableArray<StackCopyIssue> StackCopyIssues => Stack?.CopyIssues ?? [];
+
+    /// <summary>The number of distinct affected stack occurrences.</summary>
+    public int IncompleteStackEntryCount => StackCopyIssues.Length;
 
     /// <summary>
     /// Cloned per-turn tally (the copy's own <c>GameServices.TurnState</c>),
@@ -57,4 +64,28 @@ public sealed class ClonedGame
     /// and services.
     /// </summary>
     internal SimRebinder Rebinder { get; init; } = null!;
+}
+
+public enum StackCopyKind { Spell, Activation, Trigger, Other }
+
+[Flags]
+public enum StackCopyReason
+{
+    None = 0,
+    MissingSpellProgram = 1,
+    UnsupportedActivation = 2,
+    UnsupportedTrigger = 4,
+    UnsupportedType = 8,
+    UnmappedOperand = 16,
+}
+
+/// <summary>One affected occurrence, with its zero-based position in the original stack, bottom first.</summary>
+public readonly record struct StackCopyIssue(
+    int SourceOrdinal, Guid EntryId, StackCopyKind Kind, StackCopyReason Reasons);
+
+/// <summary>An explicit stack copy cannot be driven until all its supplied entries are executable.</summary>
+public sealed class IncompleteStackCopyException(ImmutableArray<StackCopyIssue> issues)
+    : InvalidOperationException($"Cannot drive a simulation with {issues.Length} incomplete stack entries.")
+{
+    public ImmutableArray<StackCopyIssue> Issues { get; } = issues;
 }

@@ -531,8 +531,13 @@ public class Spell : ISpell, IHoldsObjects
     /// <summary>This spell's targets in a simulated copy of the game, where
     /// <paramref name="copyOf"/> gives the copy's object for one of this
     /// game's: each is the same object there (CR 400.7).</summary>
-    internal void CopyTargetsInto(Spell copy, Func<object, object> copyOf)
+    internal void CopyTargetsInto(Spell copy, Func<object, object> copyOf, Func<ITarget, ITarget>? copyTarget = null)
     {
+        if (copyTarget is not null)
+        {
+            copy._targets.Clear();
+            foreach (var target in _targets) copy._targets.Add(copyTarget(target));
+        }
         copy._chosen.ReplaceWith(_chosen.AllHeld.Select(t => t.CopyFor(copyOf)));
         copy._slotSizes = _slotSizes?.ToArray();
         copy.DamageDivisionSlot = DamageDivisionSlot;
@@ -541,6 +546,14 @@ public class Spell : ISpell, IHoldsObjects
     }
 
     public Spell(ICard card, Player controller, IEnumerable<ITarget>? targets = null, IEnumerable<ICost>? costs = null, IEnumerable<IEffect>? effects = null)
+        : this(card, controller, id: null, timestamp: null)
+    {
+        if (targets != null) _targets.AddRange(targets);
+        if (costs != null) _costs.AddRange(costs);
+        if (effects != null) _effects.AddRange(effects);
+    }
+
+    internal Spell(ICard card, Player controller, Guid? id, DateTime? timestamp)
     {
         if (card == null)
         {
@@ -557,24 +570,9 @@ public class Spell : ISpell, IHoldsObjects
         // PLAN 08 — per-game deterministic id (portal's `stackId`). Reseeded
         // from the ambient DeterministicIdSource inside a game scope; falls back
         // to Guid.NewGuid() for scope-less direct construction.
-        Id = Majik.Core.Game.DeterministicIdScope.NewId();
-        Timestamp = DateTime.UtcNow;
+        Id = id ?? Majik.Core.Game.DeterministicIdScope.NewId();
+        Timestamp = timestamp ?? DateTime.UtcNow;
         _resolutionState = ResolutionState.NotResolving();
-
-        if (targets != null)
-        {
-            _targets.AddRange(targets);
-        }
-
-        if (costs != null)
-        {
-            _costs.AddRange(costs);
-        }
-
-        if (effects != null)
-        {
-            _effects.AddRange(effects);
-        }
     }
 
     /// <summary>

@@ -55,7 +55,12 @@ public sealed class HeldTarget
     /// <summary>For a spell or ability on the stack: the id of that stack
     /// object (an ability's is its entry's, <see cref="StackEntry.EntryId"/>).
     /// A copy of a spell has its own (CR 707.10).</summary>
-    public Guid? StackObject => Chosen is IStackObject onTheStack ? onTheStack.Id : null;
+    public Guid? StackObject => Chosen switch
+    {
+        IStackObject onTheStack => onTheStack.Id,
+        UnmappedStackOperand missing => missing.StackObject,
+        _ => null,
+    };
 
     /// <summary>
     /// The target as it is now, while it is still the object that was chosen;
@@ -91,6 +96,9 @@ public sealed class HeldTarget
         return new HeldTarget(copied, _object is not null && copied is Card card ? _object.CopyFor(_ => card) : null);
     }
 }
+
+// An inspection-only fork keeps the identity of an unavailable stack target (CR 115.1).
+internal sealed record UnmappedStackOperand(Guid? StackObject);
 
 /// <summary>
 /// The targets of an activated or triggered ability (CR 602.2b, 603.3d), one

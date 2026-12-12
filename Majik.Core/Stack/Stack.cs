@@ -1,9 +1,13 @@
+using System.Collections.Immutable;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Simulation;
+using Majik.Core.Spells;
 using Majik.Core.Targeting;
+using Spell = Majik.Core.Spells.Spell;
 
 namespace Majik.Core.Stack;
 
@@ -281,175 +285,162 @@ public class Stack
         _eventBus?.Publish(new StackClearedEvent());
     }
 
-    /// <summary>Restore inherent rules triggers to the running copy's stack without announcing them again.</summary>
+    internal ImmutableArray<StackCopyIssue> CopyIssues { get; private set; } = [];
+
+    private void Install(IStackObject entry, Guid id)
+    {
+        _objects.Push(entry);
+        _entryIds.Push(id);
+    }
+
+    /// <summary>Restore inherent rules triggers to an implicit copy without announcing them again.</summary>
     internal void CarryRulesTriggersFrom(Stack live, Func<TriggeredAbility, TriggeredAbility> rebind)
     {
+        if (live.IsEmpty) return;
         foreach (var (entry, id) in live.GetAll().Zip(live.GetEntryIds()))
-        {
-            if (entry is not TriggeredAbility { Condition: ICopiableRulesTrigger } trigger) continue;
-            _objects.Push(rebind(trigger));
-            _entryIds.Push(id);
-        }
+            if (entry is TriggeredAbility { Condition: ICopiableRulesTrigger } trigger)
+                Install(rebind(trigger), id);
     }
 
-    /// <summary>
-    /// Simulation-only: build a new Stack whose objects are remapped clones of
-    /// the objects in <paramref name="src"/>, using <paramref name="cardMap"/>
-    /// (InstanceId → cloned ICard) and <paramref name="playerMap"/> (original
-    /// Player → cloned Player) to redirect source-card and target references.
-    ///
-    /// Spells retain their identity, targets and announced X. Inherent rules triggers
-    /// are rebound with their firing. Other abilities and spell effects are omitted (#5533).
-    ///
-    /// The spells keep their relative stack order.
-    /// </summary>
-    internal static Stack CloneFrom(
-        Stack src,
-        IReadOnlyDictionary<Guid, ICard> cardMap,
-        IReadOnlyDictionary<Player, Player> playerMap,
-        Func<object, object> rebind)
+    /// <summary>Restore the selected stack into this game's stack, without any live actions.</summary>
+    internal void RestoreFrom(Stack source, IReadOnlyDictionary<Guid, ICard> cards,
+        IReadOnlyDictionary<Player, Player> players, SimRebinder rebinder)
     {
-        ArgumentNullException.ThrowIfNull(rebind);
-        var clone = new Stack(eventBus: null);   // sim stack — no event bus
-        // #4757 — nothing of the copied game is carried into the copy. A card
-        // in no zone (a copied spell's, CR 707.10) is the copy's own object
-        // for it, and so is whatever else a spell targets that is not copied
-        // here (an ability on the stack).
-        ICard Copied(ICard card) =>
-            cardMap.TryGetValue(card.InstanceId, out var mapped) ? mapped : (ICard)rebind(card);
-        object Own(object live) => rebind(live);
-        // The copied spell for each spell below, for a spell that targets one.
-        var spells = new Dictionary<object, object>(ReferenceEqualityComparer.Instance);
+        if (!source.IsEmpty)
+            RestoreEntriesFrom(source, cards, players, rebinder);
+        else if (!source.CopyIssues.IsEmpty)
+            CopyIssues = ImmutableArray.Create(source.CopyIssues.AsSpan());
+    }
 
-        // GetAll() returns bottom-to-top; push in that order so the original
-        // bottom ends up at the bottom and the original top ends up on top.
-        foreach (var (obj, entryId) in src.GetAll().Zip(src.GetEntryIds()))
+    private void RestoreEntriesFrom(Stack source, IReadOnlyDictionary<Guid, ICard> cards,
+        IReadOnlyDictionary<Player, Player> players, SimRebinder rebinder)
+    {
+        var objects = source._objects.ToArray(); // top first
+        var ids = source._entryIds.ToArray();
+        var byObject = new Dictionary<IStackObject, IStackObject?>(objects.Length, ReferenceEqualityComparer.Instance);
+        var byEntry = new Dictionary<Guid, IStackObject?>(objects.Length);
+        for (int i = objects.Length - 1; i >= 0; i--)
         {
-            if (obj is TriggeredAbility { Condition: ICopiableRulesTrigger } trigger)
+            var original = objects[i];
+            if (!byObject.TryGetValue(original, out var shell))
             {
-                clone._objects.Push((TriggeredAbility)rebind(trigger));
-                clone._entryIds.Push(entryId);
-                continue;
+                shell = original switch
+                {
+                    Spell spell when players.TryGetValue(spell.Controller, out var controller)
+                        && CopyCard(spell.Card) is { } card => RestoreSpell(spell, card, controller, players),
+                    TriggeredAbility { Condition: ICopiableRulesTrigger } trigger
+                        when players.ContainsKey(trigger.Controller)
+                        && (trigger.Source is not Card sourceCard || CopyCard(sourceCard) is not null)
+                        => (TriggeredAbility)rebinder.Rebind(trigger)!,
+                    _ => null,
+                };
+                byObject.Add(original, shell);
             }
-            if (obj is not Majik.Core.Spells.Spell spell)
+            byEntry.Add(ids[i], shell);
+        }
+
+        // A child keeps omissions that have no executable entry to enumerate.
+        // Merge by ID so an inspectable shell contributes only one report.
+        var prior = source.CopyIssues.IsEmpty ? null : source.CopyIssues.ToDictionary(issue => issue.EntryId);
+        using var omissions = source.CopyIssues.Where(issue => !byEntry.ContainsKey(issue.EntryId)).GetEnumerator();
+        bool hasOmission = omissions.MoveNext();
+        ImmutableArray<StackCopyIssue>.Builder? issues = null;
+        int ordinal = 0;
+        for (int i = objects.Length - 1; i >= 0; i--, ordinal++)
+        {
+            while (hasOmission && omissions.Current.SourceOrdinal <= ordinal)
             {
-                // Activated/triggered abilities carry captured closures over
-                // original game objects — cannot be safely remapped.
-                // Skip silently (documented on this method).
-                continue;
+                (issues ??= ImmutableArray.CreateBuilder<StackCopyIssue>()).Add(omissions.Current);
+                hasOmission = omissions.MoveNext();
+                ordinal++;
             }
 
-            // Remap source card: look up the clone by InstanceId.
-            var clonedCard = Copied(spell.Card);
-
-            // Remap controller.
-            var clonedController = playerMap.TryGetValue(spell.Controller, out var cp)
-                ? cp
-                : spell.Controller;
-
-            // Remap targets: for each ITarget, rebuild a new Target pointing
-            // at the cloned object: a player, a permanent, a card, a spell
-            // below this one. A spell targeting an omitted ability has an
-            // illegal target in the copy.
-            var remappedTargets = spell.Targets
-                .Select(t => RemapTarget(t, Copied, playerMap, spells, Own))
-                .ToList();
-
-            var clonedSpell = new Majik.Core.Spells.Spell(
-                card: clonedCard,
-                controller: clonedController,
-                targets: remappedTargets)
+            var original = objects[i];
+            var id = ids[i];
+            var shell = byEntry[id];
+            var (kind, reasons) = ClassifyCopy(original, shell);
+            if (prior is not null && prior.TryGetValue(id, out var inherited)) reasons |= inherited.Reasons;
+            if (original is Spell spell && shell is Spell restored)
             {
-                ChosenX = spell.ChosenX,
-                PaidObjects = spell.PaidObjects,
-                CopiedManaValueBasis = spell.CopiedManaValueBasis,
+                if (spell.GiftRecipient is not null && restored.GiftRecipient is null)
+                    reasons |= StackCopyReason.UnmappedOperand;
+                spell.CopyTargetsInto(restored, Remap, target => new Target(target.Id, target.TargetType,
+                    target is Target { TargetObject: { } raw } ? Remap(raw) : Missing(null)));
+            }
+            if (shell is not null) Install(shell, id);
+            if (reasons != StackCopyReason.None)
+                (issues ??= ImmutableArray.CreateBuilder<StackCopyIssue>()).Add(new(ordinal, id, kind, reasons));
+
+            object Missing(Guid? stackId)
+            {
+                reasons |= StackCopyReason.UnmappedOperand;
+                return new UnmappedStackOperand(stackId);
+            }
+
+            object Remap(object raw) => raw switch
+            {
+                StackEntry entry => byEntry.TryGetValue(entry.EntryId, out var mapped) && mapped is not null
+                    ? new StackEntry(mapped, entry.EntryId) : Missing(entry.EntryId),
+                IStackObject onStack => byObject.TryGetValue(onStack, out var mapped) && mapped is not null
+                    ? mapped : Missing(onStack.Id),
+                Player player => players.TryGetValue(player, out var copy) ? copy : Missing(null),
+                ICard card => CopyCard(card) is { } copy ? copy : Missing(null),
+                UnmappedStackOperand missing => Missing(missing.StackObject),
+                _ => Missing(null),
             };
-
-            clonedSpell.SourceObject = spell.SourceObject;
-
-            // Preserve the original Spell.Id so snapshot equality holds:
-            // the stack DTO emits spell.Id as the stack-object key.
-            clonedSpell.Id = spell.Id;
-
-            // Copy boolean stamps (each defaults to false on a fresh Spell, so
-            // only set when the original had it set).
-            if (spell.WasFreeCast)         clonedSpell.WasFreeCast         = true;
-            if (spell.WasCastForEscape)    clonedSpell.WasCastForEscape    = true;
-            if (spell.WasCastFromSuspend)  clonedSpell.WasCastFromSuspend  = true;
-            if (spell.WasCastFromHand)     clonedSpell.WasCastFromHand     = true;
-            if (spell.WasCastFromLibrary)  clonedSpell.WasCastFromLibrary  = true;
-            if (spell.WasCastFromGraveyard) clonedSpell.WasCastFromGraveyard = true;
-            if (spell.WasKicked)           clonedSpell.WasKicked           = true;
-            if (spell.CannotBeCountered)   clonedSpell.CannotBeCountered   = true;
-            if (spell.IsCopy)              clonedSpell.IsCopy              = true;
-            clonedSpell.TimesKicked = spell.TimesKicked;
-            clonedSpell.TotalManaSpentThisCast = spell.TotalManaSpentThisCast;
-            if (spell.PostResolutionZoneOverride.HasValue)
-                clonedSpell.PostResolutionZoneOverride = spell.PostResolutionZoneOverride;
-            if (spell.GiftRecipient != null && playerMap.TryGetValue(spell.GiftRecipient, out var gr))
-                clonedSpell.GiftRecipient = gr;
-
-            // Remap raw ChosenTargets (flat list of objects used by resolution),
-            // each as the object the live spell holds (CR 400.7): a target that
-            // is gone in the live game is gone in the copy.
-            spell.CopyTargetsInto(clonedSpell, raw => RemapRawTarget(raw, Copied, playerMap, spells, Own));
-
-            spells[spell] = clonedSpell;
-            clone._objects.Push(clonedSpell);
-            clone._entryIds.Push(clonedSpell.Id);
         }
-
-        // _objects was pushed bottom-to-top, giving us top-to-bottom internal
-        // order (System.Stack is LIFO).  But we pushed in GetAll() order which
-        // is bottom-to-top, so the last push was the original top — which is
-        // now Peek()/Top of the clone.  Correct.
-        return clone;
-    }
-
-    private static ITarget RemapTarget(
-        ITarget t,
-        Func<ICard, ICard> copied,
-        IReadOnlyDictionary<Player, Player> playerMap,
-        Dictionary<object, object> spells,
-        Func<object, object> own)
-    {
-        if (t is not Target concreteTarget) return (ITarget)own(t);
-
-        return concreteTarget.TargetType switch
+        while (hasOmission)
         {
-            TargetType.Player when concreteTarget.GetPlayer() is { } origPlayer =>
-                playerMap.TryGetValue(origPlayer, out var clonePlayer)
-                    ? Target.Player(clonePlayer)
-                    : t,
+            (issues ??= ImmutableArray.CreateBuilder<StackCopyIssue>()).Add(omissions.Current);
+            hasOmission = omissions.MoveNext();
+        }
+        CopyIssues = issues?.ToImmutable() ?? [];
 
-            TargetType.Permanent when concreteTarget.GetPermanent() is { } origPerm =>
-                copied(origPerm) is Majik.Core.Cards.Permanent clonePerm
-                    ? Target.Permanent(clonePerm)
-                    : t,
+        // CR 400.7, 707.10: an operand can still name a card held in no zone.
+        // Reuse the rebinder's own copy when it belongs to one of the selected seats.
+        ICard? CopyCard(ICard card) => cards.TryGetValue(card.InstanceId, out var mapped) ? mapped
+            : card is Card concrete
+                && (concrete.Owner is null || players.ContainsKey(concrete.Owner))
+                && (concrete.Controller is null || players.ContainsKey(concrete.Controller))
+                ? rebinder.CopyOfACardInNoZone(concrete) : null;
+    }
 
-            TargetType.Card when concreteTarget.GetCard() is { } origCard =>
-                Target.Card(copied(origCard)),
-
-            // A spell below this one on the stack: the copy's spell.
-            TargetType.Spell when concreteTarget.GetSpell() is { } origSpell
-                && spells.TryGetValue(origSpell, out var cloneSpell) =>
-                Target.Spell((Majik.Core.Spells.ISpell)cloneSpell),
-
-            // An ability (see CloneFrom), or anything else: the copy's own.
-            _ => (ITarget)own(t)
+    private static (StackCopyKind Kind, StackCopyReason Reasons) ClassifyCopy(IStackObject original, IStackObject? shell) =>
+        original switch
+        {
+            Spell => (StackCopyKind.Spell, StackCopyReason.MissingSpellProgram
+                | (shell is null ? StackCopyReason.UnmappedOperand : StackCopyReason.None)),
+            TriggeredAbility { Condition: ICopiableRulesTrigger } => (StackCopyKind.Trigger,
+                shell is null ? StackCopyReason.UnmappedOperand : StackCopyReason.None),
+            IActivatedAbility => (StackCopyKind.Activation, StackCopyReason.UnsupportedActivation),
+            ITriggeredAbility => (StackCopyKind.Trigger, StackCopyReason.UnsupportedTrigger),
+            ISpell => (StackCopyKind.Spell, StackCopyReason.UnsupportedType),
+            _ => (StackCopyKind.Other, StackCopyReason.UnsupportedType),
         };
-    }
 
-    private static object RemapRawTarget(
-        object raw,
-        Func<ICard, ICard> copied,
-        IReadOnlyDictionary<Player, Player> playerMap,
-        Dictionary<object, object> spells,
-        Func<object, object> own)
-    {
-        if (raw is Player p && playerMap.TryGetValue(p, out var cp2)) return cp2;
-        if (raw is Majik.Core.Cards.Card c) return copied(c);
-        if (spells.TryGetValue(raw, out var spell)) return spell;
-        return own(raw);
-    }
+    private static Spell RestoreSpell(Spell original, ICard card, Player controller,
+        IReadOnlyDictionary<Player, Player> players) =>
+        new(card, controller, original.Id, original.Timestamp)
+        {
+            SourceObject = original.SourceObject,
+            ChosenX = original.ChosenX,
+            // The receipt is immutable LKI: its ObjectRefs designate the same incarnations
+            // in the destination's object memory and its view contains only values (CR 608.2h).
+            PaidObjects = original.PaidObjects,
+            CopiedManaValueBasis = original.CopiedManaValueBasis,
+            WasFreeCast = original.WasFreeCast,
+            WasCastForEscape = original.WasCastForEscape,
+            WasCastFromSuspend = original.WasCastFromSuspend,
+            WasCastFromHand = original.WasCastFromHand,
+            WasCastFromLibrary = original.WasCastFromLibrary,
+            WasCastFromGraveyard = original.WasCastFromGraveyard,
+            WasKicked = original.WasKicked,
+            CannotBeCountered = original.CannotBeCountered,
+            IsCopy = original.IsCopy,
+            TimesKicked = original.TimesKicked,
+            TotalManaSpentThisCast = original.TotalManaSpentThisCast,
+            PostResolutionZoneOverride = original.PostResolutionZoneOverride,
+            GiftRecipient = original.GiftRecipient is { } gift && players.TryGetValue(gift, out var recipient)
+                ? recipient : null,
+        };
 }

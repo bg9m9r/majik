@@ -40,9 +40,8 @@ namespace Majik.Core.Simulation;
 ///     <description>
 ///       Siege defeat and speed triggers keep their pending or stacked firing in the copy.
 ///       Firings from conditional self-grants also carry over while waiting for the stack.
-///       The fork omits other pending card triggers. Card abilities already on the stack
-///       need reconstruction (#5533).
-///       Cloned spells keep their announced X and carry no effects (#5533).
+///       The fork omits other pending card triggers. An explicit copy with a spell
+///       shell or an omitted stack entry is available for inspection only (#5533).
 ///     </description>
 ///   </item>
 ///   <item>
@@ -60,8 +59,12 @@ public sealed class SandboxGame
     /// <summary>The sandbox-local event bus. No BridgeEvent / IO subscribers.</summary>
     public EventBus Bus { get; }
 
-    /// <summary>The game driver. Call <c>Driver.RunGameAsync</c> to advance the simulation.</summary>
-    public GameDriver Driver { get; }
+    private readonly GameDriver _driver;
+
+    /// <summary>The game driver, available when all explicitly supplied stack entries can run.</summary>
+    public GameDriver Driver => State.StackCopyIssues.IsEmpty
+        ? _driver
+        : throw new IncompleteStackCopyException(State.StackCopyIssues);
 
     /// <summary>The cloned game state produced by <see cref="GameStateCloner.Clone"/>.</summary>
     public ClonedGame State { get; }
@@ -84,7 +87,7 @@ public sealed class SandboxGame
     {
         Game = game;
         Bus = (EventBus)game.Services.EventBus;
-        Driver = driver;
+        _driver = driver;
         State = state;
         LandDrops = game.Services.LandDrops;
     }

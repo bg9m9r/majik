@@ -26,6 +26,11 @@ pwsh -NoProfile -File tools/test-slot.tests.ps1
 
 ## Guards before a push
 
+An explicit stack supplied to a sandbox is restored into the stack its driver reads. Tests can inspect spell
+shells and `State.StackCopyIssues` in source order, including omitted entries carried into a child copy.
+`Driver` and `ResumeAsync` reject an incomplete copy before play. A clean report covers the supplied entries
+only. The existing null-stack behavior still carries inherent rules firings from seated games.
+
 **Run `tools/test-slot.sh --guards` before every push** (#5217). Filtered runs of the classes you touched miss the guard and inventory tests, which sit elsewhere and list every field, static, claimed line, banned API and card of a class. The command builds the solution, then waits for one test slot and runs every `[Trait("Category", "Guard")]` class of each test project in turn inside it (one wait, not one per project; #5245). Measured on a quiet machine (8 cores, 16 threads; 2026-12-09): build 1 minute from clean, tests 2 minutes (3 minutes 4 seconds before #5245); it takes longer when other agents work or all slots are busy (`--no-build` after a build of your own). A guard that plays or binds every card of the pool does its cards through `GuardSweep.SelectAsync` (`Majik.TestSupport`), which spreads them over a few threads and returns the results in order, so one class is not the longest chain of the run. It does not replace the tests of your change, and CI stays the full-suite evidence. A new guard class carries the trait: `GuardTraitTests` in each test project fails on a class that is named like a guard, keeps an exception list, or reads a whole assembly, the repository, the card pool or a baseline without it (the rule is in `Majik.TestSupport/GuardClasses.cs`; `[Trait("NotAGuard", "why")]` for a class that is not one).
 
 `--guards` requires Python 3.7 or newer on PATH as `python` or `python3`. It runs `scripts/merge-rows.py --self-test` before building or taking a slot, including with `--no-build`. The self-test checks the merge rules and that the registered row-merge tables have matching `.gitattributes` entries.
