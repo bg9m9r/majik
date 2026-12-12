@@ -40,13 +40,21 @@ public sealed class DiscardCostChoiceInAGameTests
         var bolt = t.In(t.Alice, ZoneType.Hand, "Lightning Bolt");
         var wurm = t.In(t.Alice, ZoneType.Hand, "Craw Wurm");
         t.PreferNames.Add("Craw Wurm");
+        t.Observe = prompt =>
+        {
+            if (!IsDiscardPrompt(prompt)) return;
+            prompt.PlayerId.Should().Be(t.Alice.Id);
+            var fromBob = t.Facade.GetStateFor(t.Bob.Id)!.Players.Single(p => p.Id == t.Alice.Id);
+            fromBob.Hand.Cards.Should().OnlyContain(card => card.Name == "(hidden)");
+            fromBob.Graveyard.Cards.Should().NotContain(card => card.Name == "Craw Wurm");
+        };
         var activated = false;
 
         await t.RunAsync(p =>
         {
             if (activated || !t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
             activated = true;
-            return new ActivateAbilityCommand(shaman.InstanceId, AbilityWith<DiscardACreatureCardCost>(shaman));
+            return new ActivateAbilityCommand(shaman.InstanceId, AbilityWith<DiscardFilteredCost>(shaman));
         });
 
         t.Problems.Should().BeEmpty();
@@ -55,6 +63,8 @@ public sealed class DiscardCostChoiceInAGameTests
             "only creature cards can pay \"discard a creature card\"");
         prompt.ExpectedKinds.Should().Contain(nameof(CancelCastCommand), "nothing is paid yet (CR 732.1)");
         wurm.Zone.Should().Be(ZoneType.Graveyard, "the player chose Craw Wurm");
+        t.Facade.GetStateFor(t.Bob.Id)!.Players.Single(p => p.Id == t.Alice.Id)
+            .Graveyard.Cards.Should().Contain(card => card.Name == "Craw Wurm");
         bears.Zone.Should().Be(ZoneType.Hand, "the first creature card is not taken");
         bolt.Zone.Should().Be(ZoneType.Hand);
     }
@@ -80,7 +90,7 @@ public sealed class DiscardCostChoiceInAGameTests
         {
             if (activated || !t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
             activated = true;
-            return new ActivateAbilityCommand(assault.InstanceId, AbilityWith<DiscardALandCardCost>(assault));
+            return new ActivateAbilityCommand(assault.InstanceId, AbilityWith<DiscardFilteredCost>(assault));
         });
 
         t.Problems.Should().BeEmpty();

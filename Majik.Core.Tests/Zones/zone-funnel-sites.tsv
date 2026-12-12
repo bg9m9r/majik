@@ -245,7 +245,6 @@ set-after-add	CardData/Factories/PelakkaPredationFactory.cs	1
 set-after-add	CardData/Factories/PhoenixChickFactory.cs	1
 set-after-add	CardData/Factories/PiecesOfThePuzzleFactory.cs	1
 set-after-add	CardData/Factories/PlaguecrafterFactory.cs	1
-set-after-add	CardData/Factories/PrimeSpeakerVannifarFactory.cs	1
 set-after-add	CardData/Factories/PrismaticVistaFactory.cs	1
 set-after-add	CardData/Factories/RagavanNimblePilfererFactory.cs	1
 set-after-add	CardData/Factories/RecklessImpulseFactory.cs	1

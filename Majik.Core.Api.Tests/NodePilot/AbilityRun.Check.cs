@@ -58,8 +58,9 @@ public sealed partial class AbilityRun
         if (_cardName is null)
         {
             var ability = (Majik.Core.Abilities.ActivatedAbility)Ability;
-            ability.TargetRequests.Select(request => request.Description).Should().Equal(_tree.Targets.Select(spec => spec.Description),
-                "the target choice names the printed target");
+            ability.TargetRequests.Select(request => (request.Description, request.MinTargets, request.MaxTargets)).Should()
+                .Equal(_tree.Targets.Select(spec => (spec.Description, spec.Min, spec.Max)),
+                    "the target choice carries the printed target and count bounds (CR 601.2c)");
             var label = _tree.FlavorWord;
             if (_occurrence is { Section.Kind: CardText.SectionKind.None } occurrence)
             {

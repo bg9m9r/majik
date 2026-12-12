@@ -104,7 +104,7 @@ public sealed class DiscardSelfCost : ICost, IRebindableCost, IBusAwareCost
         // CR 701.8 — route through the central discard chokepoint so a
         // DiscardedEvent fires (wasCost: true) and "Whenever you discard a
         // card …" triggers see it.
-        Majik.Core.Primitives.Fx.DiscardCard(caster, _self, wasCost: true, eventBus, forCycling: Cycling);
+        Majik.Core.Primitives.Fx.DiscardCard(caster, _self, wasCost: true, eventBus, forCycling: Cycling, source: _self);
 
         // CR 702.29c — discarding the card to pay a cycling cost is cycling it.
         if (Cycling) eventBus?.Publish(new Majik.Core.Events.CardCycledEvent(_self, caster));

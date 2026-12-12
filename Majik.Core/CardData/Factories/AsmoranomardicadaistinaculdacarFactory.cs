@@ -61,7 +61,7 @@ namespace Majik.Core.CardData.Factories;
 ///   target creature, not Asmoran — relevant for lifelink / "damage dealt
 ///   by" triggers on the target). Routed through
 ///   <see cref="Fx.DealDamage"/>. The cost is a single payment-time
-///   <see cref="SacrificeTwoFoodsCost"/> — it reads the LIVE battlefield at
+///   <see cref="SacrificeFilteredCost"/> — it reads the LIVE battlefield at
 ///   activation (NOT a construction-time snapshot), so Foods that enter after
 ///   Asmoran was created are sacrificeable, and the activation is illegal
 ///   whenever the controller controls fewer than two Foods
@@ -198,7 +198,7 @@ public static class AsmoranomardicadaistinaculdacarFactory
         sacAbility = new ActivatedAbility(
             source: card,
             controller: owner,
-            costs: new ICost[] { new SacrificeTwoFoodsCost() },
+            costs: new ICost[] { SacrificeFilteredCost.TwoFoods() },
             effects: new IEffect[] { sacEffect },
             targetRequests: new[]
             {
@@ -250,7 +250,7 @@ public static class AsmoranomardicadaistinaculdacarFactory
     /// charge at activation time (CR 602.5e — fewer than two Foods ⇒ the
     /// activation is illegal).</summary>
     public static bool CanSacrificeTwoFoods(Player controller) =>
-        new SacrificeTwoFoodsCost().CanPay(controller);
+        SacrificeFilteredCost.TwoFoods().CanPay(controller);
 
     /// <summary>
     /// Search <paramref name="player"/>'s library for a card named

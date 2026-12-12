@@ -186,7 +186,7 @@ public sealed record TotalCost
     /// cost that reads them (<see cref="ManaCostCost.ReadsTargets"/>); null:
     /// none.</param>
     public static TotalCost Of(IEnumerable<ICost> costs, Player payer, ManaSpendContext spend, string? what = null,
-        IReadOnlyList<IReadOnlyList<object>>? targets = null)
+        IReadOnlyList<IReadOnlyList<object>>? targets = null, ICard? source = null)
     {
         ArgumentNullException.ThrowIfNull(costs);
         ArgumentNullException.ThrowIfNull(payer);
@@ -211,7 +211,7 @@ public sealed record TotalCost
             Mana = mana,
             ManaToPay = mana,
             Parts = parts.ToImmutable(),
-            Spend = spend.Reserving(parts),
+            Spend = spend.Reserving(parts, payer, source: source),
             What = what ?? "this",
         };
     }
@@ -223,7 +223,7 @@ public sealed record TotalCost
     /// </summary>
     public static ICard? SourceSpentBy(IEnumerable<ICost> costs, ICard? source)
         => source is not null && costs.OfType<AdditionalCost>().Any(c =>
-                (c.CostType is AdditionalCostType.Tap or AdditionalCostType.Sacrifice)
+                c.CostType == AdditionalCostType.Tap
                 && ReferenceEquals(c.Permanent, source))
             ? source
             : null;
@@ -241,6 +241,8 @@ public sealed record TotalCost
     /// <summary>This cost with no mana to pay: its other components only.
     /// For a harness that casts without charging mana; no game does.</summary>
     internal TotalCost WithoutMana() => this with { Mana = ManaCost.Zero, ManaToPay = ManaCost.Zero };
+
+    internal TotalCost WithSpend(ManaSpendContext spend) => this with { Spend = spend };
 
     public override string ToString() =>
         Mana == ManaToPay ? Mana.ToBraceString() : $"{Mana.ToBraceString()} (mana: {ManaToPay.ToBraceString()})";

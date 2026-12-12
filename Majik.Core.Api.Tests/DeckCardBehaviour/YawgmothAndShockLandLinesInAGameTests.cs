@@ -27,7 +27,7 @@ public sealed class YawgmothAndShockLandLinesInAGameTests
 
     private static Guid SacrificeAbilityId(Permanent yawgmoth) =>
         yawgmoth.Abilities.OfType<ActivatedAbility>()
-            .Single(a => a.Costs.Any(c => c is SacrificeAnotherCreatureCost)).Id;
+            .Single(a => a.Costs.Any(c => c is SacrificeFilteredCost)).Id;
 
     private static Permanent? OnBattlefield(Majik.Core.Players.Player p, string name) =>
         p.Zones.Battlefield.GetCards().OfType<Permanent>().FirstOrDefault(c => c.Name == name);

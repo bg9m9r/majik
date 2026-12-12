@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -45,6 +46,8 @@ internal sealed class BecomeCast : ICastStage
         var spell = new Spells.Spell(card, caster)
         {
             ChosenX = proposal.X,
+            DamageDivisionSlot = definition.DamageDivision?.TargetSlotIndex,
+            ChosenDamageDivision = proposal.Division,
         };
         // Fuse uses the mode selector internally to track the spell's halves.
         if (alternative is not SplitCardCastCost { Fused: true })
@@ -53,7 +56,8 @@ internal sealed class BecomeCast : ICastStage
         if (context.Stack.FindCast(card) is { } inProgress) spell.Id = inProgress.Id;
 
         // CR 707.10 — kept so a copy can be given new targets.
-        if (definition.TargetRequests is { Count: > 0 } requests) spell.RetargetRequests = requests.ToArray();
+        if (definition.TargetRequests.Count > 0)
+            spell.RetargetRequests = RequestsByPosition(definition, proposal.Modes);
 
         // CR 115.7 / 608.2b / 707.10 — the original, a retarget and a copy
         // build effects from the spell that owns the targets and X. Additional
@@ -61,14 +65,13 @@ internal sealed class BecomeCast : ICastStage
         var modes = proposal.Modes;
         var plan = proposal.Plan;
         var players = context.Game.AllPlayers;
-        var division = proposal.Division;
         spell.SetCastTargets(targets, (owner, slots) =>
         {
             var chosen = new ChosenSpellParams(
                 modes.Count > 0 ? modes[0] : null, owner.ChosenX, slots, plan, players,
                 ModeIndexes: definition.IsMultiMode && modes.Count > 0 ? modes : null,
                 AdditionalCostPayments: additional.Count > 0 ? additional : null,
-                DamageDivision: division, Caster: owner.Controller);
+                DamageDivision: owner.ChosenDamageDivision, Caster: owner.Controller);
             var effects = ApplySpliceRiders(definition.EffectFactory(chosen), additional, owner.Controller);
             return owner.IsCopy ? effects : AppendCleanupEffects(effects, card, owner.Controller, alternative, additional);
         });
@@ -102,6 +105,27 @@ internal sealed class BecomeCast : ICastStage
         }
 
         return Task.FromResult(proposal with { Spell = spell });
+    }
+
+    // CR 115.8, 700.2d. Keep requests in the same layout as the cast's
+    // announced slots, including the empty slots of modes with no targets.
+    private static IReadOnlyList<TargetRequest?> RequestsByPosition(SpellDefinition definition, IReadOnlyList<int> modes)
+    {
+        var requests = definition.TargetRequests;
+        if (modes.Count == 0 || definition.Modes.Count == 0 || !requests.All(request => request.ModeIndex.HasValue))
+            return requests.ToArray();
+
+        var next = ModalTargetLayout.Offsets(definition.Modes.Count, requests, out var count);
+        var layout = new TargetRequest?[count];
+        foreach (var request in requests)
+        {
+            var mode = request.ModeIndex!.Value;
+            if ((uint)mode >= (uint)next.Length) continue;
+            var slot = next[mode]++;
+            if (modes.Contains(mode))
+                layout[slot] = request.AsChosenMode();
+        }
+        return layout;
     }
 
     /// <summary>CR 702.46 — Splice onto Arcane: spliced riders' effects

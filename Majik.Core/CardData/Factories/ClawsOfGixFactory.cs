@@ -36,7 +36,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Agent-driven sacrifice target selection</b>:
 ///   <see cref="SacrificeAnyPermanentCost"/> v1 defers deterministically
 ///   to the first permanent on the controller's battlefield (same posture
-///   as <see cref="SacrificeAnotherCreatureCost"/>). Full prompt-driven
+///   as <see cref="SacrificeFilteredCost"/>). Full prompt-driven
 ///   selection requires ITarget / TargetResolver infrastructure.
 /// - The ability does not tap the artifact as part of its cost (printed
 ///   text omits {T} — confirmed Scryfall oracle).
@@ -135,7 +135,7 @@ public sealed class ClawsOfGixAbility : ActivatedAbility
 /// - <see cref="Target"/> must be set by the agent before
 ///   <see cref="Pay"/> is called; otherwise the first permanent the
 ///   controller controls is chosen deterministically (same posture as
-///   <see cref="SacrificeAnotherCreatureCost"/>). Full agent-driven
+///   <see cref="SacrificeFilteredCost"/>). Full agent-driven
 ///   target prompting deferred.
 /// </summary>
 public sealed class SacrificeAnyPermanentCost : SacrificeFilteredCost

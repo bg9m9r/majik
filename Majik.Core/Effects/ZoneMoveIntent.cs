@@ -44,6 +44,7 @@ public sealed record ZoneMoveIntent(
     /// zone service announces it (<see cref="Events.PermanentSacrificedEvent"/>) when
     /// the move is made, so no caller has to (#5315).</summary>
     internal bool Sacrificed { get; init; }
+    internal Primitives.SacrificeCause SacrificeCause { get; init; }
 
     /// <summary>The resolving permanent spell's X, available during this entry (CR 107.3m).</summary>
     internal int? CastX { get; init; }

@@ -1,0 +1,5 @@
+using Majik.Core.Costs;
+class Example
+{
+    private object Cost() => new SacrificeAnArtifactCost { Target = artifact };
+}

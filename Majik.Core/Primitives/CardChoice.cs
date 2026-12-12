@@ -27,19 +27,20 @@ public static class CardChoice
         int count,
         string description,
         BotIntent intent,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool mayFinish = false)
     {
         ArgumentNullException.ThrowIfNull(decisions);
         ArgumentNullException.ThrowIfNull(eligible);
-        if (eligible.Count <= count) return eligible;
+        if (!mayFinish && eligible.Count <= count) return eligible;
         var chosen = await decisions.Ask(DeclarativeChoice.Of(chooser, ctx, new ChoiceRequest(
             Kind: ChoiceKind.PickN,
             Description: description,
-            Min: count,
+            Min: mayFinish ? 0 : count,
             Max: count,
             Candidates: eligible.Cast<object>().ToList(),
             Intent: intent,
-            Optional: false)
+            Optional: mayFinish)
         {
             Chooser = chooser,
             Cancellable = true,

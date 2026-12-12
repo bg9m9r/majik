@@ -70,7 +70,7 @@ public class FaunaShamanFactoryTests
             "the {G} in the activation cost");
         ability.Costs.OfType<AdditionalCost>().Should().ContainSingle(
             "the {T} tap symbol");
-        ability.Costs.OfType<DiscardACreatureCardCost>().Should().ContainSingle(
+        ability.Costs.OfType<DiscardFilteredCost>().Should().ContainSingle(
             "the 'Discard a creature card' cost");
     }
 
@@ -80,7 +80,7 @@ public class FaunaShamanFactoryTests
         var c = FaunaShamanFactory.Create(_alice);
 
         var cost = c.Abilities.OfType<ActivatedAbility>()
-            .SelectMany(a => a.Costs).OfType<DiscardACreatureCardCost>().Single();
+            .SelectMany(a => a.Costs).OfType<DiscardFilteredCost>().Single();
 
         // No creature card in hand → cannot pay.
         cost.CanPay(_alice).Should().BeFalse("no creature card in hand");
@@ -116,7 +116,7 @@ public class FaunaShamanFactoryTests
         bog.SetZone(ZoneType.Library);
 
         var ability = c.Abilities.OfType<ActivatedAbility>().Single();
-        var discard = ability.Costs.OfType<DiscardACreatureCardCost>().Single();
+        var discard = ability.Costs.OfType<DiscardFilteredCost>().Single();
 
         discard.CanPay(_alice).Should().BeTrue();
         discard.Pay(_alice);

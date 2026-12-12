@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
@@ -17,7 +18,9 @@ namespace Majik.Core.Payments;
 /// <param name="Bus">Where the payment's events go; null: none.</param>
 public sealed record PaymentContext(Player Payer, ContinuousEffectsService? Layers = null, IEventBus? Bus = null)
 {
-    /// <summary>The permanent the cost itself taps or sacrifices (an
+    internal Decisions.IDecisions? Decisions { get; init; }
+
+    /// <summary>The permanent the cost itself taps (an
     /// activated ability's own source, CR 602.2b): it makes no mana for this
     /// cost.</summary>
     public ICard? Exclude { get; init; }
@@ -71,6 +74,9 @@ public sealed record PaymentReceipt(
     /// <summary>CR 732.1 — the payment failed after mana abilities were
     /// activated for it, and they were reversed.</summary>
     public bool Reversed { get; init; }
+
+    /// <summary>Object selections recorded after the full payment succeeded (CR 118.3).</summary>
+    public ImmutableArray<PaidObjectCost> PaidObjects { get; init; } = [];
 
     /// <summary>The mana abilities activated for the payment, to reverse
     /// when the action it paid for is reversed (CR 732.1).</summary>

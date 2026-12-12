@@ -118,7 +118,7 @@ public class KrenkoBaronOfTinStreetFactoryTests
         var krenko = KrenkoBaronOfTinStreetFactory.Create(_alice);
         var ability = krenko.Abilities.OfType<ActivatedAbility>().Single();
 
-        ability.Costs.OfType<SacrificeAnArtifactCost>().Should().HaveCount(1,
+        ability.Costs.OfType<SacrificeFilteredCost>().Should().HaveCount(1,
             "the cost includes sacrificing an artifact");
         // Tap cost is present (AdditionalCost.Tap) — at least two cost
         // components total.

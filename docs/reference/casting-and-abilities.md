@@ -6,6 +6,12 @@ The cast pipeline, activation, the priority offer, land plays, cancelling, and t
 
 `Majik.Core/Game/Casting/CastPipeline.cs` is the one way a spell is cast: one `ICastStage` per step 601.2a to 601.2i, each passing a `CastProposal` on. A dispatcher hands `SpellCastFlow.CastAsync` the card, the announced costs and a `CastPayment`; it computes no total and asks for no payment itself. The total is locked in at 601.2f, after targets. Everything the player decides about paying is asked in 601.2g before any mana ability is activated, and costs are paid only in 601.2h (`CastPipelineGuardTests`). A stage that changes the game records how to undo it in the `ProposalJournal`; any refusal reverses the journal and publishes `CastReversedEvent`, naming what CR 732.1 does not let it take back (`ProducedMana.Reverse` is the one mana-ability reversal, for casts and activations). A new cost of casting is an `IAdditionalCost` added in 601.2b (`IAddsManaToTotalCost` when it is mana, `IPaysPartOfTotal` when it pays part of the total), never a second payment.
 
+Filtered discard and sacrifice use a shared payment plan for activated abilities and the mana abilities that fund them. An object filter sees the payer and the source, with the card's own characteristics in hand and its effective characteristics on the battlefield (CR 118.3, 701.9, 701.21). A selection may have a count, distinct slots with separate filters, and requirements on the group's names or total power. A sequential prompt offers only objects that leave a legal way to finish. The payer alone sees the hand choices. Payment rechecks the chosen object references and moves the group together. Sacrifice eligibility goes through `SacrificeChoice.CanSacrifice`.
+
+Each occurrence in the locked total has its own nomination, even when two occurrences share a cost definition. Mana abilities use their own objects at CR 601.2g. The activator chooses the remaining objects at CR 601.2h. A tapped mana source can still be sacrificed, and cannot pay a second tap.
+
+The payment receipt records each object-selection part and the selected objects' references and pre-move characteristics (CR 118.11, 608.2h). The activation pipeline attaches the receipt to the stack ability after the full payment. Copies of the ability retain those records.
+
 Where a spell may be cast from is judged at 601.2a by `Game/Casting/CastFrom.cs` and nowhere else (CR 601.3, #5142): the caster's own hand, or else a permission (`PlayPermissions.Casts`) or the card's own flashback or escape, at the price it names. An alternative cost is a price, not a permission, so do not rely on its `CanCastFor` for the zone. A new way to cast from outside the hand is added to `PlayPermissions`, which the offer and the judge both read. A permission that names no price casts the card as from the hand, faces included (an adventure, a split card's half, a modal double-faced card's back spell face; #5284); its characteristic filter is judged against the face being cast (CR 601.3e: `CastFaces.AnyFaceMeets` for the offer, only the face read as cast for `CastFrom` and `CastCosts`, `PlayPermissions.Casts(..., asCast: true)`), and fuse stays with the hand (CR 702.102a). A cast an effect makes while it resolves (CR 608.2g) is the same cast, by the same dispatcher and stages (#5211): the effect says so with an `EffectCast` (never inferred from how it is paid), which waives the card's timing and `CastFrom`'s permission, and may say "without paying its mana cost" (CR 118.9a: no other alternative cost; the choice of face and the additional costs stay). Effects call `GameContext.CastWhileResolving` after `WhyNotCastWhileResolving` ("copy it, you may cast the copy", CR 707.12, is `Primitives/CardCopies`; `CastPermissionGuardTests` fails on a new maker of an `EffectCast`). `Game/Casting/ResolvingCasts` asks the player which way, from the list the priority offer reads (`Game/Offering/CastOptions`): add a way to cast there, once, and both have it. A cost reduction of coloured mana is `CostReductionAbility.Color` (CR 118.7).
 
 Which costs a cast may be announced with is judged at 601.2b by `Game/Casting/CastCosts.cs` and nowhere else (CR 118.8, 118.9, #5147): the alternative cost is one the card has or a permission names, at that price; a proposed additional cost is an optional one the card has; and a cost the way of casting requires (a flashback's sacrifice) is added there, never by the offer. A cost kind it does not name is refused, so a new way to pay is added there, read from the card or the game and never from the proposed cost object.
@@ -14,6 +20,24 @@ Which costs a cast may be announced with is judged at 601.2b by `Game/Casting/Ca
 ### Announced X
 
 The cast or activation proposal owns the announced number until it puts its object on the stack (CR 107.3, 601.2b, 602.2b). Target selection uses the proposal. A target recheck, mana value on the stack, resolution, and copies read the stack object's choice (CR 202.3e, 608.2b, 707.10). Rules that read an unannounced X use zero. Activation offers with a mana-value-X target test the candidate mana values through the payment planner. The resolving permanent spell passes X through its battlefield entry, including when a copy resolves as a token. Entry replacements and ensuing triggers capture that entry's X (CR 107.3m).
+
+### Changing targets
+
+`TargetChange` checks one proposal against the whole announced set (CR 115.7,
+707.10c). Every position keeps its held object or takes a replacement. The
+announced counts and any damage assigned to each position carry over. A card
+that returns after a zone change is a new object (CR 400.7).
+
+Copy prompts use the existing target command for each position. An empty answer
+keeps that position when the remaining choices can still form a legal set.
+Otherwise the prompt offers an empty answer to keep the entire original set.
+Distinct target positions use bipartite matching. One alternating-path search
+finds all replacements that leave the remaining positions assignable. Separate
+target words can reuse an object unless the spell requires different objects.
+For relations between choices, such as a creature controlled by a chosen player,
+the final proposal must satisfy the relation or the original set is kept.
+A copy announces its targets when it enters the stack. An existing stack
+object announces only objects that became targets of it.
 
 ## Activating an ability (CR 602.2, 606; #4605)
 
@@ -59,6 +83,10 @@ Every cast and activation stage has a `DryRun`: whether the step has a legal ans
 Dispatchers that collect targets must not swallow `CastCancelledException` as an illegal action (it is an `InvalidOperationException`): rethrow it so `PriorityLoop` sees it. Bots (`IPlayerAgent`s that are not `RemoteAgent`) never send it.
 
 ## Abilities + effects
+
+Each occurrence of “target” creates one requirement. Its count bounds and relations to the source or another requirement live in TargetSpec. Within one requirement the picks must be distinct. Independent requirements may name the same object (CR 115.3, 601.2c). A counted effect reads all legal picks in its slot. A source joined to a targeted subject is affected as the same battlefield object and consumes no target position. An activation with zero optional picks resolves. An activation with targets resolves only if at least one remains legal (CR 400.7, 608.2b).
+
+An effect that reads “the chosen creature” uses the earlier choice made by that source object. The choice is held by object identity and can be read from the source’s last-known information after it is sacrificed. A copy entering the battlefield makes its own choice (CR 607.2d, 614.12, 707.2). A stack copy keeps the original’s targets and can replace a target before announcement when the copying instruction allows it. A replacement keeps the unchanged targets’ identities (CR 115.7, 707.10c).
 
 The target phrase reader builds a battlefield selector from the printed terms in `TargetSpec`. `TargetEvaluator` uses that selector to offer the choice and check it again on resolution (CR 601.2c, 602.2b, 608.2b). A status before a creature subtype list applies to the whole list. A list of statuses shares the noun that follows it. In "artifact creature or black creature", each branch keeps its own restriction. In "Saga or enchantment creature you control", either branch must be under the chooser's control. The reader refuses mixed nouns when it cannot establish the scope of a status or a trailing characteristic.
 

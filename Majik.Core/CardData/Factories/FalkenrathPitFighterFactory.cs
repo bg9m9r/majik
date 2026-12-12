@@ -33,7 +33,7 @@ namespace Majik.Core.CardData.Factories;
 ///   Costs in declaration order:
 ///   <list type="number">
 ///     <item><see cref="ManaCostCost"/> {R} — printed mana cost.</item>
-///     <item><see cref="SacrificeAnotherCreatureOrBloodTokenCost"/> —
+///     <item><see cref="SacrificeFilteredCost"/> —
 ///       sacrifices any non-source creature OR any Blood-subtype token
 ///       (CR 205.3i / CR 111.10). Pairs naturally with
 ///       <see cref="VoldarenEpicureFactory"/>'s Blood production for a
@@ -58,7 +58,7 @@ namespace Majik.Core.CardData.Factories;
 ///   picker (prefer Blood token, then first non-source creature). Real
 ///   agent-driven "choose what to sacrifice" prompt waits on the shared
 ///   sacrifice-prompt surface (same gap as Goblin Bombardment / Skirk
-///   Prospector). The cost's <see cref="SacrificeAnotherCreatureOrBloodTokenCost.Target"/>
+///   Prospector). The cost's <see cref="SacrificeFilteredCost.Target"/>
 ///   property accepts an agent override.
 /// </summary>
 [CardName("Falkenrath Pit Fighter")]
@@ -119,7 +119,7 @@ public static class FalkenrathPitFighterFactory
             costs: new ICost[]
             {
                 new ManaCostCost(ManaCost.Parse("R")),
-                new SacrificeAnotherCreatureOrBloodTokenCost(card),
+                SacrificeFilteredCost.AnotherCreatureOrBlood(card),
             },
             effects: new IEffect[] { drawEffect },
             sorcerySpeed: true);

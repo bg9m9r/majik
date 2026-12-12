@@ -14,5 +14,6 @@ public static class Registry
         new BulkZoneMoves(),
         new AwaitedDeparture(),
         new ZoneTriggerConditions(),
+        new FilteredObjectCosts(),
     ];
 }

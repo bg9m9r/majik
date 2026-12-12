@@ -47,12 +47,12 @@ public class SacrificeAnArtifactChoiceTests
 
     private T OnBattlefield<T>(T p) where T : Permanent => _game.Place(_alice, p);
 
-    private (ActivatedAbility Ability, SacrificeAnArtifactCost Cost, Artifact Ravager, Artifact Plating, Artifact Bauble) Ravager()
+    private (ActivatedAbility Ability, SacrificeFilteredCost Cost, Artifact Ravager, Artifact Plating, Artifact Bauble) Ravager()
     {
         var ravager = OnBattlefield(new Artifact("Arcbound Ravager", "{2}"));
         var plating = OnBattlefield(new Artifact("Cranial Plating", "{2}"));
         var bauble = OnBattlefield(new Artifact("Mishra's Bauble", "{0}"));
-        var cost = new SacrificeAnArtifactCost();
+        var cost = SacrificeFilteredCost.Artifact();
         var ability = new ActivatedAbility(source: ravager, controller: _alice, costs: new ICost[] { cost },
             effects: new IEffect[] { new Effect("noop", () => { }) });
         return (ability, cost, ravager, plating, bauble);
@@ -94,7 +94,7 @@ public class SacrificeAnArtifactChoiceTests
         var ravager = OnBattlefield(new Artifact("Arcbound Ravager", "{2}"));
         var memnite = OnBattlefield(new Creature("Memnite", "{0}", 1, 1));
         var plating = OnBattlefield(new Artifact("Cranial Plating", "{2}"));
-        var cost = new SacrificeAnArtifactCost();
+        var cost = SacrificeFilteredCost.Artifact();
         var ability = new ActivatedAbility(source: ravager, controller: _alice, costs: new ICost[] { cost },
             effects: new IEffect[] { new Effect("noop", () => { }) });
         memnite.AddCardType(Majik.Core.Cards.Types.CardType.Artifact);
@@ -113,8 +113,8 @@ public class SacrificeAnArtifactChoiceTests
         // token" — the controller chooses between them (CR 117.1).
         var fighter = OnBattlefield(new Creature("Falkenrath Pit Fighter", "{R}", 2, 1));
         var bear = OnBattlefield(new Creature("Bear", "{1}{G}", 2, 2));
-        var blood = OnBattlefield(new Artifact("Blood", "", subtypes: new[] { Majik.Core.Cards.Types.CardSubtype.Blood }));
-        var cost = new SacrificeAnotherCreatureOrBloodTokenCost(fighter);
+        var blood = Majik.Core.Tokens.TokenFactory.CreateBlood(_alice, _game.Services.Zones);
+        var cost = SacrificeFilteredCost.AnotherCreatureOrBlood(fighter);
         var ability = new ActivatedAbility(source: fighter, controller: _alice, costs: new ICost[] { cost },
             effects: new IEffect[] { new Effect("noop", () => { }) });
         var agent = new PickingAgent(c => c.Single(o => ReferenceEquals(o, bear)));
@@ -131,7 +131,7 @@ public class SacrificeAnArtifactChoiceTests
     public async Task TheSource_IsSacrificed_WhenItIsTheOnlyArtifact()
     {
         var ravager = OnBattlefield(new Artifact("Arcbound Ravager", "{2}"));
-        var cost = new SacrificeAnArtifactCost();
+        var cost = SacrificeFilteredCost.Artifact();
         var ability = new ActivatedAbility(source: ravager, controller: _alice, costs: new ICost[] { cost },
             effects: new IEffect[] { new Effect("noop", () => { }) });
 

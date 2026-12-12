@@ -36,17 +36,50 @@ internal static class OntoTheStack
     {
         if (!stack.GetAll().Contains(original))
             throw new InvalidOperationException("Only an activated ability on the stack can be copied.");
+        return PutActivationCopy(stack, original.CopyOnStack(controller), events);
+    }
+
+    /// <summary>CR 707.10c — choose the ability copy's targets before putting it on the stack.</summary>
+    internal static async ValueTask<StackActivation> CopyActivationAsync(Stack stack, StackActivation original,
+        Players.Player controller, IEventBus? events, Game.GameContext game, Decisions.IDecisions decisions,
+        CancellationToken ct = default)
+    {
+        if (!stack.GetAll().Contains(original))
+            throw new InvalidOperationException("Only an activated ability on the stack can be copied.");
         var copy = original.CopyOnStack(controller);
-        Put(stack, copy, events);
+        await new TargetChange(copy, game).ChooseAsync(controller, decisions, isCopy: true, ct).ConfigureAwait(false);
+        return PutActivationCopy(stack, copy, events);
+    }
+
+    internal static void PutSpellCopy(Stack stack, Spell copy, IEventBus? events) =>
+        Put(stack, copy, events, copy.CurrentHeldTargets());
+
+    private static StackActivation PutActivationCopy(Stack stack, StackActivation copy, IEventBus? events)
+    {
+        Put(stack, copy, events, copy.ChosenTargets.Count > 0 ? copy.CurrentHeldTargets() : null);
         return copy;
     }
 
-    internal static void Put(Stack stack, IStackObject stackObject, IEventBus? events)
+    /// <summary>CR 115.7 â€” redirect a position of an activation already on the stack.</summary>
+    internal static bool TryRedirectActivation(Stack stack, StackActivation activation, IEventBus? events,
+        Game.GameContext game, int slot, int index, object newTarget)
+    {
+        var entry = stack.GetAll().Zip(stack.GetEntryIds()).LastOrDefault(pair => ReferenceEquals(pair.First, activation));
+        if (entry.First is null) return false;
+        var change = new TargetChange(activation, game);
+        return change.TryReplace(change.Position(slot, index), newTarget, events, entry.Second);
+    }
+
+    internal static void Put(Stack stack, IStackObject stackObject, IEventBus? events) =>
+        Put(stack, stackObject, events, targetsForAnnouncement: null);
+
+    private static void Put(Stack stack, IStackObject stackObject, IEventBus? events,
+        IReadOnlyList<object>? targetsForAnnouncement)
     {
         ArgumentNullException.ThrowIfNull(stack);
         ArgumentNullException.ThrowIfNull(stackObject);
         stack.Push(stackObject);
-        Announce(events, stackObject, TargetsOf(stackObject), stack.TopEntryId);
+        Announce(events, stackObject, targetsForAnnouncement ?? TargetsOf(stackObject), stack.TopEntryId);
     }
 
     /// <summary>
@@ -74,11 +107,11 @@ internal static class OntoTheStack
     /// redirect). Only the new targets become targeted; the kept ones did when
     /// it was put there.
     /// </summary>
-    internal static void TargetsChanged(IEventBus? events, IStackObject stackObject, IEnumerable<object> newTargets)
+    internal static void TargetsChanged(IEventBus? events, IStackObject stackObject, IEnumerable<object> newTargets, Guid? entryId = null)
     {
         ArgumentNullException.ThrowIfNull(stackObject);
         ArgumentNullException.ThrowIfNull(newTargets);
-        Announce(events, stackObject, newTargets.ToList());
+        Announce(events, stackObject, newTargets.ToList(), entryId);
     }
 
     /// <summary>

@@ -76,4 +76,24 @@ public class TargetSpecCopyRedirectTests
         ((Creature)bears).Damage.Should().Be(0);
         _game.Bob.LifeTotal.Should().Be(20);
     }
+    [Fact]
+    public async Task Redirect_CanChooseTheReturnedCardBesideItsFormerObject()
+    {
+        using var game = new TestGame();
+        var bolt = game.Place(game.Alice, "Lightning Bolt", ZoneType.Hand);
+        var first = game.Place(game.Bob, "Grizzly Bears");
+        var second = game.Place(game.Bob, "Grizzly Bears");
+        game.AddMana(game.Alice, "R");
+        (await game.CastAsync(game.Alice, bolt, first)).Should().BeTrue();
+        var spell = (Majik.Core.Spells.Spell)game.Services.Stack.Top!;
+        spell.AnnouncedTargets = [[first, second]];
+        spell.RetargetRequests = [Majik.Core.Players.Agents.TargetRequest.For(
+            Majik.Core.Targeting.TargetSpec.Creature() with { Min = 2, Max = 2 })];
+        game.Leave(second, ZoneType.Exile);
+        game.Services.Zones.MoveCard(second, ZoneType.Exile, ZoneType.Battlefield, game.Bob);
+
+        spell.TryRedirectTarget(0, second, game.Context()).Should().BeTrue();
+        spell.IsTargetLegal(0, game.Context()).Should().BeTrue();
+        spell.IsTargetLegal(1, game.Context()).Should().BeFalse();
+    }
 }

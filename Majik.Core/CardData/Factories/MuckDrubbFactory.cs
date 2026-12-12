@@ -138,7 +138,7 @@ public static class MuckDrubbFactory
                 if (raw is not Majik.Core.Spells.Spell targetSpell) return;
 
                 // CR 114.6 — change the spell's lone target to THIS creature.
-                SpellTargetRedirector.RedirectSingleTarget(stackInPlay, targetSpell, abilitySource);
+                SpellTargetRedirector.RedirectSingleTarget(stackInPlay, targetSpell, abilitySource, rc.Game);
             });
 
         etbTrigger = new TriggeredAbility(
