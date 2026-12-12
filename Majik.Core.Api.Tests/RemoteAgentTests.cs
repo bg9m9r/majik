@@ -2081,6 +2081,27 @@ public class RemoteAgentTests
         (await task).Should().Equal(1, 2);
     }
 
+    [Fact]
+    public async Task ClosingARequiredTargetPromptReportsClosureWithoutOpeningACorrection()
+    {
+        var agent = new RemoteAgent(_alice);
+        var channel = _game.Services.Decisions;
+        var decided = new List<Majik.Core.Decisions.DecisionLogEntry>();
+        channel.Decided += decided.Add;
+        var prompts = 0;
+        agent.PromptRequested += _ => prompts++;
+        var pending = channel.Through(_alice, agent).ChooseTargetsAsync(
+            NewContext(), new TargetRequest("target player", 1, 1, [_game.Bob]));
+        Assert.True(agent.HasPending);
+
+        agent.Close();
+        await pending.WaitAsync(HangGuard.Bound);
+
+        Assert.Equal(1, prompts);
+        Assert.False(agent.HasPending);
+        Assert.Equal(Majik.Core.Decisions.AnswerOrigin.FallbackSeatClosed, Assert.Single(decided).Origin);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

@@ -102,7 +102,6 @@ public static class PhyrexianObliteratorFactory
             toughness: Toughness,
             supertypes: null,
             subtypes: new[] { CardSubtype.Phyrexian, CardSubtype.Horror });
-        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -132,25 +131,7 @@ public static class PhyrexianObliteratorFactory
         var trigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<DamageDealtEvent>((e, ability) =>
-            {
-                if (e.TargetCard is not Creature recv) return false;
-                if (!ReferenceEquals(recv, abilitySource)) return false;
-                if (e.Amount <= 0) return false; // CR 119.4 — 0 damage is no damage.
-
-                // CR 119.1 / 109.5 — "that source's controller". Prefer the
-                // source card's controller; fall back to the event's source
-                // player for sourceless engine-internal pings.
-                var controller = e.SourceCard?.Controller ?? e.SourcePlayer;
-                if (controller is null) return false;
-
-                if (ability is TriggeredAbility fired)
-                {
-                    fired.SetTriggeringAmount(e.Amount);
-                    fired.SetTriggeringPlayer(controller);
-                }
-                return true;
-            }),
+            condition: Triggers.DamageReceived(captureDamagingController: true),
             effects: new IEffect[] { effect },
             activeZones: new[] { ZoneType.Battlefield });
 

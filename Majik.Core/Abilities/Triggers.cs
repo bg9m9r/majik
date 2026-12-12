@@ -14,6 +14,24 @@ namespace Majik.Core.Abilities;
 /// </summary>
 public static class Triggers
 {
+    /// <summary>CR 120.8, 603.2: positive damage to this source, including combat damage.</summary>
+    internal static ITriggerCondition DamageReceived(bool captureDamagingController = false) =>
+        new EventTriggerCondition<DamageDealtEvent>((e, ability) =>
+        {
+            if (ability is not TriggeredAbility firing || e.Amount <= 0 || !ReferenceEquals(e.TargetCard, firing.Source))
+                return false;
+
+            if (captureDamagingController)
+            {
+                // CR 109.5: use the damaging source's controller when damage is dealt.
+                if ((e.SourceCard?.Controller ?? e.SourcePlayer) is not { } controller) return false;
+                firing.SetTriggeringPlayer(controller);
+            }
+
+            firing.SetTriggeringAmount(e.Amount);
+            return true;
+        });
+
     /// <summary>CR 603.2, 603.6a. Evaluate this predicate after all objects have moved.</summary>
     public static ITriggerCondition AfterZoneChange(Func<CardMovedEvent, ITriggeredAbility, bool> matches) =>
         new EventTriggerCondition<CardMovedEvent>(matches, ZoneTriggerTiming.Ordinary);

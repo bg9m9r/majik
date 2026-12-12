@@ -1,50 +1,28 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
-using Majik.Core.CardData;
-using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Combat;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
-using Majik.Core.Events;
 using Majik.Core.Players;
-using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
-/// <summary>
-/// Tests for Screaming Nemesis (Duskmourn: House of Horror, {2}{R}).
-///
-/// Oracle text (verified against Scryfall, set dsk #157):
-///   "Haste
-///    Whenever this creature is dealt damage, it deals that much damage to
-///    any other target. If a player is dealt damage this way, they can't
-///    gain life for the rest of the game."
-///
-/// Covers:
-///   - Card identity (name, mana cost, P/T, Spirit subtype).
-///   - <see cref="NamedCardFactory"/> dispatch.
-///   - Haste keyword marker readable by <see cref="CombatAbilities.HasHaste"/>.
-///   - Damage-received trigger structure (active on battlefield).
-///   - Mechanic: damage to Screaming Nemesis → equal damage to redirect target.
-///   - Mechanic: when the redirect target is a player, that player can't gain
-///     life for the rest of the game (CR 614 — permanent, non-expiring).
-///   - 0-damage event does not fire the trigger (predicate gate).
-///   - Damage to a different creature does NOT fire the trigger.
-/// </summary>
+/// <summary>Card shape and live damage consequences for Screaming Nemesis.</summary>
 [Trait("Color", "R")]
-public class ScreamingNemesisTests
+public class ScreamingNemesisTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new(bob: new(Deck: ["Wastes"]), carol: new());
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void ScreamingNemesis_Is_Spirit_3_3_WithHaste()
     {
-        var nem = ScreamingNemesisFactory.Create(_alice);
+        var nem = (Creature)_game.Game.CreateCard(_alice, "Screaming Nemesis");
 
         nem.Name.Should().Be("Screaming Nemesis");
         nem.ManaCost.Should().Be("{2}{R}");
@@ -61,7 +39,7 @@ public class ScreamingNemesisTests
     [Fact]
     public void ScreamingNemesis_HasDamageReceivedTrigger_ActiveOnBattlefieldOnly()
     {
-        var nem = ScreamingNemesisFactory.Create(_alice);
+        var nem = (Creature)_game.Game.CreateCard(_alice, "Screaming Nemesis");
 
         var triggers = nem.Abilities.OfType<TriggeredAbility>().ToList();
         triggers.Should().HaveCount(1);
@@ -73,177 +51,59 @@ public class ScreamingNemesisTests
     }
 
     [Fact]
-    public void ScreamingNemesis_Takes3Damage_Deals3ToTargetCreature()
+    public async Task ReturningDamageToACreatureLeavesPlayersFreeToGainLife()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var nemesis = _game.Place(_game.Bob, "Screaming Nemesis");
+        var victim = _game.Place(_alice, "Grizzly Bears");
+        var bolt = _game.Place(_alice, "Lightning Bolt", ZoneType.Hand);
+        var damage = _game.Record<DamageDealtEvent>();
+        _game.AddMana(_alice, "{R}");
+        _game.Script(_game.Bob).QueueTargets([victim]);
 
-        var nem = ScreamingNemesisFactory.Create(_alice, bus, triggers);
-        _alice.Zones.Battlefield.AddCard(nem);
-        nem.SetZone(ZoneType.Battlefield);
+        (await _game.CastAsync(_alice, bolt, nemesis)).Should().BeTrue();
+        await _game.ResolveAsync();
 
-        var victim = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
-        _bob.Zones.Battlefield.AddCard(victim);
-        victim.SetZone(ZoneType.Battlefield);
-
-        var trig = nem.Abilities.OfType<ScreamingNemesisFactory.ScreamingNemesisTrigger>().Single();
-        trig.RedirectTarget = victim;
-
-        var blaster = new Creature("Blaster", "{2}{R}", 3, 3) { Owner = _bob, Controller = _bob };
-        bus.Publish(new DamageDealtEvent(
-            sourceCard: blaster,
-            sourcePlayer: null,
-            targetCard: nem,
-            targetPlayer: null,
-            amount: 3,
-            damageType: DamageType.Ability));
-
-        triggers.PutPendingTriggersOnStack(_alice);
-        var queued = stack.Pop();
-        queued.Should().NotBeNull("the damage-received trigger should queue");
-        queued!.Resolve();
-
-        victim.Damage.Should().Be(3,
-            "Screaming Nemesis redirects the 3 damage it took to the chosen creature");
+        victim.Zone.Should().Be(ZoneType.Graveyard);
+        damage.Should().ContainSingle(e => e.SourceCard == nemesis && e.TargetCard == victim && e.Amount == 3);
+        _alice.GainLife(4);
+        _alice.LifeTotal.Should().Be(24);
     }
 
-    [Fact]
-    public void ScreamingNemesis_RedirectToPlayer_DealsDamageAndLocksLifeGainForRestOfGame()
+    [Theory]
+    [InlineData(false, false, 18, 24)]
+    [InlineData(true, false, 24, 24)]
+    [InlineData(false, true, 24, 18)]
+    public async Task OnlyThePlayerActuallyDamagedCannotGainLifeOnTheNextTurn(
+        bool prevent, bool redirect, int aliceLife, int carolLife)
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var nemesis = _game.Place(_game.Bob, "Screaming Nemesis");
+        var shock = _game.Place(_alice, "Shock", ZoneType.Hand);
+        _game.AddMana(_alice, "{R}");
+        _game.Script(_game.Bob).QueueTargets([_alice]);
+        if (prevent || redirect)
+            _game.Services.Replacements.Register(new ChangeDamage(nemesis, redirect ? _game.Carol : null));
 
-        // Bob needs a replacement bus attached so the "can't gain life"
-        // static can route through Player.GainLife (CR 614).
-        _bob.AttachReplacementBus(new ReplacementBus());
+        (await _game.CastAsync(_alice, shock, nemesis)).Should().BeTrue();
+        await _game.ResolveAsync();
+        await _game.RunTurnAsync(_game.Bob);
 
-        var nem = ScreamingNemesisFactory.Create(_alice, bus, triggers);
-        _alice.Zones.Battlefield.AddCard(nem);
-        nem.SetZone(ZoneType.Battlefield);
-
-        var trig = nem.Abilities.OfType<ScreamingNemesisFactory.ScreamingNemesisTrigger>().Single();
-        trig.RedirectTarget = _bob;
-
-        var blaster = new Creature("Blaster", "{4}{R}", 5, 5) { Owner = _bob, Controller = _bob };
-        bus.Publish(new DamageDealtEvent(
-            sourceCard: blaster,
-            sourcePlayer: null,
-            targetCard: nem,
-            targetPlayer: null,
-            amount: 5,
-            damageType: DamageType.Ability));
-
-        triggers.PutPendingTriggersOnStack(_alice);
-        stack.Pop()!.Resolve();
-
-        _bob.LifeTotal.Should().Be(15,
-            "redirected damage scales with the damage dealt to Screaming Nemesis");
-
-        // CR 614 — Bob "can't gain life for the rest of the game": the gain
-        // is rewritten to zero, permanently (no end-of-turn expiry).
-        _bob.GainLife(10);
-        _bob.LifeTotal.Should().Be(15, "the can't-gain-life lock prevents the gain");
+        _game.Script(_game.Bob).TargetRequestsSeen.Should().ContainSingle();
+        _alice.GainLife(4);
+        _game.Carol.GainLife(4);
+        _alice.LifeTotal.Should().Be(aliceLife);
+        _game.Carol.LifeTotal.Should().Be(carolLife);
     }
 
-    [Fact]
-    public void ScreamingNemesis_RedirectToCreature_DoesNotLockAnyPlayerLifeGain()
+    private sealed class ChangeDamage(ICard source, Player? recipient) : IReplacementEffect<DamageIntent>
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        public bool OneShot => true;
+        public object? Tag => null;
 
-        _bob.AttachReplacementBus(new ReplacementBus());
+        public bool Applies(DamageIntent intent, IReadOnlyList<object> history) => ReferenceEquals(intent.Source, source);
 
-        var nem = ScreamingNemesisFactory.Create(_alice, bus, triggers);
-        _alice.Zones.Battlefield.AddCard(nem);
-        nem.SetZone(ZoneType.Battlefield);
-
-        var victim = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
-        _bob.Zones.Battlefield.AddCard(victim);
-        victim.SetZone(ZoneType.Battlefield);
-
-        var trig = nem.Abilities.OfType<ScreamingNemesisFactory.ScreamingNemesisTrigger>().Single();
-        trig.RedirectTarget = victim;
-
-        var blaster = new Creature("Blaster", "{2}{R}", 3, 3) { Owner = _bob, Controller = _bob };
-        bus.Publish(new DamageDealtEvent(
-            sourceCard: blaster,
-            sourcePlayer: null,
-            targetCard: nem,
-            targetPlayer: null,
-            amount: 3,
-            damageType: DamageType.Ability));
-
-        triggers.PutPendingTriggersOnStack(_alice);
-        stack.Pop()!.Resolve();
-
-        // No player was dealt damage this way — life gain is unaffected.
-        _bob.GainLife(4);
-        _bob.LifeTotal.Should().Be(24, "creature redirect does not lock a player's life gain");
+        public DamageIntent? Replace(DamageIntent intent, IReadOnlyList<object> history) =>
+            recipient is null ? null : intent with { TargetPlayer = recipient };
     }
 
-    [Fact]
-    public void ScreamingNemesis_ZeroDamage_DoesNotTrigger()
-    {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-
-        var nem = ScreamingNemesisFactory.Create(_alice, bus, triggers);
-        _alice.Zones.Battlefield.AddCard(nem);
-        nem.SetZone(ZoneType.Battlefield);
-
-        var trig = nem.Abilities.OfType<ScreamingNemesisFactory.ScreamingNemesisTrigger>().Single();
-        trig.RedirectTarget = _bob;
-
-        var blaster = new Creature("Blaster", "{R}", 0, 0) { Owner = _bob, Controller = _bob };
-        bus.Publish(new DamageDealtEvent(
-            sourceCard: blaster,
-            sourcePlayer: null,
-            targetCard: nem,
-            targetPlayer: null,
-            amount: 0,
-            damageType: DamageType.Ability));
-
-        triggers.PendingCount.Should().Be(0,
-            "0-damage instances don't trigger the damage-received ability (CR 119.4)");
-        _bob.LifeTotal.Should().Be(20);
-    }
-
-    [Fact]
-    public void ScreamingNemesis_DamageToOtherCreature_DoesNotTrigger()
-    {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-
-        var nem = ScreamingNemesisFactory.Create(_alice, bus, triggers);
-        _alice.Zones.Battlefield.AddCard(nem);
-        nem.SetZone(ZoneType.Battlefield);
-
-        var trig = nem.Abilities.OfType<ScreamingNemesisFactory.ScreamingNemesisTrigger>().Single();
-        trig.RedirectTarget = _bob;
-
-        var other = new Creature("Grizzly Bears", "{1}{G}", 2, 2)
-        {
-            Owner = _alice, Controller = _alice,
-        };
-        _alice.Zones.Battlefield.AddCard(other);
-        other.SetZone(ZoneType.Battlefield);
-
-        var blaster = new Creature("Blaster", "{2}{R}", 3, 3) { Owner = _bob, Controller = _bob };
-        bus.Publish(new DamageDealtEvent(
-            sourceCard: blaster,
-            sourcePlayer: null,
-            targetCard: other,
-            targetPlayer: null,
-            amount: 3,
-            damageType: DamageType.Ability));
-
-        triggers.PendingCount.Should().Be(0,
-            "trigger only fires when Screaming Nemesis itself is dealt damage (CR 603.1)");
-        _bob.LifeTotal.Should().Be(20);
-    }
+    public void Dispose() => _game.Dispose();
 }

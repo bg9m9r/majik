@@ -3292,12 +3292,6 @@ new ContinuousEffectsService	CardData/Factories/ScrapheapScroungerFactoryTests.c
 new Player	CardData/Factories/ScrapheapScroungerFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/ScrapworkMuttFactoryTests.cs	5
 new Player	CardData/Factories/ScrapworkMuttFactoryTests.cs	1
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/ScreamingNemesisTests.cs	8
-new EventBus	CardData/Factories/ScreamingNemesisTests.cs	5
-new Player	CardData/Factories/ScreamingNemesisTests.cs	2
-new ReplacementBus	CardData/Factories/ScreamingNemesisTests.cs	2
-new Stack	CardData/Factories/ScreamingNemesisTests.cs	5
-new TriggerManager	CardData/Factories/ScreamingNemesisTests.cs	5
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/ScryingSheetsFactoryTests.cs	2
 new EventBus	CardData/Factories/ScryingSheetsFactoryTests.cs	1
 new Player	CardData/Factories/ScryingSheetsFactoryTests.cs	1

@@ -67,6 +67,9 @@ public static class Targetability
         {
             case Player player:
             {
+                // A game context can still list a seat that has left (CR 800.4a, 608.2b).
+                if (player.HasLost)
+                    return new Refusal("800.4a", $"{player.Name} has left the game");
                 // CR 702.18a — no exception for the player's own spells.
                 if (PlayerStaticAbilities.HasShroud(player))
                     return new Refusal("702.18a", $"{player.Name} has shroud");
