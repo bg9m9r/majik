@@ -14,7 +14,7 @@ Bound in Gold	handler:CardMovedEvent
 Caretaker's Talent	handler:TurnStartedEvent
 Cartouche of Solidarity	effect:DefinedStaticEffect
 Choke	handler:CardMovedEvent
-Conversion	activation-restriction | effect:DefinedStaticEffect | handler:CardMovedEvent
+Conversion	effect:DefinedStaticEffect | handler:CardMovedEvent
 Cori-Steel Cutter	effect:DefinedStaticEffectx2 | handler:TurnStartedEvent
 Court Homunculus	effect:ConditionalSelfPumpStaticEffect | handler:CardMovedEvent
 Crippling Blight	effect:DefinedStaticEffect | handler:CardMovedEvent
@@ -47,7 +47,7 @@ Hammer of Nazahn	effect:DefinedStaticEffectx2
 Leonin Arbiter	effect:DefinedStaticEffect
 Mabel, Heir to Cragflame	effect:DefinedStaticEffect
 Magmatic Channeler	effect:GraveyardThresholdPumpEffect | handler:CardMovedEvent
-Magus of the Moon	activation-restriction | effect:DefinedStaticEffect | handler:CardMovedEvent
+Magus of the Moon	effect:DefinedStaticEffect | handler:CardMovedEvent
 Maha, Its Feathers Night	effect:DefinedStaticEffect
 Mana Vault	handler:CardMovedEvent
 Marauding Mako	handler:CardMovedEvent
@@ -64,12 +64,10 @@ Null Rod	activation-restrictionx3 | handler:CardMovedEvent
 Ocelot Pride	handler:CombatDamageDealtEvent | handler:TurnStartedEvent
 Omnath, Locus of Creation	handler:TurnStartedEvent
 Outcaster Greenblade	effect:DesertPumpStaticEffect | handler:CardMovedEvent
-Pacifism	handler:CardMovedEvent
 Pelt Collector	effect:PeltCollectorTrampleEffect
 Pinnacle Monk	ability:TriggeredAbility
 Quantum Riddler	handler:CardMovedEvent | replacement:QuantumRiddlerDrawCountReplacement
 Questing Beast	effect:DefinedEffect
-Rancor	effect:DefinedStaticEffect
 Rattlechains	handler:CardMovedEvent
 Razzle-Dazzler	handler:TurnStartedEvent
 Resplendent Angel	handler:LifeChangedEvent | handler:TurnStartedEvent

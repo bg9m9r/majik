@@ -32,7 +32,7 @@ public class UnimplementedCardsTests
         "Night's Whisper",      // PartialTemplateBinds (b): a factory, bound in part
         "Expressive Iteration",    // PartialTemplateBinds (c): a built-in deck card, bound in part
         "Territorial Kavu",     // UnimplementedCards.Lines (#4353)
-        "Utopia Sprawl",        // an Aura not proved (#4895, #4206)
+        "Fertile Ground",       // an Aura not proved (#4895)
         "Abzan Kin-Guard",      // a vanilla shell with no factory
         "Old Thrush",           // NewCards (#4633): a new card with no definition, though Flying binds
         "Ragavan, Nimble Pilferer", // UnimplementedCards.CastWayKeywords (#4163, #4825): dash is never offered
@@ -181,7 +181,7 @@ public class UnimplementedCardsTests
         ["Night's Whisper"] = "Part of its text is not supported yet: \"" + PartialTemplateBinds.ImplementedCards["Night's Whisper"].DroppedText.Trim() + "\"",
         ["Expressive Iteration"] = "Part of its text is not supported yet: \"" + PartialTemplateBinds.BuiltInDeckCards["Expressive Iteration"].DroppedText.Trim() + "\"",
         ["Territorial Kavu"] = "Part of its text is not supported yet: \"Exile up to one target card from a graveyard.\"",
-        ["Utopia Sprawl"] = "This Aura is not supported yet.",
+        ["Fertile Ground"] = "This Aura is not supported yet.",
         ["Abzan Kin-Guard"] = "Its rules text is not supported yet.",
         ["Old Thrush"] = "This card is new and not supported yet.",
         ["Ragavan, Nimble Pilferer"] = "Dash is not supported yet.",
@@ -348,7 +348,6 @@ public class UnimplementedCardsTests
         // Built with an ability the card does not print (#4908's pool guard); owner decisions #4884, #4885.
         ["Shadowspear"] = 4913, ["Subtlety"] = 4913, ["Umezawa's Jitte"] = 4913,
         // Auras are not attached when cast.
-        ["Utopia Sprawl"] = 4895,
         // UnsupportedSpells and split cards with no half supported: no rules at all (#3617).
         ["Consult the Star Charts"] = 3617, ["Desperate Ritual"] = 3617,
         ["Irencrag Feat"] = 3617, ["Past in Flames"] = 3617, ["Reckless Impulse"] = 3617,

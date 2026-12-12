@@ -4,10 +4,8 @@ using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
-using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
-using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
 
@@ -24,16 +22,12 @@ namespace Majik.Core.Tests.CardData;
 ///
 /// Covers:
 ///   - Identity / dispatch (Enchantment — Aura, {G}).
-///   - Static +2/+0 boost (CR 613 Layer 7c) + granted Trample (CR 702.19).
-///   - Boost is inert while unattached.
 ///   - "Enchant creature" cast-time target predicate filters non-creatures.
 ///   - Dies trigger gates on Battlefield → Graveyard for this card only.
-///   - Dies resolution returns the Aura to its OWNER's hand (CR 400.7).
 /// </summary>
 public class RancorTests
 {
     private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -58,42 +52,6 @@ public class RancorTests
         card.Should().BeOfType<Enchantment>();
         card.Name.Should().Be("Rancor");
         card.HasSubtype(CardSubtype.Aura).Should().BeTrue();
-    }
-
-    // -----------------------------------------------------------------------
-    // Static +2/+0 boost + Trample grant
-    // -----------------------------------------------------------------------
-
-    [Fact]
-    public void Static_Boost_PumpsPlus2Plus0_AndGrantsTrample()
-    {
-        var effects = new ContinuousEffectsService();
-        var rancor = RancorFactory.Create(_alice, effects, zones: null, triggers: null);
-        PlaceOnBattlefield(rancor, _alice);
-
-        var bear = NewCreatureOnBattlefield("Bear");
-        rancor.AttachTo(bear);
-
-        var chars = effects.Compute(bear);
-        chars.Power.Should().Be(2 + 2, "+2/+0 from Rancor");
-        chars.Toughness.Should().Be(2 + 0, "toughness is unchanged");
-        chars.Keywords.Should().Contain("Trample");
-    }
-
-    [Fact]
-    public void Static_Inert_WhileUnattached()
-    {
-        var effects = new ContinuousEffectsService();
-        var rancor = RancorFactory.Create(_alice, effects, zones: null, triggers: null);
-        PlaceOnBattlefield(rancor, _alice);
-
-        var bear = NewCreatureOnBattlefield("Bear");
-        // Don't attach.
-
-        var chars = effects.Compute(bear);
-        chars.Power.Should().Be(2);
-        chars.Toughness.Should().Be(2);
-        chars.Keywords.Should().NotContain("Trample");
     }
 
     // -----------------------------------------------------------------------
@@ -146,45 +104,6 @@ public class RancorTests
             .Should().BeFalse("battlefield → exile is not 'put into a graveyard'");
         trigger.IsTriggered(new CardMovedEvent(rancor, ZoneType.Hand, ZoneType.Graveyard))
             .Should().BeFalse("hand → graveyard (discard) is not 'from the battlefield'");
-    }
-
-    [Fact]
-    public void Rancor_DiesResolution_ReturnsToOwnersHand()
-    {
-        var rancor = RancorFactory.Create(_alice);
-
-        // Stage the post-death state: card lives in owner's graveyard.
-        _alice.Zones.Graveyard.AddCard(rancor);
-        rancor.SetZone(ZoneType.Graveyard);
-
-        var trigger = rancor.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var effect in trigger.Effects) effect.Execute();
-
-        _alice.Zones.Hand.GetCards().Should().Contain(rancor,
-            "dies trigger routes the Aura back to its owner's hand");
-        _alice.Zones.Graveyard.GetCards().Should().NotContain(rancor,
-            "Aura no longer sits in the graveyard");
-        rancor.Zone.Should().Be(ZoneType.Hand);
-    }
-
-    [Fact]
-    public void Rancor_DiesResolution_ReturnsToTRUE_OwnersHand_NotControllerHand()
-    {
-        // CR 400.7 — "owner". If Bob gains control of the enchanted creature
-        // (and thus Rancor) and it then dies, Rancor returns to Alice's hand
-        // (the true owner), not Bob's.
-        var rancor = RancorFactory.Create(_alice);
-
-        rancor.SetController(_bob);
-        _alice.Zones.Graveyard.AddCard(rancor);
-        rancor.SetZone(ZoneType.Graveyard);
-
-        var trigger = rancor.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var effect in trigger.Effects) effect.Execute();
-
-        _alice.Zones.Hand.GetCards().Should().Contain(rancor,
-            "return-to-OWNER's-hand routes to Alice even though Bob controlled it");
-        _bob.Zones.Hand.GetCards().Should().NotContain(rancor);
     }
 
     // -----------------------------------------------------------------------

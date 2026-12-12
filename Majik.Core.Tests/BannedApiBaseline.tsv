@@ -1025,11 +1025,11 @@ CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/ExoticOrchard
 new Player	CardData/Factories/ExoticOrchardTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/ExperimentOneFactoryTests.cs	8
 new Player	CardData/Factories/ExperimentOneFactoryTests.cs	2
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/ExperimentalSynthesizerFactoryTests.cs	5
-new EventBus	CardData/Factories/ExperimentalSynthesizerFactoryTests.cs	3
+CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/ExperimentalSynthesizerFactoryTests.cs	4
+new EventBus	CardData/Factories/ExperimentalSynthesizerFactoryTests.cs	2
 new Player	CardData/Factories/ExperimentalSynthesizerFactoryTests.cs	2
-new Stack	CardData/Factories/ExperimentalSynthesizerFactoryTests.cs	3
-new TriggerManager	CardData/Factories/ExperimentalSynthesizerFactoryTests.cs	3
+new Stack	CardData/Factories/ExperimentalSynthesizerFactoryTests.cs	2
+new TriggerManager	CardData/Factories/ExperimentalSynthesizerFactoryTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/ExquisiteBloodFactoryTests.cs	3
 new Player	CardData/Factories/ExquisiteBloodFactoryTests.cs	2
 new Player	CardData/Factories/ExsanguinateTests.cs	3
@@ -2515,8 +2515,8 @@ new Stack	CardData/Factories/MurmuringMysticTests.cs	4
 new TriggerManager	CardData/Factories/MurmuringMysticTests.cs	4
 new ContinuousEffectsService	CardData/Factories/MutableExplorerFactoryTests.cs	3
 new Player	CardData/Factories/MutableExplorerFactoryTests.cs	4
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/MutagenicGrowthFactoryTests.cs	8
-new ContinuousEffectsService	CardData/Factories/MutagenicGrowthFactoryTests.cs	4
+CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/MutagenicGrowthFactoryTests.cs	6
+new ContinuousEffectsService	CardData/Factories/MutagenicGrowthFactoryTests.cs	3
 new EventBus	CardData/Factories/MutagenicGrowthFactoryTests.cs	1
 new Player	CardData/Factories/MutagenicGrowthFactoryTests.cs	2
 new Stack	CardData/Factories/MutagenicGrowthFactoryTests.cs	1
@@ -2719,11 +2719,8 @@ new Player	CardData/Factories/OverprotectFactoryTests.cs	2
 new Stack	CardData/Factories/OverprotectFactoryTests.cs	1
 new StackResolver	CardData/Factories/OverprotectFactoryTests.cs	1
 new ZoneService	CardData/Factories/OverprotectFactoryTests.cs	1
-Card.Zone.set	CardData/Factories/PacifismFactoryTests.cs	3
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/PacifismFactoryTests.cs	6
-new ContinuousEffectsService	CardData/Factories/PacifismFactoryTests.cs	3
-new EventBus	CardData/Factories/PacifismFactoryTests.cs	1
-new Player	CardData/Factories/PacifismFactoryTests.cs	2
+CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/PacifismFactoryTests.cs	1
+new Player	CardData/Factories/PacifismFactoryTests.cs	1
 new Player	CardData/Factories/PainLandCycleFactoryTests.cs	13
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/PainfulQuandaryFactoryTests.cs	4
 new EventBus	CardData/Factories/PainfulQuandaryFactoryTests.cs	2
@@ -5756,9 +5753,8 @@ new Player	CardData/RalMonsoonMageTests.cs	2
 new Stack	CardData/RalMonsoonMageTests.cs	1
 new TriggerManager	CardData/RalMonsoonMageTests.cs	1
 new Player	CardData/RampantGrowthTests.cs	5
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/RancorTests.cs	4
-new ContinuousEffectsService	CardData/RancorTests.cs	2
-new Player	CardData/RancorTests.cs	2
+CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/RancorTests.cs	2
+new Player	CardData/RancorTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/RangerCaptainOfEosTests.cs	6
 new EventBus	CardData/RangerCaptainOfEosTests.cs	2
 new Player	CardData/RangerCaptainOfEosTests.cs	2
@@ -6124,7 +6120,7 @@ new EventBus	CardData/SpellbombSacrificeBusTests.cs	1
 new Player	CardData/SpellbombSacrificeBusTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/SpellseekerTests.cs	5
 new Player	CardData/SpellseekerTests.cs	5
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/SpellskiteTests.cs	10
+CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/SpellskiteTests.cs	3
 new Player	CardData/SpellskiteTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/SpellstutterSpriteTests.cs	8
 new EventBus	CardData/SpellstutterSpriteTests.cs	1
@@ -6254,7 +6250,7 @@ CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/SunbondTests.cs	2
 new Player	CardData/SunbondTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/SunderingTitanTests.cs	9
 new Player	CardData/SunderingTitanTests.cs	2
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/SurgicalExtractionTests.cs	15
+CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/SurgicalExtractionTests.cs	12
 new EventBus	CardData/SurgicalExtractionTests.cs	1
 new Player	CardData/SurgicalExtractionTests.cs	2
 new Stack	CardData/SurgicalExtractionTests.cs	1
@@ -6582,12 +6578,11 @@ CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/UtilityArtifactSelfSacR
 new ContinuousEffectsService	CardData/UtilityArtifactSelfSacResolveTimeBusTests.cs	1
 new EventBus	CardData/UtilityArtifactSelfSacResolveTimeBusTests.cs	2
 new Player	CardData/UtilityArtifactSelfSacResolveTimeBusTests.cs	1
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/UtopiaSprawlTests.cs	13
-new EventBus	CardData/UtopiaSprawlTests.cs	3
+CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/UtopiaSprawlTests.cs	9
+new EventBus	CardData/UtopiaSprawlTests.cs	1
 new Player	CardData/UtopiaSprawlTests.cs	2
-new ReplacementBus	CardData/UtopiaSprawlTests.cs	1
-new Stack	CardData/UtopiaSprawlTests.cs	3
-new TriggerManager	CardData/UtopiaSprawlTests.cs	3
+new Stack	CardData/UtopiaSprawlTests.cs	1
+new TriggerManager	CardData/UtopiaSprawlTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/ValakutTheMoltenPinnacleTests.cs	10
 new EventBus	CardData/ValakutTheMoltenPinnacleTests.cs	1
 new Player	CardData/ValakutTheMoltenPinnacleTests.cs	1

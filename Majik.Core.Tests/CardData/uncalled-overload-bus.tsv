@@ -222,7 +222,6 @@ Omen of the Sea	IEventBus	Factory:effects	-	-
 Omnath, Locus of Creation	IEventBus	Factory:owner/name/args	-	handler:TurnStartedEvent
 Origin Spellbomb	IEventBus	Factory:effects	-	-
 Outcaster Greenblade	IEventBus	Factory:owner/name/args	-	effect:DesertPumpStaticEffect | handler:CardMovedEvent
-Pacifism	IEventBus	Factory:owner/name/args	-	handler:CardMovedEvent
 Painful Quandary	IEventBus	Factory:owner/name/args	-	-
 Pale Recluse	IEventBus	Factory:owner/name/args	-	-
 Patchwork Automaton	IEventBus	Factory:owner/name/args	-	-
