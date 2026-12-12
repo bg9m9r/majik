@@ -104,9 +104,9 @@ public abstract record Lit
     {
         public override bool Eval(Traits t) => t.Subtypes.Contains(Subtype);
 
-        // Equipment is an artifact type (CR 205.3g): an object asked for it and nothing else is an artifact that is no creature.
+        // CR 205.3g. An artifact subtype alone must also match a noncreature, such as an uncrewed Vehicle.
         public override Traits Satisfy(Traits t) =>
-            Subtype == CardSubtype.Equipment && !t.TypeAsked
+            !t.TypeAsked && ArtifactSubtypes.All.Contains(Subtype)
                 ? t with { Type = CardType.Artifact, TypeAsked = true, Subtypes = With(t.Subtypes, Subtype) }
                 : t with { Subtypes = With(t.Subtypes, Subtype) };
 
