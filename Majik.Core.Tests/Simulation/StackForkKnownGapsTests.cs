@@ -3,11 +3,16 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Combat;
+using Majik.Core.Definitions;
 using Majik.Core.Domain.DomainEvents;
+using Majik.Core.Events;
+using Majik.Core.Keywords;
+using Majik.Core.Layers;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Random;
 using Majik.Core.Simulation;
+using Majik.Core.Stack;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Majik.TestSupport;
@@ -87,9 +92,61 @@ public sealed class StackForkKnownGapsTests
         fork.State.CardMap[bear.InstanceId].Zone.Should().Be(ZoneType.Exile);
         bear.Zone.Should().Be(ZoneType.Exile);
 
-        await live.BeginStepAsync(StepStateType.End);
+        live.Services.Triggers.EvaluateTriggers(new StepStartedEvent(StepStateType.End, live.Alice));
+        live.Services.Triggers.PutPendingTriggersOnStack(live.Alice);
+        live.Services.Stack.Top.Should().BeOfType<DelayedTriggeredAbility>();
+        await live.ResolveAsync();
         bear.Zone.Should().Be(ZoneType.Battlefield); // CR 603.7
         ((Permanent)bear).GetEffectivePower().Should().Be(3);
+    }
+
+    [Fact]
+    public async Task BeckMakesTwoTargetableOccurrences_KnownGap5533()
+    {
+        using var live = new TestGame(alice: new(Deck: ["Mountain", "Forest"]), carol: new());
+        var beck = live.Place(live.Alice, "Beck // Call", ZoneType.Hand);
+        live.AddMana(live.Alice, "GU");
+        live.Script(live.Alice).QueueMode(0);
+        (await live.CastAsync(live.Alice, beck)).Should().BeTrue();
+        await live.ResolveAsync();
+
+        live.Enter(live.Bob, "Grizzly Bears");
+        live.Enter(live.Carol, "Grizzly Bears");
+        live.Services.Triggers.PutPendingTriggersOnStack(live.Alice);
+        var entries = live.Services.Stack.TargetableEntries().Cast<StackEntry>().ToArray();
+        entries.Should().HaveCount(2);
+        entries.Should().OnlyContain(entry => entry.Object.GetType() == typeof(RepeatingDelayedTriggeredAbility));
+        entries[0].Id.Should().NotBe(entries[1].Id);
+        Fork(live.Game).Game.Services.Stack.Count.Should().Be(0);
+
+        live.Services.Stack.Remove(entries[1]).Should().BeTrue();
+        live.Services.Stack.GetEntryIds().Should().Equal(entries[0].Id);
+        await live.ResolveAsync();
+        live.Alice.Zones.Hand.GetCards().Should().ContainSingle(); // CR 603.7e, 701.5a
+    }
+
+    [Fact]
+    public async Task StackedMaxSpeedFiringSurvivesGrantLossOnlyInLiveGame_KnownGap5533()
+    {
+        using var live = new TestGame();
+        var source = live.Place(live.Alice, new Creature("Trigger bearer", "", 1, 2));
+        var context = new FrameBuildContext(source, new CardBuildContext(live.Alice, null, live.Services), 0);
+        new MaxSpeedDef(new ControllerStepDef(StepStateType.Upkeep, new EffectDef.ModifyPt(new Affected.ThisObject(),
+            new QuantityDef.Fixed(2), new QuantityDef.Fixed(0), DurationDef.UntilEndOfTurn))).Materialize(context);
+        SpeedRules.Change(live.Alice, 4);
+        live.Services.Triggers.EvaluateTriggers(new StepStartedEvent(StepStateType.Upkeep, live.Alice));
+        live.Services.Triggers.PutPendingTriggersOnStack(live.Alice);
+        SpeedRules.Change(live.Alice, -1);
+        source.Abilities.OfType<TriggeredAbility>().Should().BeEmpty();
+        live.Services.Stack.Top.Should().BeOfType<TriggeredAbility>().Which.SourceObject.Should().Be(source.Ref);
+
+        await ObserveForksAsync(live, game =>
+        {
+            game.Services.Stack.Count.Should().Be(0);
+            Pump(game, source).Power.Should().Be(1);
+        });
+        await live.ResolveAsync();
+        Pump(live.Game, source).Power.Should().Be(3); // CR 113.7a, 603.3
     }
 
     [Theory]
@@ -102,14 +159,16 @@ public sealed class StackForkKnownGapsTests
         using var live = new TestGame(carol: new());
         var source = live.Place(live.Bob, creature);
         var damage = live.Place(live.Alice, spell, ZoneType.Hand);
-        var entries = new List<string>();
-        live.Services.EventBus.Subscribe<StackObjectAddedEvent>(e => entries.Add(e.StackObject.GetType().Name));
+        var entries = new List<IStackObject>();
+        live.Services.EventBus.Subscribe<StackObjectAddedEvent>(e => entries.Add(e.StackObject));
         live.AddMana(live.Alice, "R");
         live.Script(live.Bob).QueueTargets([live.Carol]);
         (await live.CastAsync(live.Alice, damage, source)).Should().BeTrue();
         await live.ResolveAsync();
+        entries.OfType<TriggeredAbility>().Should().ContainSingle().Which.GetType().Name
+            .Should().Be(creature.Replace(" ", "") + "Trigger");
         (live.Script(live.Bob).TargetRequestsSeen.Count, live.Carol.LifeTotal)
-            .Should().Be((1, life), "CR 603.3d, 608.2h; stack entries were {0}", string.Join(", ", entries));
+            .Should().Be((1, life), "CR 603.3d, 608.2h");
     }
 
     private static async Task ActivateWolfRun(TestGame live, Permanent target, int x)
@@ -132,7 +191,7 @@ public sealed class StackForkKnownGapsTests
 
     private static int Spirits(Player player) => player.Zones.Battlefield.GetCards().Count(card => card.Name == "Spirit");
 
-    private static SandboxGame Fork(Majik.Core.Game.Game game) => SandboxGame.From(game.Players, new GameRandom(1),
+    internal static SandboxGame Fork(Majik.Core.Game.Game game) => SandboxGame.From(game.Players, new GameRandom(1),
         _ => new ScriptedAgent { PlainAnswers = true }, game.Services.Stack, game.Services.TurnState,
         EmbeddedCardRepository.Shared);
 
