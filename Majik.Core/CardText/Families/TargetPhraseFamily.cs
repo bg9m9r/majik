@@ -196,7 +196,7 @@ public sealed class TargetPhraseFamily : INodeFamily<TargetSpec>
 
     private static bool IsStatus(ObjectFilter? term) => term is ObjectFilter.IsAttackingNow or ObjectFilter.Blocking
         or ObjectFilter.IsTappedNow or ObjectFilter.Not { A: ObjectFilter.IsTappedNow or ObjectFilter.IsAttackingNow or ObjectFilter.Blocking }
-        or ObjectFilter.IsEnchanted;
+        || Equals(term, ObjectFilter.Enchanted);
 
     private static bool IsNoun(ObjectFilter? term) => term is ObjectFilter.HasCardType or ObjectFilter.HasCardSubtype
         or ObjectFilter.IsAToken or ObjectFilter.AnyObject or ObjectFilter.IsCommander;
@@ -244,7 +244,7 @@ public sealed class TargetPhraseFamily : INodeFamily<TargetSpec>
         if (word == "nonblocking") return !new ObjectFilter.Blocking();
         if (word == "tapped") return ObjectFilter.Tapped;
         if (word == "untapped") return !ObjectFilter.Tapped;
-        if (word == "enchanted") return new ObjectFilter.IsEnchanted();
+        if (word == "enchanted") return ObjectFilter.Enchanted;
         if (word == "commander") return new ObjectFilter.IsCommander();
         if (word == "token") return ObjectFilter.Token;
         if (word == "permanent") return ObjectFilter.Any;
@@ -295,7 +295,7 @@ public sealed class TargetPhraseFamily : INodeFamily<TargetSpec>
             ObjectFilter.Not { A: ObjectFilter.Blocking } => "nonblocking",
             ObjectFilter.IsTappedNow => "tapped",
             ObjectFilter.Not { A: ObjectFilter.IsTappedNow } => "untapped",
-            ObjectFilter.IsEnchanted => "enchanted",
+            ObjectFilter.WithAttached a when a.Equals(ObjectFilter.Enchanted) => "enchanted",
             ObjectFilter.IsCommander => "commander",
             ObjectFilter.IsAToken => "token",
             ObjectFilter.AnyObject => "permanent",

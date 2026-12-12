@@ -218,7 +218,7 @@ public static class GalvanicRelayFactory
             if (!ReferenceEquals(spell.Controller, controller)) return;
             var spellCard = spell.Card;
             if (spellCard is null) return;
-            if (spellCard.Name != CardName) return;
+            if (!CardNames.Has(spellCard, CardName)) return;
             count++;
         });
         return () => count;

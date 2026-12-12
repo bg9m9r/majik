@@ -194,6 +194,14 @@ public class ChooseCardNameTests : IDisposable
     }
 
     [Fact]
+    public void AVisibleCreatureThatHasBecomeALandSuppliesANonlandCardName()
+    {
+        var creature = _game.Place(_bob, new Creature("Tarmogoyf", "{1}{G}", 0, 1));
+        creature.AddCardType(CardType.Land);
+        CardNameChoice.SuggestNames(MakeGame(), _alice, nonlandOnly: true).Should().Contain("Tarmogoyf");
+    }
+
+    [Fact]
     public void SuggestNames_NullGame_ReturnsEmpty()
     {
         CardNameChoice.SuggestNames(null, _alice).Should().BeEmpty();

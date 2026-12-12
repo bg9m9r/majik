@@ -42,7 +42,11 @@ public class Player
     public int LifeTotal
     {
         get => _lifeTotal.Value;
-        internal set => _lifeTotal = ValueObjects.LifeTotal.Create(value);
+        internal set
+        {
+            _lifeTotal = ValueObjects.LifeTotal.Create(value);
+            Game?.Services.Effects.BumpGeneration();
+        }
     }
 
     /// <summary>
@@ -209,9 +213,9 @@ public class Player
         LifeLostThisTurn = 0;
         LifeGainedThisTurn = 0;
         _damageIncidentsThisTurn = 0;
-        SpellsCastThisTurn = 0;
         InstantAndSorcerySpellsCastThisTurn = 0;
         CardsDrawnThisTurn = 0;
+        SetSpellsCastThisTurn(0);
     }
 
     /// <summary>
@@ -226,7 +230,14 @@ public class Player
     public int SpellsCastThisTurn { get; private set; }
 
     /// <summary>Count one spell cast by this player this turn.</summary>
-    public void RecordSpellCast() => SpellsCastThisTurn++;
+    public void RecordSpellCast() => SetSpellsCastThisTurn(SpellsCastThisTurn + 1);
+
+    private void SetSpellsCastThisTurn(int count)
+    {
+        if (SpellsCastThisTurn == count) return;
+        SpellsCastThisTurn = count;
+        Game?.Services.Effects.BumpGeneration(Effects.GrantMutation.SpellsCast);
+    }
 
     /// <summary>The instant and sorcery spells this player has cast this turn
     /// (CR 601.2i), countered ones included. Read as a permanent enters (Ral,
@@ -768,6 +779,7 @@ public class Player
         var previous = _lifeTotal.Value;
         _lifeTotal = _lifeTotal.Add(amount);
         LifeGainedThisTurn += amount;
+        Game?.Services.Effects.BumpGeneration();
         return new LifeChangedEvent(this, previous, _lifeTotal.Value);
     }
 
@@ -807,6 +819,7 @@ public class Player
         // CR 119.3 — track life lost this turn for alt-costs/triggers
         // (Spectacle, Revolt, etc.).
         LifeLostThisTurn += amount;
+        Game?.Services.Effects.BumpGeneration();
 
         // CR 704.5a / 104.3a / 119.4 — a player with 0-or-less life loses
         // the game as a STATE-BASED ACTION, not instantaneously inside the

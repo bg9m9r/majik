@@ -260,6 +260,7 @@ public sealed partial class AbilityRun
     private void ArrangeTree(ActivatedAbilityDef tree)
     {
         _tree = tree;
+        Zoo.SourceName = _cardName ?? _occurrence?.Face ?? _occurrence?.Card.Name ?? SourceName;
         foreach (var spec in tree.Targets) PlanTarget(spec);
         foreach (var step in Steps(tree.Effect)) PlanStep(step);
         if (_steps.Any(step => step.Who is Affected.Linked))
@@ -356,8 +357,8 @@ public sealed partial class AbilityRun
 
     private bool Consistent(Traits traits)
     {
-        // Only a creature attacks or blocks (CR 506.4, 508.1a).
-        if ((traits.Attacking || traits.Blocking) && !traits.Is(CardType.Creature)) return false;
+        // Only a creature attacks or blocks (CR 506.4, 508.1a), and only a creature is equipped (CR 301.5).
+        if ((traits.Attacking || traits.Blocking || traits.Attached.Contains(CardSubtype.Equipment)) && !traits.Is(CardType.Creature)) return false;
         // A creature type is the subtype of a creature or of a kindred permanent (CR 205.3d, 205.3m).
         if (!traits.Is(CardType.Creature) && !traits.Is(CardType.Kindred) && traits.Subtypes.Any(CreatureTypes.IsCreatureType)) return false;
         if (!traits.Attacking) return true;
@@ -389,6 +390,7 @@ public sealed partial class AbilityRun
     }
 
     private Permanent? _host;
+    private string _sourceName = "";
 
     private static readonly ObjectFilter AuraGroup = ObjectFilter.AttachedHost
         | (ObjectFilter.Is(CardType.Creature) & ObjectFilter.SharesCreatureTypeWithAttachedHost);
@@ -603,6 +605,7 @@ public sealed partial class AbilityRun
             if (borrowed is not null) Game.Services.Effects.Unregister(borrowed);
         }
         Zoo.Fight(_sourceMustBeBlocked ? Source : null);
+        _sourceName = Source.GetEffectiveName();
         if (_noLegalTarget)
         {
             foreach (var (miss, traits) in _targetMisses)
@@ -913,7 +916,14 @@ public sealed partial class AbilityRun
                         || target.JoinedSource is not null && ReferenceEquals(u.Object, Source)).Select(u => u.Object)
                     : [],
                 Affected.Linked => alive.Where(u => ReferenceEquals(u.Object, _linkedCreature)).Select(u => u.Object),
-                Affected.Each each => alive.Where(u => Dnf.Of(((ZoneSelector)each.Filter).Filter).Eval(u.Traits with { IsHost = ReferenceEquals(u.Object, activationHost), SharesHost = activationHost is not null && u.Object.GetEffectiveSubtypes().Intersect(activationHost.GetEffectiveSubtypes()).Any(CreatureTypes.IsCreatureType) })).Select(u => u.Object),
+                Affected.Each each => alive.Where(u => Dnf.Of(((ZoneSelector)each.Filter).Filter).Eval(u.Traits with
+                {
+                    IsHost = ReferenceEquals(u.Object, activationHost),
+                    SharesHost = activationHost is not null && u.Object.GetEffectiveSubtypes().Intersect(activationHost.GetEffectiveSubtypes()).Any(CreatureTypes.IsCreatureType),
+                    // The names are the ones the objects have, the source's the one it had (CR 201.2a, 608.2h).
+                    Name = u.Object.GetEffectiveName(),
+                    SameName = u.Object.GetEffectiveName().Length > 0 && u.Object.GetEffectiveName() == _sourceName,
+                })).Select(u => u.Object),
                 // What the source is attached to as the ability resolves, and when the source has left, what it was attached to (CR 608.2h).
                 Affected.AttachedHost => alive.Where(u => ReferenceEquals(u.Object, activationHost)).Select(u => u.Object),
                 _ => throw new InvalidOperationException($"{step.Who.GetType().Name} is no subject the pilot proves."),
@@ -932,13 +942,16 @@ public sealed partial class AbilityRun
         {
             var each = (Affected.Each)step.Who;
             var words = Dnf.Of(((ZoneSelector)each.Filter).Filter);
-            // The one the source is attached to is no late entrant: another with its type is.
-            var traits = Dnf.Build(words.Alternatives.FirstOrDefault(a => a.All(l => l.Lit is not Lit.IsHost)) ?? words.Alternatives[0], new Traits());
+            // The one the source is attached to is no late entrant, and neither is the source: another with its type or name is.
+            var traits = Dnf.Build(words.Alternatives.FirstOrDefault(a => a.All(l => l.Lit is not Lit.IsHost && !(l.Lit is Lit.IsSource && l.Positive)))
+                ?? words.Alternatives[0], new Traits());
             if (traits.IsHost) continue;
             if (traits.IsSource || traits.Attacking || traits.Blocking || !words.Eval(traits)) continue;
+            var there = Zoo.All.Count;
             var entered = Zoo.Make(traits);
             _late.Add((entered, traits));
-            _before[entered] = ObjectBefore.Of(entered, Granted);
+            // With what came attached to it.
+            foreach (var (obj, _) in Zoo.All.Skip(there)) _before[obj] = ObjectBefore.Of(obj, Granted);
         }
     }
 }

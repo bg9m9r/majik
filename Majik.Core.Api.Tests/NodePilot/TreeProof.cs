@@ -136,7 +136,7 @@ public abstract class TreeProof<TNode> : INodeProof<TNode>
     /// <summary>One player's creatures attack in a combat (CR 506.2), so a group of attacking creatures is played twice: yours
     /// attack in the reading's own game, and another player's in this one.</summary>
     protected IEnumerable<Func<Scene, AbilityRun>> TheirAttack(TNode reading, ObjectFilter filter) =>
-        HasTerm(filter, f => f is ObjectFilter.IsAttackingNow or ObjectFilter.IsAttackingAlone)
+        HasTerm(filter, f => f is ObjectFilter.IsAttackingNow or ObjectFilter.IsBlockedNow or ObjectFilter.IsAttackingAlone)
             ? [other => AbilityRun.Arrange(other, Wrap(reading), theyAttack: true)] : [];
 
     protected static bool HasTerm(ObjectFilter filter, Func<ObjectFilter, bool> holds) => holds(filter) || filter switch
@@ -228,16 +228,18 @@ public abstract class TreeProof<TNode> : INodeProof<TNode>
 
     /// <summary>The filter with one of its words left out, for each word: "creatures you control" without "you control", one
     /// alternative of an "or". A filter whose proof passes without a word does not prove that word (4.10). A word that the rest
-    /// of the filter already says is no mutant: "permanent", and "creature" beside attacking, blocking or a power (only a creature
-    /// attacks, blocks or has power; CR 208.3, 508.1a, 509.1a).</summary>
+    /// of the filter already says is no mutant: "permanent", and "creature" beside attacking, blocking, blocked, equipped, a size
+    /// or a power (only a creature attacks, blocks, is equipped or has power; CR 208.3, 301.5, 508.1a, 509.1a, 509.1h).</summary>
     protected static IEnumerable<ObjectFilter> WithoutAWord(ObjectFilter filter)
     {
         var terms = Conjuncts(filter).ToList();
         bool Implied(ObjectFilter term) => term is ObjectFilter.AnyObject
             || term.Equals(ObjectFilter.Is(Majik.Core.Cards.Types.CardType.Creature))
-                && terms.Any(t => t is ObjectFilter.IsAttackingNow or ObjectFilter.Blocking or ObjectFilter.IsAttackingAlone or ObjectFilter.BlocksSource
-                    or ObjectFilter.PowerCompared or ObjectFilter.ExactPt
-                    || t.Equals(ObjectFilter.Attacking | new ObjectFilter.Blocking()));
+                && terms.Any(t => t is ObjectFilter.IsAttackingNow or ObjectFilter.Blocking or ObjectFilter.IsBlockedNow
+                        or ObjectFilter.IsAttackingAlone or ObjectFilter.BlocksSource
+                        or ObjectFilter.PowerCompared or ObjectFilter.ExactPt
+                    || t.Equals(ObjectFilter.Attacking | new ObjectFilter.Blocking())
+                    || t.Equals(ObjectFilter.HasAttached(ObjectFilter.Is(Majik.Core.Cards.Types.CardSubtype.Equipment))));
         for (var i = 0; i < terms.Count; i++)
         {
             var others = terms.Where((_, j) => j != i).ToList();
@@ -247,6 +249,10 @@ public abstract class TreeProof<TNode> : INodeProof<TNode>
                 // "Enchanted creature and other creatures that share a type with it": a host with a type shares one with itself, so the
                 // host's own place in the group shows only on one with none (NodeRuleTests).
                 ObjectFilter.Or(ObjectFilter.IsTheAttachedHost a, var b) => [a, .. WithoutAWord(b).Select(m => a | m)],
+                // "This creature and each other creature with the same name as it": the source has its own name, so "other" beside
+                // the source's own place in the group says nothing more.
+                ObjectFilter.Or(ObjectFilter.Not(ObjectFilter.NotTheSource) a, var b) =>
+                    [a, b, .. WithoutAWord(a).Select(m => m | b), .. WithoutAWord(b).Where(m => Conjuncts(m).Contains(ObjectFilter.Other)).Select(m => a | m)],
                 ObjectFilter.Or(var a, var b) => [a, b, .. WithoutAWord(a).Select(m => m | b), .. WithoutAWord(b).Select(m => a | m)],
                 ObjectFilter.Not(var inner) => [inner],
                 _ => [],

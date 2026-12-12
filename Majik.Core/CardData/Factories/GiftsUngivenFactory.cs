@@ -179,12 +179,16 @@ public static class GiftsUngivenFactory
     private static async ValueTask<List<ICard>> TutorDistinctNameCardsAsync(ResolutionContext ctx, Player controller)
     {
         var revealed = new List<ICard>(MaxTutorPicks);
-        var revealedNames = new HashSet<string>(StringComparer.Ordinal);
+        var revealedNames = new List<ObjectNames>(MaxTutorPicks);
 
         for (var i = 0; i < MaxTutorPicks; i++)
         {
             var libSnapshot = controller.Zones.Library.GetCards()
-                .Where(c => !revealedNames.Contains(c.Name))
+                .Where(c =>
+                {
+                    var names = CardNames.Current(c);
+                    return !revealed.Contains(c) && !revealedNames.Any(names.Shares);
+                })
                 .ToList();
             if (libSnapshot.Count == 0) break;
 
@@ -192,7 +196,7 @@ public static class GiftsUngivenFactory
             if (pick == null) break; // CR 701.19a — caster may decline.
 
             revealed.Add(pick);
-            revealedNames.Add(pick.Name);
+            revealedNames.Add(CardNames.Current(pick));
         }
         return revealed;
     }

@@ -194,7 +194,6 @@ public sealed class CharacteristicSetGuardTests
     {
         { "any", ObjectFilter.Any, (int)(CharacteristicSet.None) },
         { "card type", Creatures, (int)(CharacteristicSet.Types) },
-        { "named", ObjectFilter.Named("Probe"), (int)CharacteristicSet.Name },
         { "chosen creature type", ObjectFilter.OfChosenCreatureType, (int)CharacteristicSet.Subtypes },
         { "subtype", ObjectFilter.Is(CardSubtype.Elf), (int)(CharacteristicSet.Subtypes) },
         { "supertype", ObjectFilter.Is(CardSupertype.Legendary), (int)(CharacteristicSet.Supertypes) },
@@ -213,12 +212,16 @@ public sealed class CharacteristicSetGuardTests
         { "attacking alone", new ObjectFilter.IsAttackingAlone(), (int)CharacteristicSet.None },
         { "blocking the source", new ObjectFilter.BlocksSource(), (int)CharacteristicSet.None },
         { "commander", new ObjectFilter.IsCommander(), (int)CharacteristicSet.None },
-        { "enchanted", new ObjectFilter.IsEnchanted(), (int)CharacteristicSet.Subtypes },
+        { "enchanted", ObjectFilter.Enchanted, (int)CharacteristicSet.Subtypes },
         { "during your turn", ObjectFilter.DuringYourTurn, (int)(CharacteristicSet.None) },
         { "you own", ObjectFilter.OwnedByYou, (int)(CharacteristicSet.None) },
         { "you have cast no spell this turn", ObjectFilter.YouHaveCastNoSpellThisTurn, (int)(CharacteristicSet.None) },
         { "counters on the source", ObjectFilter.SourceHasCounters(CounterType.Level, 2, 4), (int)(CharacteristicSet.None) },
         { "blocking", new ObjectFilter.Blocking(), (int)CharacteristicSet.None },
+        { "blocked", ObjectFilter.Blocked, (int)CharacteristicSet.None },
+        { "named", ObjectFilter.Named("Source"), (int)CharacteristicSet.Name },
+        { "has the source's name", ObjectFilter.SharesNameWithSource, (int)CharacteristicSet.Name },
+        { "has something attached", ObjectFilter.HasAttached(Creatures), (int)CharacteristicSet.Types },
         { "exact power and toughness", new ObjectFilter.ExactPt(2, 2), (int)(CharacteristicSet.Types | PowerAndToughness) },
         { "power at least", ObjectFilter.PowerAtLeast(3), (int)(CharacteristicSet.Power | CharacteristicSet.Types) },
         { "power at most", ObjectFilter.PowerAtMost(2), (int)(CharacteristicSet.Power | CharacteristicSet.Types) },
@@ -240,7 +243,7 @@ public sealed class CharacteristicSetGuardTests
         var selector = (ViewSelector)Selector.Permanents(filter);
         selector.Reads.Should().Be(expected, "a selector over a zone reads what its filter reads");
         string Select(EffectScope scope) => string.Join(",", selector.Select(scope));
-        var observed = Read(Select, probeIsAttachment: filter is ObjectFilter.IsEnchanted);
+        var observed = Read(Select, probeIsAttachment: filter is ObjectFilter.WithAttached);
         // At strength 2, changing only the type cannot reveal a threshold of 3.
         // Test the boundary too, so a noncreature with a retained P/T row is distinguishable.
         if (filter is ObjectFilter.PowerCompared power) observed |= Read(Select, power.Value);
@@ -346,7 +349,7 @@ public sealed class CharacteristicSetGuardTests
     {
         var b = new LayerBoard();
         var source = b.Add(b.Alice, Permanent("Source", CardType.Enchantment));
-        var probe = b.Add(b.Alice, Permanent("Probe", CardType.Artifact));
+        var probe = b.Add(b.Alice, Permanent("Source", CardType.Artifact));
         if (probeIsAttachment) b.Attach(probe, source);
         else b.Attach(source, probe);
         b.Change(source, obj => obj with { ChosenCreatureType = CardSubtype.Elf });

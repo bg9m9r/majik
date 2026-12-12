@@ -75,7 +75,6 @@ public static class CardNameChoice
             // its controller. Its name is not a card the chooser has seen.
             if (card is Card k && !k.MayLookAtFaceDownExile(chooser)) return;
             if (card is Permanent { IsFaceDown: true }) return;
-            if (nonlandOnly && CurrentTypes.HasType(card, Majik.Core.Cards.Types.CardType.Land)) return;
             var mv = SafeManaValue(card);
             // CR 709.4a — a split card is suggested as each of its two names.
             foreach (var name in Majik.Core.Cards.CardNames.Of(card))

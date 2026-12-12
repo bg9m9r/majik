@@ -2507,15 +2507,7 @@ public static class CardDefRuntime
             if (target.Zone != ZoneType.Battlefield) return false;
             if (!TargetFilters.Matches(filter, target)) return false;
             if (excludeSelf && ReferenceEquals(target, card)) return false;
-            // CR 109.5 — "not named [self]" (Detention Sphere). The same-name
-            // sweep must never be seeded by a copy of the source itself, so the
-            // target is excluded by NAME (not just reference) — a second copy of
-            // Detention Sphere on the battlefield is an illegal target too.
-            if (sameNameGroup
-                && string.Equals(target.Name, card.Name, StringComparison.Ordinal))
-            {
-                return false;
-            }
+            if (def.ExcludedName is { } name && CardNames.Has(target, name)) return false;
             if (opponentOnly)
             {
                 // CR 109.5 — "an opponent controls": opponent of the resolving ability's controller.
@@ -2626,8 +2618,7 @@ public static class CardDefRuntime
                 // don't disturb enumeration (mirrors the Echoing Truth /
                 // Maelstrom Pulse snapshot pattern). The collateral cards are
                 // not separately targeted (the spell has one target).
-                var targetName = target.Name;
-                var toExile = CollectSameNamePermanents(ctx, card, YouOf(ctx, card, controller), target, targetName);
+                var toExile = CollectSameNamePermanents(ctx, card, YouOf(ctx, card, controller), target);
                 var leaving = toExile.Where(perm => perm.Zone == ZoneType.Battlefield && perm.Owner != null).ToList<ICard>();
                 await Fx.MoveToExileAsync(leaving, ctx).ConfigureAwait(false);
                 foreach (var perm in leaving) ctx.RecordExiledWith(source, perm);
@@ -2803,7 +2794,7 @@ public static class CardDefRuntime
 
     /// <summary>
     /// CR 201.2 — gather the chosen target plus every other battlefield
-    /// permanent whose name matches <paramref name="targetName"/>, across every
+    /// permanent that shares a name with the target, across every
     /// player's battlefield, controller-agnostic. Prefers the live
     /// <see cref="Majik.Core.Game.GameContext.AllPlayers"/> set when the
     /// resolution context carries a game; otherwise falls back to the
@@ -2812,7 +2803,7 @@ public static class CardDefRuntime
     /// </summary>
     private static IReadOnlyList<Permanent> CollectSameNamePermanents(
         Majik.Core.Abilities.ResolutionContext ctx,
-        ICard source, Player controller, Permanent target, string targetName)
+        ICard source, Player controller, Permanent target)
     {
         var players = new List<Player>();
         void Add(Player? p)
@@ -2832,10 +2823,11 @@ public static class CardDefRuntime
             Add(target.Controller);
         }
 
+        var names = CardNames.Current(target);
         return players
             .SelectMany(p => p.Zones.Battlefield.GetCards())
             .OfType<Permanent>()
-            .Where(perm => string.Equals(perm.Name, targetName, StringComparison.Ordinal))
+            .Where(perm => ReferenceEquals(perm, target) || CardNames.Current(perm).Shares(names))
             .ToList();
     }
 

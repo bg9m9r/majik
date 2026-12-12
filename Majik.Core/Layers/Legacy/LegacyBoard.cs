@@ -205,6 +205,7 @@ internal static class LegacyBoard
         {
             ActivePlayer = layers.ActivePlayer?.Ref,
             CreatureTypes = EveryCreatureType.Value,
+            DepartedNames = game.Memory.DepartedNames(),
         };
         return new LegacyCapture(board, created, opaque);
     }
@@ -242,7 +243,7 @@ internal static class LegacyBoard
             ? new CreatureCharacteristics { Power = row.Power ?? 0, Toughness = row.Toughness ?? 0 }
             : null;
         var chars = creature ?? new PermanentCharacteristics();
-        chars.Name = row.Name;
+        chars.Names = row.Names;
         chars.ManaCost = row.ManaCost;
         foreach (var type in row.Types) chars.Types.Add(type);
         foreach (var subtype in row.Subtypes) chars.Subtypes.Add(subtype);
@@ -259,7 +260,7 @@ internal static class LegacyBoard
 
         return row with
         {
-            Name = chars.Name,
+            Names = chars.Names,
             ManaCost = chars.ManaCost,
             Types = row.Types.SetEquals(chars.Types) ? row.Types : chars.Types.ToImmutableHashSet(),
             Subtypes = row.Subtypes.SetEquals(chars.Subtypes) ? row.Subtypes : chars.Subtypes.ToImmutableHashSet(),
@@ -367,7 +368,7 @@ internal static class LegacyBoard
                 // values are the ones every other read of it uses.
                 return new Captured(card, zone, owner, new ObjectCharacteristics
                 {
-                    Name = card.Name,
+                    Names = CardNames.Printed(card),
                     ManaCost = card.ManaCost,
                     Colors = CardColors.GetColors(card).ToImmutableHashSet(),
                     Types = CurrentTypes.Types(card).ToImmutableHashSet(),
@@ -387,7 +388,7 @@ internal static class LegacyBoard
             var printedNumbers = permanent.PrintedPowerToughness;
             var captured = new Captured(card, zone, owner, new ObjectCharacteristics
             {
-                Name = enteringFace?.Name ?? seed.Name,
+                Names = enteringFace?.Names ?? seed.Names,
                 ManaCost = enteringFace?.ManaCost ?? seed.ManaCost,
                 Colors = enteringFace?.Colors ?? seed.Colors.ToImmutableHashSet(),
                 Types = enteringFace?.Types ?? seed.Types.ToImmutableHashSet(),
@@ -440,6 +441,7 @@ internal static class LegacyBoard
                 AttackingAlone = attacking && combat!.IsAttackingAlone(permanent!),
                 BlockedAttackers = blocking ? [.. combat!.AttackerRefsBlockedBy(permanent!)] : [],
                 Commander = (Card.Controller ?? Card.Owner)?.Game?.Commanders.IsCommander(Card) == true,
+                Blocked = onBattlefield && Entry is null && permanent!.IsBlocked(),
                 FaceDown = onBattlefield && permanent!.IsFaceDown,
             };
         }

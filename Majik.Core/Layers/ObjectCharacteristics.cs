@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
@@ -48,7 +49,8 @@ public sealed record ObjectCharacteristics
     /// colourless, no abilities, no power or toughness.</summary>
     public static ObjectCharacteristics Blank { get; } = new();
 
-    public string Name { get; init; } = string.Empty;
+    internal ObjectNames Names { get; init; }
+    public string Name { get => Names.Display; init => Names = new(value); }
 
     /// <summary>The mana cost as printed ("{1}{G}"); mana value is derived from
     /// it (CR 202.3).</summary>
@@ -118,7 +120,7 @@ public sealed record ObjectCharacteristics
     {
         if (ReferenceEquals(this, other)) return true;
         return Power == other.Power && Toughness == other.Toughness && Controller == other.Controller
-            && string.Equals(Name, other.Name, StringComparison.Ordinal)
+            && Names.SameAs(other.Names)
             && string.Equals(ManaCost, other.ManaCost, StringComparison.Ordinal)
             && SameSet(Types, other.Types) && SameSet(Subtypes, other.Subtypes)
             && SameSet(Supertypes, other.Supertypes) && SameSet(Colors, other.Colors)

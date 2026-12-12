@@ -42,10 +42,14 @@ public sealed class PtEffectsAsDataTests
         ObjectFilter.Tapped,
         ObjectFilter.Attacking,
         new ObjectFilter.Blocking(),
+        ObjectFilter.Blocked,
+        ObjectFilter.Named("Goblin"),
+        ObjectFilter.SharesNameWithSource,
+        ObjectFilter.HasAttached(ObjectFilter.Is(CardType.Artifact)),
         new ObjectFilter.IsAttackingAlone(),
         new ObjectFilter.BlocksSource(),
         new ObjectFilter.IsCommander(),
-        new ObjectFilter.IsEnchanted(),
+        ObjectFilter.Enchanted,
         new ObjectFilter.ExactPt(2, 2),
         ObjectFilter.DuringYourTurn,
         ObjectFilter.YouHaveCastNoSpellThisTurn,
@@ -101,6 +105,7 @@ public sealed class PtEffectsAsDataTests
         game.Place(game.Alice, Creature("Dead", CardSubtype.Elf), ZoneType.Graveyard);
         game.SetTurn(game.Alice);
         other.Tap();
+        game.Place(game.Bob, new Artifact("Blade", "{2}"));
         LiveAttack.Declare(game.Alice, game.Bob, elf);
         LiveAttack.Block(theirs, elf);
 
@@ -123,6 +128,77 @@ public sealed class PtEffectsAsDataTests
             foreach (var quantity in Quantities)
                 LiveDefinition.Evaluate(quantity, live)
                     .Should().Be(quantity.Evaluate(data, bearer.Ref), quantity.ToString());
+        }
+    }
+
+    [Theory]
+    [InlineData("Wear // Tear", ZoneType.Hand, "Wear", "Tear")]
+    [InlineData("Bottomless Pool // Locker Room", ZoneType.Battlefield, "Bottomless Pool", "Locker Room")]
+    [InlineData("Island // Island", ZoneType.Hand, "Island", "Island")]
+    public void BothEvaluatorsMatchTheActiveNamesOfAnObject_CR201_2a_CR709(
+        string display, ZoneType zone, string first, string second)
+    {
+        using var game = new TestGame();
+        var card = (Card)game.Place(game.Alice, display, zone);
+        if (zone == ZoneType.Battlefield && card is Permanent room)
+        {
+            room.SetDoor(0, true);
+            room.SetDoor(1, true);
+        }
+        var source = game.Place(game.Alice, new Artifact(second, "{2}"));
+        using var scope = game.Game.EnterScope();
+
+        Check(ObjectFilter.Named(first), true);
+        Check(ObjectFilter.Named(second), true);
+        Check(ObjectFilter.SharesNameWithSource, true);
+        Check(ObjectFilter.Named(display), false);
+
+        if (zone == ZoneType.Battlefield && card is Permanent locking)
+        {
+            locking.SetDoor(1, false);
+            Check(ObjectFilter.Named(first), true);
+            Check(ObjectFilter.Named(second), false);
+            Check(ObjectFilter.SharesNameWithSource, false);
+            locking.MarkFaceDown();
+            Check(ObjectFilter.Named(first), false);
+        }
+
+        void Check(ObjectFilter filter, bool expected)
+        {
+            var live = new LiveScope(source, game.Alice, game.Services.Effects);
+            LiveDefinition.Matches(filter, live, card).Should().Be(expected);
+            var capture = LegacyBoard.Capture(game.Game);
+            var view = capture.Compute();
+            var data = new EffectScope(view, source.Ref, game.Alice.Ref);
+            filter.Matches(data, capture.Board.Find(card.Ref)!, view[card.Ref]).Should().Be(expected);
+        }
+    }
+
+    [Fact]
+    public void ADepartedRoomKeepsOnlyTheNamesItLastHad_CR608_2h()
+    {
+        using var game = new TestGame();
+        using var scope = game.Game.EnterScope();
+        var room = (Permanent)game.Place(game.Alice, "Bottomless Pool // Locker Room");
+        var copy = game.Place(game.Alice, new Artifact("Copy", "{2}"));
+        var locker = game.Place(game.Alice, new Artifact("Locker Room", "{2}"));
+        var pool = game.Place(game.Alice, new Artifact("Bottomless Pool", "{2}"));
+        room.SetDoor(0, true);
+        CopyEffects.RegisterCopy(game.Services.Effects, copy, room);
+        copy.SetDoor(1, true);
+        var departed = copy.Ref;
+        game.Services.Zones.MoveCard(copy, ZoneType.Battlefield, ZoneType.Graveyard, game.Alice);
+        var known = game.Game.Memory.Of(departed)!;
+
+        var live = new LiveScope(copy, game.Alice, game.Services.Effects, AttachmentState: known.Status, SourceHasLeft: true) { LastNames = known.Names };
+        var capture = LegacyBoard.Capture(game.Game);
+        var view = capture.Compute();
+        var data = new EffectScope(view, departed, game.Alice.Ref);
+        var filter = ObjectFilter.SharesNameWithSource;
+        foreach (var (card, expected) in new[] { (locker, true), (pool, false) })
+        {
+            LiveDefinition.Matches(filter, live, card).Should().Be(expected);
+            filter.Matches(data, capture.Board.Find(card.Ref)!, view[card.Ref]).Should().Be(expected);
         }
     }
 

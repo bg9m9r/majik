@@ -27,9 +27,7 @@ namespace Majik.Core.CardData.Factories;
 ///   flashback (<see cref="Card.GrantRuntimeFlashback"/>) to every instant
 ///   or sorcery card found, stamped with each card's own printed mana cost
 ///   (CR 702.34 — "The flashback costs are equal to their mana costs").
-///   Past in Flames itself is skipped — it just moved to the graveyard
-///   when it resolved, but its own flashback grant comes from its printed
-///   Flashback {4}{R} keyword, not from this self-referential grant.
+///   The resolving spell is still on the stack during this instruction (CR 608.2m).
 /// - EOT cleanup: when an <see cref="IEventBus"/> is supplied, a one-shot
 ///   <see cref="StepStartedEvent"/> handler clears every grant stamped by
 ///   this resolution on the first <see cref="StepStateType.Cleanup"/>
@@ -58,13 +56,6 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="RuntimeFlashbackAltCostProbe"/> on the bot side reads
 ///   <see cref="Card.RuntimeFlashbackCost"/> at decision time, so no extra
 ///   probe wiring per-grant is needed.
-/// - <b>Stack-zone vs. graveyard-zone race</b>: Past in Flames moves to
-///   the graveyard during resolution (CR 608.2f); the resolve effect
-///   intentionally filters by current zone at the moment of execution.
-///   When the body of the effect runs the card has typically been moved
-///   to graveyard already — we skip self to avoid stamping a flashback
-///   grant on Past in Flames itself (its printed Flashback {4}{R} is the
-///   authoritative cost).
 /// </summary>
 [CardName("Past in Flames")]
 public static class PastInFlamesFactory
@@ -97,8 +88,7 @@ public static class PastInFlamesFactory
     /// </summary>
     /// <param name="controller">The resolving controller — only THEIR
     /// graveyard is scanned (CR 702.34 — "your graveyard"). Past in Flames
-    /// itself is skipped to avoid overwriting its printed Flashback {4}{R}
-    /// cost with the {3}{R} printed mana cost.</param>
+    /// already in the graveyard also gains this cost (CR 702.34).</param>
     /// <param name="eventBus">Optional event bus; when supplied a one-shot
     /// <see cref="StepStartedEvent"/> subscription clears every grant
     /// stamped by this resolution on the first
@@ -129,12 +119,6 @@ public static class PastInFlamesFactory
                         // instant/sorcery cards gain flashback per the
                         // printed effect.
                         if (!target.HasType(CardType.Instant) && !target.HasType(CardType.Sorcery)) continue;
-                        // Skip Past in Flames itself. Past in Flames has
-                        // printed Flashback {4}{R}; the resolve effect's
-                        // {3}{R} mana cost is NOT the authoritative
-                        // flashback cost. Self-stamp would overwrite the
-                        // correct printed cost with the wrong one.
-                        if (target.Name == CardName) continue;
                         target.GrantRuntimeFlashback(target.ManaCostValue);
                         granted.Add(target);
                     }

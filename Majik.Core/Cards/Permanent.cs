@@ -125,21 +125,13 @@ public class Permanent : Card
     }
 
     /// <summary>
-    /// CR 707.2 / CR 613.2 (Layer 1) — this permanent's <em>effective</em> name
-    /// after the copy-effect pass. When <see cref="ActiveEffects"/> is set this
-    /// consults the layer system (so a clone of a permanent named X reports
-    /// "X" via an active
-    /// <see cref="Majik.Core.Effects.CopyEffects"/>); when null it
-    /// falls back to the printed <see cref="Card.Name"/>. Same-name matching
-    /// ("another permanent named X", Izzet Staticaster) reads through this so a
-    /// clone counts. Mirrors <see cref="GetEffectiveColors"/> /
-    /// <see cref="GetEffectiveSupertypes"/>.
+    /// The current name of this object after copy and text effects (Rules 613.1a, 613.1c).
     /// </summary>
     public string GetEffectiveName()
     {
         if (ActiveEffects == null)
         {
-            return IsFaceDown ? string.Empty : Name; // CR 708.2a
+            return CardNames.Printed(this).Display;
         }
         return ActiveEffects.EffectiveName(this);
     }
@@ -618,7 +610,7 @@ public class Permanent : Card
         State.IsTapped = true;
         // CR 613 — tap state gates some continuous effects (Paradise Druid's
         // "hexproof as long as untapped", vehicles, etc.); invalidate.
-        ActiveEffects?.BumpGeneration();
+        ActiveEffects?.BumpGeneration(Effects.GrantMutation.Tapped);
 
         // CR 701.21 — announce the tap so "whenever you tap a creature …"
         // triggers (Solitary Sanctuary) can observe it. Best-effort: the bus
@@ -640,7 +632,7 @@ public class Permanent : Card
     {
         if (State.IsTapped) return;
         State.IsTapped = true;
-        ActiveEffects?.BumpGeneration();
+        ActiveEffects?.BumpGeneration(Effects.GrantMutation.Tapped);
     }
 
     /// <summary>
@@ -705,6 +697,7 @@ public class Permanent : Card
         var gone = was ?? new PermanentState(this);
         gone.Power = power;
         gone.Toughness = toughness;
+        gone.Counters.InvalidateCharacteristics = null;
         gone.Counters.OnMutated = null;
         _hasBeenOnTheBattlefield = true;
         // CR 301.5c, 303.4 — no attachment in either direction; state-based
@@ -750,12 +743,12 @@ public class Permanent : Card
 
     /// <summary>What a permanent was on the pre-event battlefield (CR 603.10a, 608.2h).</summary>
     internal readonly record struct Departure(
-        (int? Power, int? Toughness) Body, Effects.CopyEffects.Snapshot Copiable);
+        (int? Power, int? Toughness) Body, Effects.CopyEffects.Snapshot Copiable, ObjectNames Names);
 
     private Departure? _heldAsItLeaves;
 
     private Departure ReadDeparture() =>
-        new(CurrentCreatureBody(), Effects.CopyEffects.CopiableValuesOf(this));
+        new(CurrentCreatureBody(), Effects.CopyEffects.CopiableValuesOf(this), CardNames.Current(this));
 
     // Rules 603.10a, 608.2h: all members of a simultaneous move see the same pre-event battlefield.
     internal void HoldAsItLeaves() => _heldAsItLeaves = ReadDeparture();
@@ -785,7 +778,7 @@ public class Permanent : Card
     {
         if (State.IsTapped) return;
         State.IsTapped = true;
-        ActiveEffects?.BumpGeneration();
+        ActiveEffects?.BumpGeneration(Effects.GrantMutation.Tapped);
     }
 
     /// <summary>
@@ -797,7 +790,7 @@ public class Permanent : Card
     {
         if (!State.IsTapped) return;
         State.IsTapped = false;
-        ActiveEffects?.BumpGeneration();
+        ActiveEffects?.BumpGeneration(Effects.GrantMutation.Tapped);
     }
 
     /// <summary>
@@ -815,7 +808,7 @@ public class Permanent : Card
 
         State.IsTapped = false;
         // CR 613 — see Tap(): tap state gates some continuous effects.
-        ActiveEffects?.BumpGeneration();
+        ActiveEffects?.BumpGeneration(Effects.GrantMutation.Tapped);
         Majik.Core.Events.EventBusRegistry.Get(Controller)
             ?.Publish(new Majik.Core.Domain.DomainEvents.PermanentUntappedEvent(this));
     }

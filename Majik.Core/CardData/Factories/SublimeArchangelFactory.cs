@@ -158,7 +158,7 @@ public static class SublimeArchangelFactory
             card,
             ObjectFilter.Other & ObjectFilter.Is(CardType.Creature) & ObjectFilter.YouControl,
             GrantedAbility.Triggered("Exalted", member =>
-                BuildExaltedTrigger((Creature)member, source.Controller!, attackingCreaturesSource)),
+                BuildExaltedTrigger(member, member.Controller!, attackingCreaturesSource)),
             candidates: () => ControllerCreatures(source),
             triggers: triggers));
 
@@ -168,7 +168,7 @@ public static class SublimeArchangelFactory
     /// <summary>CR 702.83a/b — one instance of exalted bound to
     /// <paramref name="source"/>, from the one shared builder (#4218).</summary>
     private static TriggeredAbility BuildExaltedTrigger(
-        Creature source,
+        Permanent source,
         Player controller,
         Func<IReadOnlyList<Permanent>>? attackingCreaturesSource) =>
         Exalted.Build(source, controller, attackingCreaturesSource);

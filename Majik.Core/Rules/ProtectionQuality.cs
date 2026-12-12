@@ -107,8 +107,15 @@ public abstract record ProtectionQuality
     /// <summary>From a card name ("the chosen card name").</summary>
     public sealed record Named(string Name) : ProtectionQuality
     {
-        public override bool Matches(object source) =>
-            source is Entering { Copy: { } copy } ? copy.Values.Name.Length > 0 && copy.Values.Name == Name : Characteristics.Card(source) is { } c && CardNames.Has(c, Name);
+        public override bool Matches(object source)
+        {
+            if (source is Entering { Copy: { } copy }) return copy.Values.Names.Has(Name);
+            var card = Characteristics.Card(Stack.StackEntry.Unwrap(source));
+            if (card is Card concrete && Stack.StackEntry.SourceObjectOf(source) is { } reference
+                && ObjectViews.Of(concrete, reference) is ObjectSnapshot departed)
+                return departed.Names.Has(Name);
+            return card is not null && CardNames.Has(card, Name);
+        }
     }
 
     /// <summary>From spells only (the object must be a spell on the stack), with

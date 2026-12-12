@@ -44,6 +44,9 @@ public sealed class BoardState
     /// creature and not kindred cannot have (CR 205.3d).</summary>
     public required ImmutableHashSet<CardSubtype> CreatureTypes { get; init; }
 
+    // Rule 608.2h. Copy the last known names into the view as data.
+    internal IReadOnlyDictionary<ObjectRef, ObjectNames>? DepartedNames { get; init; }
+
     /// <summary>The object <paramref name="reference"/> names, or null: an
     /// object that changed zones is a new object (CR 400.7) and is not found
     /// under its old reference.</summary>
@@ -128,6 +131,9 @@ public sealed record BoardObject(
     public ImmutableArray<ObjectRef> BlockedAttackers { get; init; } = [];
     /// <summary>CR 903.3 — the card this object represents was designated as a commander.</summary>
     public bool Commander { get; init; }
+
+    /// <summary>CR 509.1h — it is a blocked creature.</summary>
+    public bool Blocked { get; init; }
 
     /// <summary>CR 613.2b — face down on the battlefield: no copy effect shows through.</summary>
     public bool FaceDown { get; init; }

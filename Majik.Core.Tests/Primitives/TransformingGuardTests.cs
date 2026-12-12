@@ -91,8 +91,10 @@ public sealed class TransformingGuardTests
                 if (target.DeclaringType == typeof(FrameBuildContext)
                     && target.Name is nameof(FrameBuildContext.Add) or nameof(FrameBuildContext.Replace)
                         or nameof(FrameBuildContext.WhileOnBattlefield) or nameof(FrameBuildContext.AddPrintedActivation)) continue;
-                // These queries can reconcile the ability objects of an already-registered
-                // layer-six grant. They cannot register a frame's continuous effect.
+                // A characteristic mutation reconciles abilities from effects already
+                // registered with the service. The frame supplies no new registration here.
+                if (target.DeclaringType == typeof(ContinuousEffectsService)
+                    && target.Name == nameof(ContinuousEffectsService.SyncAbilityGrants)) continue;
                 if (target.DeclaringType == typeof(ContinuousEffectsService)
                     && target.Name == nameof(ContinuousEffectsService.SyncSelfAbilityGrants)) continue;
                 if (target.DeclaringType == typeof(Majik.Core.Combat.CombatAbilities)
