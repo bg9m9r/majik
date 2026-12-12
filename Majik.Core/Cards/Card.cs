@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards.Types;
+using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
@@ -382,7 +383,11 @@ public partial class Card : ICard
         }
         // CR 613 — control-scoped lords/anthems ("creatures you control")
         // re-evaluate when control changes; invalidate the shared cache.
-        if (this is Permanent p) p.ActiveEffects?.BumpGeneration();
+        if (this is Permanent { ActiveEffects: { } effects } p)
+        {
+            effects.BumpGeneration();
+            if (!ReferenceEquals(previous, controller)) effects.SyncSelfAbilityGrants(p);
+        }
     }
 
     /// <summary>
@@ -671,6 +676,11 @@ public partial class Card : ICard
 
     internal void NotifyZoneChange(ZoneType from, ZoneType to)
     {
+        if (_selfGrants is { Count: > 0 } && this is Permanent permanent && SelfGrantService(permanent) is { } effects)
+        {
+            foreach (var grant in _selfGrants) effects.UpdateSelfGrant(permanent, grant);
+            effects.SyncSelfAbilityGrants(permanent);
+        }
         _battlefieldRegistrations?.OnZoneChanged(from, to, BattlefieldFaceOrdinal);
         ZoneChanged?.Invoke(from, to);
     }
@@ -2809,8 +2819,13 @@ public partial class Card : ICard
         get
         {
             if (_pendingBehaviour is not null) MaterializeBehaviour();
-            var loss = (this as Permanent)?.CurrentAbilityLoss();
-            return loss is null ? AbilitiesOnUpFace : AbilitiesLeftBy(loss);
+            var permanent = this as Permanent;
+            if (permanent?.ActiveEffects is { } effects) effects.SyncSelfAbilityGrants(permanent);
+            var loss = permanent?.CurrentAbilityLoss();
+            var abilities = loss is null ? AbilitiesOnUpFace : AbilitiesLeftBy(loss);
+            return permanent?.ActiveEffects is { } layers
+                ? layers.ApplySelfGrantedKeywordChanges(permanent, abilities)
+                : abilities;
         }
     }
 
@@ -2834,6 +2849,11 @@ public partial class Card : ICard
 
         if (_pendingBehaviour is not null) MaterializeBehaviour();
         _abilities.Add(ability);
+        if (ability is ConditionalSelfGrant grant && this is Permanent bearer)
+        {
+            (_selfGrants ??= []).Add(grant);
+            SelfGrantService(bearer)?.UpdateSelfGrant(bearer, grant);
+        }
         // CR 613 — the layer pipeline seeds chars.Keywords from this card's
         // KeywordAbility markers, and Layer-6 ability grants attach markers
         // here as a side effect of Compute. Invalidate so the next Compute
@@ -2856,6 +2876,11 @@ public partial class Card : ICard
 
         if (_pendingBehaviour is not null) MaterializeBehaviour();
         var removed = _abilities.Remove(ability);
+        if (removed && ability is ConditionalSelfGrant grant && this is Permanent bearer)
+        {
+            _selfGrants?.Remove(grant);
+            SelfGrantService(bearer)?.UpdateSelfGrant(bearer, grant, removing: true);
+        }
         // CR 613 — see AddAbility: revoking a granted marker must re-seed.
         if (removed && this is Permanent p) p.ActiveEffects?.BumpGeneration();
         return removed;

@@ -104,10 +104,16 @@ public class TriggerManager
 
     public int PendingCount => _pending.Count;
 
-    /// <summary>The Siege defeat abilities of <paramref name="source"/> still waiting for the
-    /// stack, for a copy of its game.</summary>
-    internal void CarryWaitingDefeatsFrom(TriggerManager source, Func<TriggeredAbility, TriggeredAbility> rebind) =>
-        _pending.AddRange(source._pending.Where(Services.SiegeDefeat.Is).Select(waiting => rebind((TriggeredAbility)waiting)));
+    /// <summary>Carry supported firings in their original order, without firing again.</summary>
+    internal void CarryWaitingTriggersFrom(TriggerManager source, Func<TriggeredAbility, TriggeredAbility> rebind)
+    {
+        // CR 113.7a, 603.3 — a queued firing is independent of the grant that
+        // produced it. Rebind the firing itself, even if its source has lost the ability.
+        foreach (var waiting in source._pending)
+            if (waiting is TriggeredAbility firing
+                && (firing.Condition is ICopiableRulesTrigger || firing.GrantedByConditionalSelfGrant))
+                _pending.Add(rebind(firing));
+    }
 
     // CR 704.5v, 714.4. Pending firings count before they are placed on the stack.
     internal bool HasUnresolvedAbility(ObjectRef source, Func<TriggeredAbility, bool>? filter = null)
@@ -130,6 +136,7 @@ public class TriggerManager
             var at = _pending.FindLastIndex(t => ReferenceEquals(t, firings[i]));
             if (at < 0) continue;
             _pending.RemoveAt(at);
+            if (firings[i].Condition is IRecordsTriggerFiring record) record.Withdrawn(firings[i]);
             (firings[i] as TriggeredAbility)?.ForgetLatestFiring();
         }
     }
@@ -181,9 +188,12 @@ public class TriggerManager
         return false;
     }
 
+    internal Effects.ContinuousEffectsService? Layers { get; init; }
+
     /// <summary>Rebuild the cached snapshot if a mutator marked it dirty since the last capture.</summary>
     private ITriggeredAbility[] AbilitiesSnapshot()
     {
+        Layers?.SyncConditionalTriggers(this);
         if (_abilitiesDirty)
         {
             _abilitiesSnapshot = _abilities.Count == 0
@@ -282,6 +292,7 @@ public class TriggerManager
             throw new InvalidOperationException("A triggered mana ability cannot use the stack (CR 605.4a).");
         (ability as TriggeredAbility)?.NoteSourceWhenTriggered(waitsForTheStack: true, source);
         _pending.Add(ability);
+        if (ability.Condition is IRecordsTriggerFiring record) record.Queued(ability);
     }
 
     /// <summary>

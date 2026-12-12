@@ -32,7 +32,7 @@ public class ObjectStateClassificationTests
     private static readonly string[] TheCard =
     [
         "Card.InstanceId", "Card.PrintedBuild", "Card._legacyPrint", "Card.Owner", "Card._controller", "Card.PrintedName",
-        "Card._abilities", "Card._abilitiesView", "Card._nextTriggerSlot", "Card._frontFaceAbilities", "Card._backFaceAbilities", "Card._sectionAbilities",
+        "Card._abilities", "Card._abilitiesView", "Card._nextTriggerSlot", "Card._frontFaceAbilities", "Card._backFaceAbilities", "Card._sectionAbilities", "Card._selfGrants",
         "Card._backFaceLoyaltyAbilities", "Card._pendingBehaviour", "Card._battlefieldRegistrations",
         "Card._cardTypes", "Card._cardTypesView", "Card._supertypes", "Card._supertypesView",
         "Card._subtypes", "Card._subtypesView", "Card._offBattlefieldTypes", "Card._offBattlefieldSubtypes",

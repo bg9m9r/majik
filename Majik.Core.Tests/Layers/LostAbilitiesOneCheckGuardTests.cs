@@ -28,6 +28,7 @@ public sealed class LostAbilitiesOneCheckGuardTests
         ("HasLostTheAbilitiesItsTypesGive", ["Permanent.cs", "SiegeDefeat.cs"]),
         // The lists that leave nothing out: for copying, building and registering, never for the rules.
         ("AbilitiesOnUpFace", ["Card.cs", "Card.TransformedFace.cs", "ContinuousEffectsService.cs", "CopyEffects.cs"]),
+        ("CopiableAbilitiesOnUpFace", ["Card.TransformedFace.cs", "CopyEffects.cs", "PrintedCastOptions.cs"]),
         ("AbilitiesOfEveryFace", ["TriggerManager.cs", "CardImplementation.cs", "LegacyPermanentFaces.cs", "SagaBinder.cs",
             "Card.TransformedFace.cs", "Permanent.cs", "CopyGifts.cs", "DampingSphereCappedManaAbility.cs"]),
     ];
