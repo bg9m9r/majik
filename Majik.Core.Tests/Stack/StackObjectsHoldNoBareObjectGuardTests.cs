@@ -44,13 +44,6 @@ public class StackObjectsHoldNoBareObjectGuardTests
         ["Spell._effectsBuiltFor"] = "resolved targets of this resolution, compared only",
         // A stack entry as a target names the stack object itself.
         ["StackEntry.Object"] = "the stack object an entry is of",
-        // Known defects, each with its open issue. Both cards keep "any target"
-        // in a property only a test sets, so in a game the trigger chooses
-        // nothing and does nothing; the cards are refused (no done record).
-        // The fix declares the target as a TargetRequest, which makes it a
-        // HeldTarget, and removes the property and its row here.
-        ["BorosReckonerTrigger.RedirectTarget"] = "Majik-Gaming/majik#4072: target set by tests only",
-        ["ScreamingNemesisTrigger.RedirectTarget"] = "Majik-Gaming/majik#4072: target set by tests only",
     };
 
     private static bool CanCarryAnObject(Type type)

@@ -1,5 +1,15 @@
 using System.Text.RegularExpressions;
 using FluentAssertions;
+using Majik.Core.Abilities;
+using Majik.Core.CardData.Factories;
+using Majik.Core.Cards;
+using Majik.Core.Combat;
+using Majik.Core.Domain.DomainEvents;
+using Majik.Core.Effects;
+using Majik.Core.Events;
+using Majik.Core.Players.Agents;
+using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Abilities;
@@ -64,6 +74,99 @@ public sealed class TriggerTargetLegalityGuardTests
         var push = text.IndexOf("OntoTheStack.Put(_stack, ability, _eventBus);", start, StringComparison.Ordinal);
         var check = text.IndexOf("NoLegalChoice(ta.TargetRequests, legalCounts)", start, StringComparison.Ordinal);
         check.Should().BeGreaterThan(start, "the drain checks CR 603.3d").And.BeLessThan(push, "before the push");
+    }
+
+    [Theory]
+    [InlineData("Boros Reckoner", typeof(BorosReckonerTrigger), false)]
+    [InlineData("Boros Reckoner", typeof(BorosReckonerTrigger), true)]
+    [InlineData("Screaming Nemesis", typeof(ScreamingNemesisFactory.ScreamingNemesisTrigger), false)]
+    [InlineData("Screaming Nemesis", typeof(ScreamingNemesisFactory.ScreamingNemesisTrigger), true)]
+    public async Task LethalDamageFiringsRetainTheDeclaredRequest(string card, Type triggerType, bool copied)
+    {
+        using var game = new TestGame(carol: new());
+        var source = (Permanent)game.Place(game.Bob, card);
+        if (copied)
+        {
+            var firstCopy = (Permanent)game.Place(game.Bob, "Mutavault");
+            CopyEffects.RegisterCopy(game.Services.Effects, firstCopy, source);
+            var secondCopy = (Permanent)game.Place(game.Bob, "Mutavault");
+            CopyEffects.RegisterCopy(game.Services.Effects, secondCopy, firstCopy);
+            source = secondCopy;
+        }
+        var declaration = Assert.Single(source.Abilities.OfType<TriggeredAbility>());
+        var sourceObject = source.Ref;
+        var bolt = game.Place(game.Alice, "Lightning Bolt", ZoneType.Hand);
+        var firings = new List<(TriggeredAbility Ability, IReadOnlyList<IReadOnlyList<object>> Targets)>();
+        game.Services.EventBus.Subscribe<StackObjectAddedEvent>(e =>
+        {
+            if (e.StackObject is TriggeredAbility firing) firings.Add((firing, firing.ChosenTargets));
+        });
+        var damage = game.Record<DamageDealtEvent>();
+        game.AddMana(game.Alice, "{R}");
+        game.Script(game.Bob).QueueTargets([game.Carol]);
+
+        (await game.CastAsync(game.Alice, bolt, source)).Should().BeTrue();
+        await game.ResolveAsync();
+
+        var (firing, targets) = Assert.Single(firings);
+        Assert.IsType(triggerType, firing);
+        Assert.Equal(sourceObject, firing.SourceObject);
+        var request = Assert.Single(firing.TargetRequests);
+        Assert.Equal(Assert.Single(declaration.TargetRequests), request);
+        Assert.Equal(1, request.MinTargets);
+        Assert.Equal(1, request.MaxTargets);
+        Assert.Same(game.Carol, Assert.Single(Assert.Single(targets)));
+        Assert.Single(game.Script(game.Bob).TargetRequestsSeen);
+        Assert.Equal(ZoneType.Graveyard, source.Zone);
+        Assert.Equal(17, game.Carol.LifeTotal);
+        Assert.Single(damage, e => e.SourceCard == source && e.TargetPlayer == game.Carol && e.Amount == 3);
+    }
+
+    [Fact]
+    public async Task DamageToObliteratorMakesTheDamagingControllerSacrificeWithoutTargeting()
+    {
+        using var game = new TestGame(alice: new(Deck: ["Wastes"]), carol: new());
+        var source = (Permanent)game.Place(game.Bob, "Phyrexian Obliterator");
+        var attacker = (Permanent)game.Place(game.Alice, "Gurmag Angler");
+        for (var i = 0; i < 5; i++) game.Place(game.Alice, "Mountain");
+        var sacrifices = game.Record<PermanentSacrificedEvent>();
+        game.Script(game.Alice).QueueAttackers(new CombatPlan([new(attacker, game.Bob)]));
+        game.Script(game.Bob).QueueBlockers(new BlockPlan([new(source, attacker)]));
+
+        await game.RunTurnAsync(game.Alice);
+
+        Assert.Equal(ZoneType.Graveyard, source.Zone);
+        Assert.Equal(ZoneType.Graveyard, attacker.Zone);
+        Assert.Empty(game.Script(game.Bob).TargetRequestsSeen);
+        Assert.Empty(game.Script(game.Alice).TargetRequestsSeen);
+        Assert.Equal(5, sacrifices.Count);
+        Assert.All(sacrifices, e => Assert.Same(game.Alice, e.SacrificingPlayer));
+    }
+
+    [Fact]
+    public async Task ARequiredFiringWithNoLegalTargetsNeverGoesOnTheStack()
+    {
+        using var game = new TestGame(carol: new());
+        var source = game.Place(game.Bob, "Screaming Nemesis");
+        var bolt = game.Place(game.Alice, "Lightning Bolt", ZoneType.Hand);
+        var shroud = new PlayerShroudEffect(null, null, () => game.Players);
+        shroud.Attach();
+        try
+        {
+            game.AddMana(game.Alice, "{R}");
+            var stack = game.Record<StackObjectAddedEvent>();
+
+            (await game.CastAsync(game.Alice, bolt, source)).Should().BeTrue();
+            await game.ResolveAsync();
+
+            Assert.Equal(ZoneType.Graveyard, source.Zone);
+            Assert.Empty(game.Script(game.Bob).TargetRequestsSeen);
+            Assert.DoesNotContain(stack, e => e.StackObject is TriggeredAbility);
+        }
+        finally
+        {
+            shroud.Detach();
+        }
     }
 
     private static string CoreRoot()

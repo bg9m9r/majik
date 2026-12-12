@@ -103,15 +103,28 @@ public static class DamageFunnel
         bool alreadyFiltered = false,
         IEventBus? events = null,
         bool spell = false,
+        bool firstStrike = false) =>
+        DealWithResult(target, amount, source, combat, bus, alreadyFiltered, events, spell, firstStrike).Amount;
+
+    /// <summary>Deals damage and returns the recipient and amount after replacements (CR 120.4).</summary>
+    internal static (int Amount, object? Recipient) DealWithResult(
+        object target,
+        int amount,
+        object? source = null,
+        bool combat = false,
+        ReplacementBus? bus = null,
+        bool alreadyFiltered = false,
+        IEventBus? events = null,
+        bool spell = false,
         bool firstStrike = false)
     {
         ArgumentNullException.ThrowIfNull(target);
-        if (amount <= 0) return 0;
-        if (target is Player { HasLost: true }) return 0; // CR 800.4a — left the game
+        if (amount <= 0) return default;
+        if (target is Player { HasLost: true }) return default; // CR 800.4a — left the game
         // CR 120.1 / 400.7 — damage is dealt to permanents. A reference to one
         // that has left (Walking Ballista pinging itself, dead from paying the
         // cost) is to an object that no longer exists.
-        if (target is Permanent { HasLeftTheBattlefield: true }) return 0;
+        if (target is Permanent { HasLeftTheBattlefield: true }) return default;
 
         source ??= DamageSourceScope.SourceOf(DamageSourceScope.Current);
         var info = source is null ? null : DamageSourceInfo.Of(source);
@@ -128,7 +141,7 @@ public static class DamageFunnel
                 if (intent is not null)
                 {
                     var replaced = bus.Apply(intent);
-                    if (replaced is null || replaced.Amount <= 0) return 0;
+                    if (replaced is null || replaced.Amount <= 0) return default;
                     amount = replaced.Amount;
                     // A replacement may redirect the damage (CR 615.8, 616).
                     target = replaced.Target ?? target;
@@ -158,7 +171,7 @@ public static class DamageFunnel
         // CR 120.3a, 702.15b — then the life the damage took and gave, each its
         // own event (CR 119.9): what a reader of the log sees caused first.
         foreach (var change in lifeChanges) change.Player.AnnounceLifeChange(change);
-        return dealt;
+        return dealt > 0 ? (dealt, target) : default;
     }
 
     /// <summary>

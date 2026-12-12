@@ -431,7 +431,7 @@ rule	status	mechanism	owner
 120.3f	tested only		
 120.3g	not started		
 120.3h	proved in a game	DamageFunnel	
-120.4	tested only		
+120.4	proved in a game	DamageFunnel	
 120.4a	not started		
 120.4b	not started		
 120.4c	not started		
@@ -439,7 +439,7 @@ rule	status	mechanism	owner
 120.5	not started		
 120.6	proved in a game	Card; CardDefRuntime; LookTopNOneToHandRestToGraveyardEffectDef; ...	
 120.7	not started		
-120.8	implemented	DamageIncreaseReplacement	
+120.8	implemented	DamageIncreaseReplacement; Triggers	
 120.9	not started		
 120.10	cited elsewhere		
 121.1	proved in a game	Fx; OracleActivatedAbilityBinder; CardDefRuntime; ...	
