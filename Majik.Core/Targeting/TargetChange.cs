@@ -22,7 +22,7 @@ internal enum TargetChangeKind
 /// for one announced position, or null to keep that position's held object.
 /// The original count and division are choices that travel with the positions.
 /// </summary>
-internal sealed class TargetChange
+internal sealed partial class TargetChange
 {
     private readonly IStackObject _item;
     private readonly HeldTargets _original;
@@ -95,7 +95,7 @@ internal sealed class TargetChange
         change.TryReplace(position, replacement, rc.Controller.Game?.Services.EventBus, chosen.Id);
     }
 
-    private IReadOnlyList<object> Candidates(int slot)
+    private object[] Candidates(int slot)
     {
         if (_game is not { } game) return [];
         if (Request(slot) is not { } request)
@@ -144,7 +144,7 @@ internal sealed class TargetChange
                 if (proposal[i] is null && proposal[j] is null || final[j] is not { } earlier) continue;
                 var other = _positions[j].Slot;
                 var request = Request(slot);
-                if (slot == other || request?.DistinctFromRequest == other || Request(other)?.DistinctFromRequest == slot)
+                if (MustDiffer(slot, other))
                 {
                     if (StackEntry.SameTarget(candidate, earlier) || StackEntry.SameTarget(earlier, candidate))
                         return false;
@@ -161,12 +161,7 @@ internal sealed class TargetChange
         if (kind == TargetChangeKind.One && (changes > 1 || complete && changes == 0)) return false;
         if (!complete || changes == 0) return true;
 
-        for (var i = 0; i < _original.Slots.Count; i++)
-        {
-            if (Request(i) is { } request
-                && (_original.Slots[i].Count < request.MinTargets || _original.Slots[i].Count > request.MaxTargets))
-                return false;
-        }
+        if (!CountsFit()) return false;
 
         var controllers = new Dictionary<int, HashSet<Player>>();
         for (var i = 0; i < prefix; i++)
@@ -249,57 +244,55 @@ internal sealed class TargetChange
         }).ToArray();
     }
 
-    /// <summary>CR 115.7e. An offered replacement has a legal completion.
+    /// <summary>CR 115.7e. Distinct-target offers have a legal completion.
     /// Keeping is available at each position where a completion still exists;
     /// otherwise an empty answer discards the whole proposal.</summary>
     internal async ValueTask ChooseAsync(Player player, IDecisions decisions, bool isCopy, CancellationToken ct,
         TargetChangeKind kind = TargetChangeKind.ChooseNew, IEventBus? events = null, Guid? entryId = null)
     {
-        if (_game is null || _positions.Length == 0) return;
+        if (_game is null || _positions.Length == 0 || !CountsFit()) return;
         var proposal = new object?[_positions.Length];
         var pools = _original.Slots.Select((slot, i) => slot.Count == 0 || isCopy && Request(i) is null
             ? [] : Candidates(i)).ToArray();
 
-        bool Completable(int next)
-        {
-            if (!Validate(proposal, kind, next, offered: true)) return false;
-            if (next == proposal.Length) return true;
-            if (Completable(next + 1)) return true;
-            foreach (var candidate in pools[_positions[next].Slot])
-            {
-                proposal[next] = candidate;
-                var possible = Completable(next + 1);
-                proposal[next] = null;
-                if (possible) return true;
-            }
-            return false;
-        }
-
+        var offers = MatchOffers(pools, kind, out bool impossible);
+        if (impossible) return;
         var card = _chooser.Source as ICard;
         var view = _game.AsSeenBy(player);
         for (var i = 0; i < proposal.Length; i++)
         {
             var (slot, held) = _positions[i];
-            if (pools[slot].Count == 0) continue;
-            var request = Request(slot) ?? TargetRequest.For(TargetSpec.Among("target", pools[slot]));
-            var canKeep = Completable(i + 1);
+            offers?.Matching.FindOffers(i);
+            bool canKeep = offers is null ? AllowsProposal(proposal, kind, i + 1, pools)
+                : kind != TargetChangeKind.All && offers.Matching.Available(offers.Keep[i]);
             var offered = new List<object>();
-            foreach (var candidate in pools[slot])
+            for (int j = 0; j < pools[slot].Length; j++)
             {
-                if (isCopy && held.Names(candidate))
+                var candidate = pools[slot][j];
+                if (held.Names(candidate))
                 {
-                    if (canKeep) offered.Add(candidate);
+                    if (isCopy && canKeep) offered.Add(candidate);
                     continue;
                 }
                 proposal[i] = candidate;
-                if (Completable(i + 1)) offered.Add(candidate);
+                bool possible = offers is null ? AllowsProposal(proposal, kind, i + 1, pools)
+                    : offers.Matching.Available(offers.Candidates[i][j]);
+                if (possible) offered.Add(candidate);
             }
             proposal[i] = null;
-            if (offered.Count == 0) continue;
+            if (offered.Count == 0)
+            {
+                if (!canKeep) return;
+                offers?.Matching.Take(i, offers.Keep[i]);
+                continue;
+            }
+            var request = Request(slot) ?? TargetRequest.For(TargetSpec.Among("target", pools[slot]));
             var name = (card?.Name ?? "Ability") + (isCopy ? " (copy)" : "");
             var description = $"{name}: new target for \"{request.Description}\" ({i + 1}/{proposal.Length})";
             if (isCopy)
                 description += canKeep ? $" — choose none to keep {Describe(held.Chosen)}" : " — choose none to keep all original targets";
+            if (offers is null && proposal.Length > 2)
+                description += " - if the final choices are illegal, keep all original targets";
             var bot = isCopy && card is not null
                 ? new SpellCopyRetarget(card, held.Current is { } current && Admits(slot, current) ? [current] : [],
                     slot, _requests.Count) { SinglePosition = true }
@@ -319,6 +312,12 @@ internal sealed class TargetChange
             var selected = answer.SingleOrDefault();
             proposal[i] = selected is not null && !held.Names(selected) ? selected : null;
             if (proposal[i] is null && !canKeep) return;
+            if (offers is not null)
+            {
+                int choice = proposal[i] is null ? offers.Keep[i] :
+                    offers.Candidates[i][Array.IndexOf(pools[slot], selected!)];
+                offers.Matching.Take(i, choice);
+            }
         }
 
         if (proposal.Any(choice => choice is not null)) TryApply(proposal, kind, events, entryId);

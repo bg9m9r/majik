@@ -527,8 +527,14 @@ public class Spell : ISpell, IHoldsObjects
     /// <summary>This spell's targets in a simulated copy of the game, where
     /// <paramref name="copyOf"/> gives the copy's object for one of this
     /// game's: each is the same object there (CR 400.7).</summary>
-    internal void CopyTargetsInto(Spell copy, Func<object, object> copyOf) =>
+    internal void CopyTargetsInto(Spell copy, Func<object, object> copyOf)
+    {
         copy._chosen.ReplaceWith(_chosen.AllHeld.Select(t => t.CopyFor(copyOf)));
+        copy._slotSizes = _slotSizes?.ToArray();
+        copy.DamageDivisionSlot = DamageDivisionSlot;
+        copy.ChosenDamageDivision = ChosenDamageDivision?.Select(share =>
+            share with { Target = copyOf(share.Target) }).ToArray();
+    }
 
     public Spell(ICard card, Player controller, IEnumerable<ITarget>? targets = null, IEnumerable<ICost>? costs = null, IEnumerable<IEffect>? effects = null)
     {

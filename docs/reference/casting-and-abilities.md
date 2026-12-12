@@ -25,6 +25,11 @@ that returns after a zone change is a new object (CR 400.7).
 Copy prompts use the existing target command for each position. An empty answer
 keeps that position when the remaining choices can still form a legal set.
 Otherwise the prompt offers an empty answer to keep the entire original set.
+Distinct target positions use bipartite matching. One alternating-path search
+finds all replacements that leave the remaining positions assignable. Separate
+target words can reuse an object unless the spell requires different objects.
+For relations between choices, such as a creature controlled by a chosen player,
+the final proposal must satisfy the relation or the original set is kept.
 A copy announces its targets when it enters the stack. An existing stack
 object announces only objects that became targets of it.
 

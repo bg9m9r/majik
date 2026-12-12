@@ -93,11 +93,17 @@ public static partial class TargetCandidateService
     public static IReadOnlyList<object> WithoutSetRiderRepeats(IReadOnlyList<object> picks, string? description)
     {
         ArgumentNullException.ThrowIfNull(picks);
-        if (!DifferentManaValues.IsMatch(description ?? string.Empty)) return picks;
+        if (!RequiresDifferentManaValues(description)) return picks;
         var seen = new HashSet<int>();
-        var kept = picks.Where(o => CardOf(o) is not { } c || seen.Add(CardManaValueOf(c))).ToList();
+        var kept = picks.Where(o => TargetManaValue(o) is not int mv || seen.Add(mv)).ToList();
         return kept.Count == picks.Count ? picks : kept;
     }
+
+    internal static bool RequiresDifferentManaValues(string? description) =>
+        DifferentManaValues.IsMatch(description ?? string.Empty);
+
+    internal static int? TargetManaValue(object target) =>
+        CardOf(target) is { } card ? CardManaValueOf(card) : null;
 
     private static int CardManaValueOf(ICard c) =>
         c is Card card ? card.ManaCostValue.TotalValue : Majik.Core.ValueObjects.ManaCost.Parse(c.ManaCost).TotalValue;

@@ -15,6 +15,43 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 
 public sealed class CountedTargetOfferTests
 {
+    [Fact]
+    public async Task ReplayRestoresBothArcTrailsWithTheirOwnTargetOrder()
+    {
+        static LiveTable Position() => LiveTable.Create(
+            new Seat(Hand: ["Arc Trail", "Reverberate"], Battlefield: ["Mountain", "Mountain", "Mountain", "Mountain"]),
+            new Seat(Battlefield: ["Grizzly Bears"]));
+
+        var table = Position();
+        using var live = table.Facade;
+        var arc = table.In(table.Alice, ZoneType.Hand, "Arc Trail");
+        var reverberate = table.In(table.Alice, ZoneType.Hand, "Reverberate");
+        var bears = table.Bf(table.Bob, "Grizzly Bears");
+        foreach (var target in new[] { bears.InstanceId, table.Bob.Id, table.Bob.Id, bears.InstanceId })
+            table.TargetOrder.Enqueue(target);
+        GameSnapshot? saved = null;
+        await table.RunAsync(_ =>
+        {
+            if (!table.IsMain || !table.AliceTurn) return null;
+            if (arc.Zone == ZoneType.Hand) return LiveTable.Cast(arc);
+            if (arc.Zone == ZoneType.Stack && reverberate.Zone == ZoneType.Hand) return LiveTable.Cast(reverberate);
+            if (live.LiveStack.Top is Majik.Core.Spells.Spell { IsCopy: true }) saved ??= live.SaveSnapshot();
+            return null;
+        });
+        NoProblems(table);
+        Assert.NotNull(saved);
+        Assert.Equal(17, live.Bob.LifeTotal);
+
+        using var replay = await GameFacade.FromSnapshot(saved, () => Position().Facade);
+        var replayBears = Assert.Single(replay.Bob.Zones.Battlefield.GetCards());
+        var spells = replay.LiveStack.GetAll().Cast<Majik.Core.Spells.Spell>().ToArray();
+        Assert.Equal(2, spells.Length);
+        Assert.False(spells[0].IsCopy);
+        Assert.True(spells[1].IsCopy);
+        spells[0].ChosenTargets.Should().Equal(replayBears, replay.Bob);
+        spells[1].ChosenTargets.Should().Equal(replay.Bob, replayBears);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
