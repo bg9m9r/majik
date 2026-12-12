@@ -90,6 +90,10 @@ public class SnapshotReplayTests
         await Finish(restored, restoredPrompts.Reader, restoredBlock);
         restoredEvents.Should().Equal(originalEvents);
         Structural(restored.GetState()).Should().BeEquivalentTo(Structural(original.GetState()));
+        var result = await original.FullGameTask!;
+        var replayed = await restored.FullGameTask!;
+        (replayed.Winner?.Name).Should().Be(result.Winner?.Name);
+        replayed.TurnsPlayed.Should().Be(result.TurnsPlayed);
 
         static GameFacade Position()
         {

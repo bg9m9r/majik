@@ -420,6 +420,27 @@ public sealed class RuleEffectsAsDataTests : IDisposable
     }
 
     [Fact]
+    public void LegacyDirectMassAndStaticPredicatesKeepTheirAffectedSets()
+    {
+        var source = (Permanent)_game.Place(_game.Alice, "Hill Giant");
+        var bear = (Permanent)_game.Place(_game.Bob, "Grizzly Bears");
+        var free = (Permanent)_game.Place(_game.Bob, "Runeclaw Bear");
+        var effects = _game.Services.Effects;
+        effects.Register(RuleEffects.Cant(CombatRestriction.CannotAttack, bear));
+        effects.Register(RuleEffects.Cant(CombatRestriction.CannotBlock, (Permanent?)null));
+        effects.Register(RuleEffects.StaticCant(source, CombatRestriction.CannotBeBlocked,
+            static candidate => candidate.Name == "Grizzly Bears"));
+        effects.HasRestriction(bear, CombatRestriction.CannotAttack).Should().BeTrue();
+        effects.HasRestriction(free, CombatRestriction.CannotAttack).Should().BeFalse();
+        effects.HasRestriction(bear, CombatRestriction.CannotBlock).Should().BeTrue();
+        effects.HasRestriction(free, CombatRestriction.CannotBlock).Should().BeTrue();
+        effects.HasRestriction(bear, CombatRestriction.CannotBeBlocked).Should().BeTrue();
+        effects.HasRestriction(free, CombatRestriction.CannotBeBlocked).Should().BeFalse();
+        _game.Leave(source, ZoneType.Exile);
+        effects.HasRestriction(bear, CombatRestriction.CannotBeBlocked).Should().BeFalse();
+    }
+
+    [Fact]
     public void ASimulatedCopy_KeepsSaddled()
     {
         var mount = _game.Place(_game.Alice, new Creature("Mount", "{1}{G}", 2, 2));
