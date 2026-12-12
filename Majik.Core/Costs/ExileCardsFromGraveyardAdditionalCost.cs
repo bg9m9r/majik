@@ -68,7 +68,7 @@ public sealed class ExileCardsFromGraveyardAdditionalCost : IAdditionalCost, ICh
         // for them (ChosenCards.Resolve).
         var selected = Majik.Core.Costs.ChosenCards.Resolve(this, caster).ToArray();
         Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(selected, ZoneType.Exile);
-        _exiled.AddRange(selected.Where(card => card.Zone == ZoneType.Exile));
+        _exiled.AddRange(selected.Where(paymentCard => paymentCard.Zone == ZoneType.Exile));
 
         return true;
     }

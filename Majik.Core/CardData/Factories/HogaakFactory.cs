@@ -201,7 +201,7 @@ public sealed class ExileCreaturesFromGraveyardAdditionalCost : IAdditionalCost,
         // CR 601.2h — exactly the cards the player chose (ChosenCards.Resolve).
         var selected = Majik.Core.Costs.ChosenCards.Resolve(this, caster).ToArray();
         Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(selected, ZoneType.Exile);
-        _exiled.AddRange(selected.Where(card => card.Zone == ZoneType.Exile));
+        _exiled.AddRange(selected.Where(paymentCard => paymentCard.Zone == ZoneType.Exile));
 
         return true;
     }
