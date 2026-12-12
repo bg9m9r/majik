@@ -8,6 +8,7 @@ using Majik.Core.Cards;
 using Majik.Core.Combat;
 using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
+using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
 using Majik.Core.Random;
@@ -203,16 +204,25 @@ public sealed class CombatDeclarationReviewTests
     [InlineData(true)]
     public async Task ABlockReviewKeepsTheFirstDefendersBlocksPrivateUntilBothDeclare(bool pay)
     {
-        var table = LiveTable.Create(new Seat(Battlefield: ["Grizzly Bears", "Breaker of Armies"]),
-            new Seat(Battlefield: ["Hill Giant"]), new Seat(Battlefield: ["Memnite", "Centaur Courser", "Wastes", "Wastes"]));
+        var table = LiveTable.Create(new Seat(Battlefield: ["Grizzly Bears", "Breaker of Armies", "Runeclaw Bear"]),
+            new Seat(Battlefield: ["Hill Giant"]),
+            new Seat(Battlefield: ["Memnite", "Centaur Courser", "Wastes", "Wastes", "Wastes"]));
         using var facade = table.Facade;
         using var prompts = new PromptFeed(facade);
         var bears = table.In(table.Alice, ZoneType.Battlefield, "Grizzly Bears");
         var breaker = table.In(table.Alice, ZoneType.Battlefield, "Breaker of Armies");
+        var runeclaw = table.In(table.Alice, ZoneType.Battlefield, "Runeclaw Bear");
         var giant = table.In(table.Bob, ZoneType.Battlefield, "Hill Giant");
-        var memnite = table.In(table.Carol, ZoneType.Battlefield, "Memnite");
-        var courser = table.In(table.Carol, ZoneType.Battlefield, "Centaur Courser");
-        facade.Game.Services.AttackRestrictions.Register(new BlockCost((b, _) => ReferenceEquals(b, courser) ? 2 : 0));
+        var memnite = (Permanent)table.In(table.Carol, ZoneType.Battlefield, "Memnite");
+        var courser = (Permanent)table.In(table.Carol, ZoneType.Battlefield, "Centaur Courser");
+        var services = facade.Game.Services;
+        services.Effects.Register(RuleEffects.AdditionalBlocksThisTurn(memnite, 1));
+        services.Effects.Register(RuleEffects.BlockEachAttackerThisTurn(memnite));
+        services.Effects.Register(RuleEffects.AdditionalBlocksThisTurn(courser, 1));
+        // CR 509.1c-f. Memnite must block both for free. Courser costs one for
+        // the creature plus one per pair, even when the pair order is reversed.
+        services.AttackRestrictions.Register(BlockCost.PerBlocker(b => b == courser ? 1 : 0));
+        services.AttackRestrictions.Register(new BlockCost((b, _) => b == courser ? 1 : 0));
         var declared = new List<CreatureBlocksEvent>();
         var commits = new List<BlockersDeclaredEvent>();
         facade.EventBus.Subscribe<CreatureBlocksEvent>(declared.Add);
@@ -220,18 +230,21 @@ public sealed class CombatDeclarationReviewTests
 
         await facade.StartFullGameAsync(maxTurns: 1, rng: new GameRandom(Seed));
         await prompts.Submit(await prompts.Next(nameof(DeclareAttackersCommand)), new DeclareAttackersCommand(
-            [new(bears.InstanceId, table.Bob.Id), new(breaker.InstanceId, table.Carol.Id)]));
+            [new(bears.InstanceId, table.Bob.Id), new(breaker.InstanceId, table.Carol.Id),
+                new(runeclaw.InstanceId, table.Carol.Id)]));
         var first = await prompts.Next(nameof(DeclareBlockersCommand));
         first.PlayerId.Should().Be(table.Bob.Id);
         await prompts.Submit(first, new DeclareBlockersCommand([new(giant.InstanceId, bears.InstanceId)]));
 
         var block = await prompts.Next(nameof(DeclareBlockersCommand));
-        BlockerDeclarationDto free = new(memnite.InstanceId, breaker.InstanceId);
+        BlockerDeclarationDto[] free = [new(memnite.InstanceId, breaker.InstanceId), new(memnite.InstanceId, runeclaw.InstanceId)];
+        BlockerDeclarationDto[] paid = [.. free, new(courser.InstanceId, runeclaw.InstanceId), new(courser.InstanceId, breaker.InstanceId)];
+        block.DefaultBlocks.Should().BeEquivalentTo(free);
         for (var attempt = 0; attempt < 8; attempt++)
         {
             block.PlayerId.Should().Be(table.Carol.Id);
             block.ProposedBlockers.Should().BeNull();
-            await prompts.Submit(block, new DeclareBlockersCommand([free, new(courser.InstanceId, breaker.InstanceId)]));
+            await prompts.Submit(block, new DeclareBlockersCommand(paid));
             await prompts.Submit(await prompts.Next(nameof(ChooseYesNoCommand)), new ChooseYesNoCommand(false));
             block = await prompts.Next(nameof(DeclareBlockersCommand));
         }
@@ -240,11 +253,20 @@ public sealed class CombatDeclarationReviewTests
         block.Notice.Should().Contain("509.1f").And.Contain("was not paid");
         block.Label.Should().Contain("Memnite").And.Contain("Breaker of Armies").And.NotContain("Hill Giant");
         block.Notice.Should().Be(block.Label);
-        block.ProposedBlockers.Should().Equal(free);
-        block.AttackerIds.Should().Equal(breaker.InstanceId);
+        block.ProposedBlockers.Should().BeEquivalentTo(free);
+        block.ProposedBlockers.Should().Equal(block.DefaultBlocks!);
+        block.AttackerIds.Should().Equal(breaker.InstanceId, runeclaw.InstanceId);
+        block.RequirementsToObey.Should().Be(3);
+        block.BlockOptions!.Single(o => o.BlockerId == memnite.InstanceId).RequirementWeights.Should().Equal(2, 1);
+        var option = block.BlockOptions!.Single(o => o.BlockerId == courser.InstanceId);
+        option.MaxAttackers.Should().Be(2);
+        option.TaxedAttackerIds.Should().Equal(breaker.InstanceId, runeclaw.InstanceId);
         declared.Should().BeEmpty();
         facade.Game.Combat!.BlockingCreatures().Should().BeEmpty();
         var logCount = facade.Log.Count;
+        var duplicate = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            prompts.Submit(block, new DeclareBlockersCommand([free[0], free[0]])));
+        duplicate.Message.Should().Contain("more than once");
         for (var edit = 0; edit < 1000; edit++)
         {
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
@@ -256,22 +278,22 @@ public sealed class CombatDeclarationReviewTests
         commits.Should().BeEmpty();
 
         var lands = table.Carol.Zones.Battlefield.GetCards().OfType<Permanent>().Where(c => c.Name == "Wastes").ToArray();
-        lands.Should().HaveCount(2).And.OnlyContain(l => !l.IsTapped);
+        lands.Should().HaveCount(3).And.OnlyContain(l => !l.IsTapped);
+        var submitted = pay ? paid : block.ProposedBlockers!;
+        await prompts.Submit(block, new DeclareBlockersCommand(submitted));
         if (pay)
         {
-            await prompts.Submit(block, new DeclareBlockersCommand([free, new(courser.InstanceId, breaker.InstanceId)]));
-            await prompts.Submit(await prompts.Next(nameof(ChooseYesNoCommand)), new ChooseYesNoCommand(true));
+            var payment = await prompts.Next(nameof(ChooseYesNoCommand));
+            payment.YesNoView!.Question.Should().Contain("{3}");
+            await prompts.Submit(payment, new ChooseYesNoCommand(true));
             declared.Should().BeEmpty();
             await prompts.Submit(await prompts.Next(nameof(ChooseManaCommand)),
                 new ChooseManaCommand(lands.Select(l => l.InstanceId).ToArray()));
             lands.Should().OnlyContain(l => l.IsTapped);
-            declared.Select(e => e.Blocker.InstanceId).Should().Equal(giant.InstanceId, memnite.InstanceId, courser.InstanceId);
         }
-        else
-        {
-            await prompts.Submit(block, new DeclareBlockersCommand(block.ProposedBlockers!));
-            declared.Select(e => e.Blocker.InstanceId).Should().Equal(giant.InstanceId, memnite.InstanceId);
-        }
+        else lands.Should().OnlyContain(l => !l.IsTapped);
+        declared.Select(e => new BlockerDeclarationDto(e.Blocker.InstanceId, e.BlockedAttacker.InstanceId))
+            .Should().Equal(submitted.Prepend(new BlockerDeclarationDto(giant.InstanceId, bears.InstanceId)));
         commits.Should().ContainSingle();
         facade.Log.Count.Should().Be(logCount + (pay ? 3 : 1));
     }

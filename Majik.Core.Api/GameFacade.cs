@@ -1723,6 +1723,7 @@ public sealed partial class GameFacade : IDisposable
             TargetsView: payload?.TargetsView,
             CardNameView: payload?.CardNameView,
             SearchedLibraryOf: payload?.SearchedLibraryOf,
+            DefaultBlocks: payload?.DefaultBlocks,
             ProposedAttackers: payload?.ProposedAttackers,
             ProposedBlockers: payload?.ProposedBlockers);
     }

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Majik.Core.Api.Commands;
 
 namespace Majik.Core.Api.Dtos;
@@ -749,22 +750,16 @@ public sealed record PromptDto(
     /// block only creatures with flying"…).
     /// <para>
     /// A legal block declaration (<c>DeclareBlockersCommand</c>):
-    /// (1) names each blocker at most once, each with one attacker listed in
-    /// its <see cref="BlockOptionDto.AttackerIds"/>;
+    /// (1) names distinct pairs from <see cref="BlockOptionDto.AttackerIds"/>
+    /// up to each blocker's <see cref="BlockOptionDto.MaxAttackers"/>;
     /// (2) breaks no restriction: every attacker that is blocked at all has at
     /// least its <see cref="AttackerBlockRuleDto.MinBlockers"/> blockers, and
     /// a creature with <see cref="BlockOptionDto.CantBlockAlone"/> is never
     /// the only blocker (CR 506.5);
-    /// (3) obeys exactly <see cref="RequirementsToObey"/> requirements, where
-    /// each blocker that blocks an attacker with
-    /// <see cref="AttackerBlockRuleDto.MustBeBlockedByAllAble"/> obeys one
-    /// (CR 509.1c). That number is the most any restriction-respecting
-    /// declaration can obey: "must be blocked by all creatures able" applies
-    /// only as far as the restrictions allow (an attacker that needs more
-    /// blockers than can legally block it imposes nothing; a lone creature
-    /// that can't block alone need not block it unless another creature can
-    /// legally block beside it), and each blocker obeys at most one such
-    /// requirement.
+    /// (3) obeys at least <see cref="RequirementsToObey"/> requirements.
+    /// For each pair use <see cref="BlockOptionDto.RequirementWeights"/> when present;
+    /// otherwise a pair obeys one if its attacker has
+    /// <see cref="AttackerBlockRuleDto.MustBeBlockedByAllAble"/> (CR 509.1c).
     /// </para>
     /// The engine refuses any other declaration with the reason and keeps the
     /// prompt open.
@@ -808,6 +803,10 @@ public sealed record PromptDto(
     /// 701.20e): a client must not word that as a search.
     /// </summary>
     Guid? SearchedLibraryOf = null,
+    /// <summary>CR 509.1c — a free legal declaration for scripting. On a block prompt,
+    /// null means an empty declaration is legal.</summary>
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<BlockerDeclarationDto>? DefaultBlocks = null,
     /// <summary>Proposed selections on their declaration review. An empty list
     /// proposes no declarations. Null means no proposal for this command.</summary>
     IReadOnlyList<AttackerDeclarationDto>? ProposedAttackers = null,
@@ -882,10 +881,18 @@ public sealed record AttackOptionDto(
 /// <see cref="AttackerBlockRuleDto.MinBlockers"/> and
 /// <see cref="CantBlockAlone"/>.</param>
 /// <param name="CantBlockAlone">It can't be the only blocker (CR 506.5).</param>
+/// <param name="MaxAttackers">Maximum distinct attackers for this blocker in this offer.</param>
+/// <param name="RequirementWeights">When present, the number of requirements each
+/// pair obeys, in <paramref name="AttackerIds"/> order.</param>
+/// <param name="TaxedAttackerIds">Pairs that require paying a cost. These pairs
+/// do not contribute to the free maximum (CR 509.1c).</param>
 public sealed record BlockOptionDto(
     Guid BlockerId,
     IReadOnlyList<Guid> AttackerIds,
-    bool CantBlockAlone);
+    bool CantBlockAlone,
+    int MaxAttackers = 1,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<int>? RequirementWeights = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Guid>? TaxedAttackerIds = null);
 
 /// <summary>Body of <see cref="PromptDto.AttackerBlockRules"/>.</summary>
 /// <param name="AttackerId">The attacking creature.</param>

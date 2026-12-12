@@ -44,14 +44,16 @@ public class BotDecisionCodecTests
         decoded.Should().BeOfType<PriorityAction.PassAction>();
     }
 
-    [Fact]
-    public void Blockers_RoundTrips_ByInstanceIds_AgainstClone()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Blockers_RoundTrips_ByInstanceIds_AgainstClone(int count)
     {
         var (self, opp) = BuildPlayers();
-        var attacker = SeedCreature(opp, "Raging Goblin", 1, 1);
+        var attackers = Enumerable.Range(0, count).Select(_ => SeedCreature(opp, "Raging Goblin", 1, 1)).ToArray();
         var blocker = SeedCreature(self, "Grizzly Bears", 2, 2);
 
-        var plan = new BlockPlan(new[] { new BlockerDeclaration(blocker, attacker) });
+        var plan = new BlockPlan(attackers.Reverse().Select(a => new BlockerDeclaration(blocker, a)).ToArray());
         var payload = BotDecisionCodec.EncodeBlockers(plan);
         AssertIdLevelOnly(payload);
 
@@ -65,11 +67,8 @@ public class BotDecisionCodecTests
 
         var decoded = BotDecisionCodec.DecodeBlockers(payload, cloneAttackers, cloneBlockers);
 
-        decoded.Blockers.Should().HaveCount(1);
-        decoded.Blockers[0].Blocker.InstanceId.Should().Be(blocker.InstanceId);
-        decoded.Blockers[0].Attacker.InstanceId.Should().Be(attacker.InstanceId);
-        // And they are the CLONE's objects, not the originals.
-        ReferenceEquals(decoded.Blockers[0].Blocker, blocker).Should().BeFalse();
+        decoded.Blockers.Select(d => d.Attacker).Should().Equal(attackers.Reverse().Select(a => (Permanent)clone.CardMap[a.InstanceId]));
+        decoded.Blockers.Should().OnlyContain(d => ReferenceEquals(d.Blocker, clone.CardMap[blocker.InstanceId]));
     }
 
     [Fact]

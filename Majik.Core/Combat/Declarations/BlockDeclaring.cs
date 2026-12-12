@@ -42,7 +42,7 @@ internal static class BlockDeclaring
     public static Task<BlockProposal> RunAsync(BlockRequest request, DeclarationContext context, CancellationToken ct) =>
         DeclarationPipeline.RunAsync(
             Stages,
-            lastTry => new BlockProposal(request) { Declared = lastTry ? request.Repair(BlockPlan.None) : null },
+            lastTry => new BlockProposal(request) { Declared = lastTry ? request.Default : null },
             context, ct);
 
     /// <summary>
