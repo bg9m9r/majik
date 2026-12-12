@@ -182,7 +182,7 @@ public static class GameBuilder
     private static void CarryTriggers(Game source, GameServices services, ClonedGame state)
     {
         TriggeredAbility Copied(TriggeredAbility live) => (TriggeredAbility)state.Rebinder.Rebind(live)!;
-        services.Stack.CarryRulesTriggersFrom(source.Services.Stack, Copied);
+        if (state.Stack is null) services.Stack.CarryRulesTriggersFrom(source.Services.Stack, Copied);
         services.Triggers.CarryWaitingTriggersFrom(source.Services.Triggers, Copied);
     }
 

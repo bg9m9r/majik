@@ -377,6 +377,7 @@ public sealed class CloneFidelityTests
 
         // The spell's target must be the CLONE of bob (retargeted to the clone).
         top.Targets.Should().HaveCount(1);
+        top.Targets[0].Id.Should().Be(spell.Targets[0].Id);
         var targetPlayer = ((Target)top.Targets[0]).GetPlayer();
         targetPlayer.Should().BeSameAs(cloned.PlayerFor(bob));
     }

@@ -85,7 +85,9 @@ public sealed class ACopyOfAGameSharesNothingTests(ITestOutputHelper output)
                 .Which.Should().BeOfType<NoLifeLost>().Which.Source.Controller!.Game.Should().BeSameAs(g, name);
             g.Services.Effects.RegisteredEffects.Should().NotBeEmpty(name);
             stack.GetAll().OfType<Majik.Core.Spells.Spell>().Should().HaveCount(4, name);
-            stack.GetAll().OfType<Majik.Core.Spells.Spell>().Should().Contain(s => s.ChosenTargets.OfType<ActivatedAbility>().Any(), name);
+            var end = stack.GetAll().OfType<Majik.Core.Spells.Spell>().Single(spell => spell.Card.Name == "Tale's End");
+            var target = end.HeldTargetsForChange().Slots.Single().Single();
+            target.StackObject.Should().Be(game.Services.Stack.GetEntryIds()[^2], name);
             stack.GetAll().OfType<Majik.Core.Spells.Spell>().Count(s => s.IsCopy).Should().Be(1, name);
             turn!.PermanentsEnteredThisTurn.Should().NotBeEmpty(name);
             var commander = g.Commanders.Commanders.Should().ContainSingle(name).Subject;
@@ -95,6 +97,7 @@ public sealed class ACopyOfAGameSharesNothingTests(ITestOutputHelper output)
             // CR 800.1 — the rules of the start are the source game's.
             g.Start.Should().Be(game.Game.Start, name);
         }
+        state.StackCopyIssues[^1].Reasons.Should().Be(StackCopyReason.MissingSpellProgram | StackCopyReason.UnmappedOperand);
     }
 
     // CR 310.11b: the one kind of ability a copy carries is built over the copy's own Siege, also
@@ -126,7 +129,11 @@ public sealed class ACopyOfAGameSharesNothingTests(ITestOutputHelper output)
 
         var (copy, state) = GameBuilder.BuildCopy(game.Players, game.Services.Stack, null, game.Services.Cards);
 
-        (copy.Services.Triggers.PendingCount + copy.Services.Stack.Count).Should().Be(1);
+        copy.Services.Triggers.PendingCount.Should().Be(stacked ? 0 : 1);
+        copy.Services.Stack.Count.Should().Be(stacked ? 1 : 0);
+        state.Stack.Should().BeSameAs(copy.Services.Stack);
+        state.StackCopyIssues.Should().BeEmpty();
+        copy.Services.Stack.GetEntryIds().Should().Equal(game.Services.Stack.GetEntryIds());
         Report(GameGraph.Of(Roots(copy, state)).SharedWith(GameGraph.Of(game.Game))).Should().BeEmpty();
     }
 
@@ -301,7 +308,8 @@ public sealed class ACopyOfAGameSharesNothingTests(ITestOutputHelper output)
         var ability = new ActivatedAbility(lord, bob, effects: [new Effect("Nothing.", () => { })]);
         game.Services.Stack.Push(ability);
         var end = new Majik.Core.Spells.Spell(game.Place(alice, "Tale's End", ZoneType.Stack), alice, targets: [Target.Ability(ability)]);
-        end.ChosenTargets.Add(ability);
+        // CR 113.7 — hold the occurrence stamp even if its ability has no program in a fork.
+        end.ChosenTargets.Add(game.Services.Stack.TargetableEntries()[^1]);
         game.Services.Stack.Push(end);
 
         // Hands, libraries, graveyards.

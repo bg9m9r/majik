@@ -14,10 +14,13 @@ public class Target : ITarget
     public object? TargetObject { get; }
 
     private Target(TargetType targetType, object? targetObject)
+        : this(Majik.Core.Game.DeterministicIdScope.NewId(), targetType, targetObject)
     {
-        // PLAN 08 — per-game deterministic id; Guid.NewGuid() fallback outside
-        // a game scope.
-        Id = Majik.Core.Game.DeterministicIdScope.NewId();
+    }
+
+    internal Target(Guid id, TargetType targetType, object? targetObject)
+    {
+        Id = id;
         TargetType = targetType;
         TargetObject = targetObject;
     }
