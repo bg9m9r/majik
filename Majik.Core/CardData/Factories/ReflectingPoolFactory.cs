@@ -1,12 +1,8 @@
 using System;
-using System.Linq;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
-using Majik.Core.Cards.Types;
 using Majik.Core.Players;
-using Majik.Core.ValueObjects;
-using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -36,19 +32,14 @@ namespace Majik.Core.CardData.Factories;
 /// every time legality is checked, from whatever lands the controller
 /// currently controls. Each per-type ability therefore carries a
 /// <c>canActivateCheck</c> that is live only while some land the controller
-/// controls (other than this Reflecting Pool) has a mana ability producing
+/// controls has an independent mana ability producing
 /// that type. When the board has no land that could produce a given type,
 /// that type's ability simply can't be activated — exactly the printed
 /// "any type that a land you control could produce" gate.
 ///
 /// ## Self-reference (CR 106.7-flavoured)
-/// Reflecting Pool excludes <i>itself</i> (and, transitively, any other
-/// Reflecting Pool) from the scan. A Reflecting Pool only "could produce" a
-/// type by reflecting some other land, so letting Pools seed each other would
-/// be circular and would manufacture types out of nothing. Excluding the
-/// source land resolves the circularity to the intuitive answer: two
-/// Reflecting Pools alone produce nothing. (Two Pools + a Forest: both tap
-/// for {G}, because the Forest — not the other Pool — seeds {G}.)
+/// CR 106.7 checks the independent mana abilities of lands the player controls. Two
+/// Pools alone have no mana type to reflect. A granted mana ability on either land can supply one.
 ///
 /// ## Base shape from JSON
 /// The plain nonbasic Land identity is materialised from the embedded JSON
@@ -67,10 +58,6 @@ public static class ReflectingPoolFactory
     public const string CardName = "Reflecting Pool";
     public const string Slug = "reflecting-pool";
 
-    // The five colours plus colorless — the complete set of mana "types"
-    // (CR 107.4c / 106.1b) Reflecting Pool can ever reflect.
-    private static readonly string[] ManaTypes = { "W", "U", "B", "R", "G", "C" };
-
     /// <summary>
     /// Construct Reflecting Pool owned and controlled by <paramref name="owner"/>.
     /// </summary>
@@ -81,71 +68,7 @@ public static class ReflectingPoolFactory
         // Base identity (name + nonbasic Land type) from the embedded JSON.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
-        Permanent abilitySource = land;
-
-        // ----------------------------------------------------------------
-        // {T}: Add one mana of any type that a land you control could
-        //      produce.
-        //
-        // CR 605.1a — six separate mana abilities (one per WUBRG + {C}),
-        // each gated so it is legal ONLY while some land the controller
-        // currently controls (other than this Pool) could produce that
-        // type. The producible-type set is recomputed at every legality
-        // check, so it tracks control changes / lands entering and leaving.
-        // ----------------------------------------------------------------
-        foreach (var type in ManaTypes)
-        {
-            var thisType = type; // capture per iteration
-            land.AddAbility(new ManaAbility(
-                source: land,
-                controller: owner,
-                manaGenerated: ManaCost.Parse(thisType),
-                canActivateCheck: () => !abilitySource.IsTapped
-                                        && abilitySource.Zone == ZoneType.Battlefield
-                                        && ControllerCanProduce(abilitySource, thisType)));
-        }
-
+        OracleManaBinder.BindReflectingPool(land, owner);
         return land;
-    }
-
-    /// <summary>
-    /// True when some land the <paramref name="pool"/>'s current controller
-    /// controls — other than <paramref name="pool"/> itself — has a mana
-    /// ability that produces <paramref name="typeSymbol"/> (one of W/U/B/R/G/C).
-    /// This is the "any type that a land you control could produce" gate
-    /// (CR 605.1a), recomputed live on every legality check.
-    /// </summary>
-    private static bool ControllerCanProduce(Permanent pool, string typeSymbol)
-    {
-        var target = ManaCost.Parse(typeSymbol).ToString();
-        var controller = pool.Controller;
-        if (controller == null)
-        {
-            return false;
-        }
-
-        foreach (var card in controller.Zones.Battlefield.GetCards())
-        {
-            // Only lands count, and the Pool never seeds itself (or another
-            // Reflecting Pool) — see class xmldoc on the circularity.
-            if (ReferenceEquals(card, pool)
-                || card is not Land otherLand
-                || !otherLand.HasType(CardType.Land)
-                || otherLand.Name == CardName)
-            {
-                continue;
-            }
-
-            var produces = otherLand.Abilities
-                .OfType<ManaAbility>()
-                .Any(ma => ma.ManaGenerated.ToString() == target);
-
-            if (produces)
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

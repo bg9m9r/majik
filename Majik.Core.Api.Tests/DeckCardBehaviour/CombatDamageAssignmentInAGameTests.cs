@@ -166,6 +166,8 @@ public sealed class CombatDamageAssignmentInAGameTests
         var asked = new List<PromptDto>();
         table.DivisionAnswer = p => p.DamageDivisionView?.SourceCardName switch
         {
+            _ when p.DamageDivisionView is { } review && p.Label?.Contains("Confirm or correct") == true =>
+                Divide(asked, review.Targets.Select(t => (t.Name, t.SuggestedAmount!.Value)).ToArray())(p),
             "Craw Wurm" => Divide(asked, ("Knight of Sorrows", 2), ("Bob", 4))(p),
             "Grizzly Bears" => Divide(asked, ("Knight of Sorrows", assignsLethal ? 1 : 0), ("Bob", assignsLethal ? 1 : 2))(p),
             _ => null,
@@ -420,19 +422,20 @@ public sealed class CombatDamageAssignmentInAGameTests
     /// Memnite and Grizzly Bears. The person may keep all 4 on the blockers
     /// (1 and 3, nothing to Bob). An answer giving Bob damage before the
     /// Bears has lethal (0, 2, 2) is illegal: it is refused and asked again
-    /// (#4610), and a seat that gives it every time gets the default 1, 2, 1
-    /// after the channel's last refusal.</summary>
+    /// (#4610). After the last refusal, the seat confirms the proposed 1, 2, 1.</summary>
     [Theory]
     [InlineData(1, 3, 0, 1, 3, 20)]
     [InlineData(0, 2, 2, 1, 2, 19)]
     public async Task Trample_ReachesThePlayer_OnlyAfterLethalOnEveryBlocker(int toMemnite, int toBears, int toBob, int dealtMemnite, int dealtBears, int bobLife)
     {
         var asked = new List<PromptDto>();
+        var attempts = 1 + Majik.Core.Decisions.DecisionPolicy.Default.Remote.MaxRefusals;
         var (t, seen) = await Fight(new[] { "Ghor-Clan Rampager" }, new[] { "Memnite", "Grizzly Bears" }, Blocks("Ghor-Clan Rampager", "Memnite", "Grizzly Bears"),
-            setUp: t => t.DivisionAnswer = Divide(asked, ("Memnite", toMemnite), ("Grizzly Bears", toBears), ("Bob", toBob)));
+            setUp: t => t.DivisionAnswer = p => asked.Count == attempts
+                ? Divide(asked, ("Memnite", dealtMemnite), ("Grizzly Bears", dealtBears), ("Bob", 20 - bobLife))(p)
+                : Divide(asked, ("Memnite", toMemnite), ("Grizzly Bears", toBears), ("Bob", toBob))(p));
 
-        // The first ask, and for the illegal split one more per allowed refusal.
-        asked.Should().HaveCount(toBob == 0 ? 1 : 1 + Majik.Core.Decisions.DecisionPolicy.Default.Remote.MaxRefusals);
+        asked.Should().HaveCount(toBob == 0 ? 1 : attempts + 1);
         var view = asked[0].DamageDivisionView!;
         view.Trample.Should().BeTrue();
         view.Targets.Select(r => (r.Name, r.LethalDamage)).Should().Equal(("Memnite", (int?)1), ("Grizzly Bears", (int?)2), ("Bob", (int?)null));

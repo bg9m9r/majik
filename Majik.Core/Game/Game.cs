@@ -78,12 +78,18 @@ public sealed partial class Game
     internal Majik.Core.Combat.CombatState BeginCombat(Player attackingPlayer)
     {
         RequireSeated(attackingPlayer);
-        return Combat = new Majik.Core.Combat.CombatState(this, attackingPlayer);
+        Combat = new Majik.Core.Combat.CombatState(this, attackingPlayer);
+        Services.Effects.BumpGeneration();
+        return Combat;
     }
 
     /// <summary>CR 511.3 — every creature, planeswalker and battle is removed
     /// from combat.</summary>
-    internal void EndCombat() => Combat = null;
+    internal void EndCombat()
+    {
+        Combat = null;
+        Services.Effects.BumpGeneration();
+    }
 
     /// <summary>CR 603.10a / 608.2h — the last known information of this game.</summary>
     internal LastKnownStore Memory { get; } = new();

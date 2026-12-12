@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
@@ -43,12 +44,11 @@ namespace Majik.Core.Costs;
 /// </summary>
 public sealed class SacrificeAnArtifactOrCreatureAdditionalCost : SacrificeOneAdditionalCost
 {
-    public SacrificeAnArtifactOrCreatureAdditionalCost(IEventBus? eventBus = null) : base(eventBus) { }
+    public SacrificeAnArtifactOrCreatureAdditionalCost(IEventBus? eventBus = null)
+        : base(ObjectFilter.Is(CardType.Artifact) | ObjectFilter.Is(CardType.Creature)) { }
 
     public Permanent? Sacrificed => SacrificedPermanent;
 
     public override string Description => "sacrifice an artifact or creature";
 
-    protected override bool IsKind(Permanent p) =>
-        CurrentTypes.HasType(p, CardType.Artifact) || p.IsEffectivelyCreature();
 }

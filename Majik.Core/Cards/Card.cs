@@ -141,10 +141,10 @@ public partial class Card : ICard
 
     /// <summary>CR 603.10a / 608.2h — keep the object that has just left the
     /// battlefield or the stack, or was exiled from a graveyard for its copiable values, under its own <see cref="ObjectRef"/>.</summary>
-    private void Remember(ObjectRef departed, ZoneType from, ZoneType to, PermanentState? status, CastStamps? cast, ChoiceSlots? choices, Effects.CopyEffects.Snapshot? copiable)
+    private void Remember(ObjectRef departed, ZoneType from, ZoneType to, PermanentState? status, CastStamps? cast, ChoiceSlots? choices, Effects.CopyEffects.Snapshot? copiable, ObjectNames names)
     {
         if ((from is not (ZoneType.Battlefield or ZoneType.Stack) && copiable is null) || Memory is not { } memory) return;
-        memory.Record(new ObjectSnapshot(departed, this, from, to, status, cast?.Copy(), choices?.Copy(), Controller, copiable));
+        memory.Record(new ObjectSnapshot(departed, this, from, to, status, cast?.Copy(), choices?.Copy(), Controller, copiable, names));
     }
     private Player? _controller;
     private readonly List<CardType> _cardTypes = new();
@@ -188,7 +188,7 @@ public partial class Card : ICard
     internal IReadOnlyList<CardType> TypesForPrintInspection => _cardTypes;
 
     internal Definitions.SelectedFaces? SelectedPrint => Definitions.SelectedFaces.Multi(this);
-    public string Name => SelectedPrint is { } faces ? string.Join(" // ", faces.Names)
+    public string Name => SelectedPrint is { } faces ? faces.ActiveNames.Display
         : FaceBeingCast?.Name ?? TransformingFaceName ?? SplitSpec?.Name ?? PrintedName;
 
     /// <summary>The name this card object was built with, whatever face it is
@@ -614,6 +614,8 @@ public partial class Card : ICard
         var copiable = asItLeaves?.Copiable ?? (previousZone == ZoneType.Graveyard && value == ZoneType.Exile
             && this is Permanent cardInGraveyard ? Effects.CopyEffects.CopiableValuesOf(cardInGraveyard) : null);
         var body = asItLeaves?.Body ?? default;
+        var names = asItLeaves?.Names ?? (previousZone == ZoneType.Stack || copiable is not null
+            ? CardNames.Current(this) : default);
         _zone = value;
         // CR 400.7 — an object that changes zones is a new object. This is
         // the one place that ends the old one: every move funnels through
@@ -636,7 +638,7 @@ public partial class Card : ICard
                 var choices = _object?.Choices;
                 BecomeNewObject(previousZone, value);
                 var gone = (this as Permanent)?.OnBecameNewObject(previousZone, value, was, body.Power, body.Toughness);
-                Remember(departed, previousZone, value, gone, cast, choices, copiable);
+                Remember(departed, previousZone, value, gone, cast, choices, copiable, names);
             }
             // A new object's first zone (a token): it may have been created attached.
             else
@@ -668,7 +670,7 @@ public partial class Card : ICard
         // every permanent in a game, bumping its generation here
         // invalidates the whole memoization cache on any zone change.
         if (enchant is not null && this is Permanent aura) aura.AttachAura(enchant);
-        if (this is Permanent p) p.ActiveEffects?.BumpGeneration();
+        ((this as Permanent)?.ActiveEffects ?? Owner?.Game?.Services.Effects)?.BumpGeneration();
         // CR 611.3a / 400.7 — what the card registered while on the
         // battlefield is undone as it leaves and made as it enters.
         if (!deferEntryNotification && previousZone != value) NotifyZoneChange(previousZone, value);
@@ -2382,6 +2384,8 @@ public partial class Card : ICard
                 old.OnFaceChanged = null;
             }
             _mdfcState = value;
+            // Installing or removing face state can also change the up face.
+            (this as Permanent)?.ActiveEffects?.BumpGeneration();
             // A different printed face invalidates the layered characteristics.
             if (value != null && this is Permanent perm)
             {

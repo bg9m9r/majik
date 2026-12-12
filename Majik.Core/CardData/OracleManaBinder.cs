@@ -777,62 +777,23 @@ public static class OracleManaBinder
         ManaAbilityCosts.SacrificeSource(land);
     }
 
-    /// <summary>
-    /// Wire Reflecting Pool's six dynamic-output mana abilities (CR 605.1a).
-    /// One per W/U/B/R/G/{C}, each legal ONLY while some OTHER land the
-    /// controller currently controls could produce that type — recomputed at
-    /// every legality check, so it tracks control changes / lands entering and
-    /// leaving. Ports <c>ReflectingPoolFactory.Create</c> into the prod binder
-    /// path (lands are never routed through their [CardName] factory).
-    /// </summary>
-    private static void BindReflectingPool(Permanent land, Player controller)
+    /// <summary>CR 106.7. Reflecting abilities can supply a type only if a land the player
+    /// controls has an independent way to produce it, including the reflecting land itself.</summary>
+    internal static void BindReflectingPool(Permanent land, Player controller)
     {
-        foreach (var type in ReflectingPoolManaTypes)
-        {
-            var thisType = type; // capture per iteration
-            land.AddAbility(new ManaAbility(
-                source: land,
-                controller: controller,
-                manaGenerated: ManaCost.Parse(thisType),
-                canActivateCheck: () => !land.IsTapped
-                                        && land.Zone == Majik.Core.Zones.ZoneType.Battlefield
-                                        && ControllerCanProduce(land, thisType)));
-        }
+        foreach (var symbol in ReflectingPoolManaTypes)
+            land.AddAbility(new ReflectedMana(land, controller, ManaCost.Parse(symbol)));
     }
 
-    /// <summary>
-    /// True when some land the <paramref name="pool"/>'s current controller
-    /// controls — other than <paramref name="pool"/> itself (and any other
-    /// Reflecting Pool, to break the circular self-reference) — has a mana
-    /// ability that produces <paramref name="typeSymbol"/> (one of W/U/B/R/G/C).
-    /// This is the "any type that a land you control could produce" gate
-    /// (CR 605.1a). Mirrors <c>ReflectingPoolFactory.ControllerCanProduce</c>.
-    /// </summary>
-    private static bool ControllerCanProduce(Permanent pool, string typeSymbol)
-    {
-        var target = ManaCost.Parse(typeSymbol).ToString();
-        var c = pool.Controller;
-        if (c == null) return false;
+    private sealed class ReflectedMana(Permanent land, Player controller, ManaCost mana)
+        : ManaAbility(land, controller, mana, () => !land.IsTapped && land.Zone == Majik.Core.Zones.ZoneType.Battlefield
+            && ControllerCanProduce(land, mana));
 
-        foreach (var card in c.Zones.Battlefield.GetCards())
-        {
-            if (ReferenceEquals(card, pool)
-                || card is not Permanent otherLand
-                || !CurrentTypes.HasType(otherLand, CardType.Land)
-                || otherLand.Name == ReflectingPoolName)
-            {
-                continue;
-            }
-
-            var produces = otherLand.Abilities
-                .OfType<ManaAbility>()
-                .Any(ma => ma.ManaGenerated.ToString() == target);
-            if (produces) return true;
-        }
-        return false;
-    }
-
-    private const string ReflectingPoolName = "Reflecting Pool";
+    private static bool ControllerCanProduce(Permanent pool, ManaCost mana) =>
+        pool.Controller?.Zones.Battlefield.GetCards().OfType<Permanent>()
+            .Where(land => CurrentTypes.HasType(land, CardType.Land))
+            .SelectMany(land => land.Abilities.OfType<ManaAbility>())
+            .Any(ability => ability is not ReflectedMana && ability.ManaGenerated.Equals(mana)) == true;
 
     /// <summary>
     /// Wire the "{T}: Add one mana of the chosen color" cycle (Sunken Citadel /

@@ -31,6 +31,14 @@ internal sealed class LastKnownStore
         }
     }
 
+    internal IReadOnlyDictionary<ObjectRef, ObjectNames>? DepartedNames()
+    {
+        Dictionary<ObjectRef, ObjectNames>? names = null;
+        foreach (var (reference, snapshot) in _snapshots)
+            (names ??= new()).Add(reference, snapshot.Names);
+        return names;
+    }
+
     public ObjectSnapshot? Of(ObjectRef reference) => _snapshots.GetValueOrDefault(reference);
 
     public ObjectSnapshot? LatestPermanent(Guid cardId) => _latestPermanent.GetValueOrDefault(cardId);

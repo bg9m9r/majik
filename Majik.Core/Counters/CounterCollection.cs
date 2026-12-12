@@ -29,15 +29,17 @@ public sealed class CounterCollection
     public Timestamp Since(CounterType type) =>
         _since is not null && _since.TryGetValue(type, out var stamp) ? stamp : default;
 
-    /// <summary>
-    /// CR 613 — optional hook the owning <see cref="Majik.Core.Cards.Permanent"/>
-    /// wires to invalidate the continuous-effects memoization cache whenever
-    /// the counter bag changes. The +1/+1 / -1/-1 P/T arithmetic is re-applied
-    /// per-Compute (so it needs no invalidation), but counter COUNTS also gate
-    /// other layered effects (Pelt Collector's trample at 3+ counters, etc.),
-    /// which the cache must refresh. Null until wired; a no-op when unset.
-    /// </summary>
+    /// <summary>Optional observer called after the game has applied the counter change.</summary>
     public Action? OnMutated { get; set; }
+
+    // The owner receives the kind before observers run. Clearing the bag changes any kind.
+    internal Action<CounterType?>? InvalidateCharacteristics { get; set; }
+
+    private void Changed(CounterType? kind)
+    {
+        InvalidateCharacteristics?.Invoke(kind);
+        OnMutated?.Invoke();
+    }
 
     public int Count(CounterType type) =>
         _counts.TryGetValue(type, out var n) ? n : 0;
@@ -48,7 +50,7 @@ public sealed class CounterCollection
         _counts[type] = Count(type) + amount;
         // CR 613.7c — stamped as it is put on; the others of its kind with it.
         (_since ??= new())[type] = (Stamps?.Invoke() ?? TimestampAuthority.Current).ForACounter();
-        OnMutated?.Invoke();
+        Changed(type);
     }
 
     public void Remove(CounterType type, int amount = 1)
@@ -62,7 +64,7 @@ public sealed class CounterCollection
             _since?.Remove(type);
         }
         else _counts[type] = next;
-        OnMutated?.Invoke();
+        Changed(type);
     }
 
     /// <summary>
@@ -77,7 +79,7 @@ public sealed class CounterCollection
         var total = _counts.Values.Sum();
         _counts.Clear();
         _since?.Clear();
-        OnMutated?.Invoke();
+        Changed(null);
         return total;
     }
 

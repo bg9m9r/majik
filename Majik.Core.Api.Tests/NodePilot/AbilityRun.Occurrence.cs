@@ -142,6 +142,9 @@ public sealed partial class AbilityRun
         else Game.Place(Owner, source);
     }
 
+    private static bool TransformsByAMode(CardData.CardEntity card) =>
+        card.Faces.Count > 0 && card.Faces[0].OracleText?.Contains("\n• Transform ", StringComparison.Ordinal) == true;
+
     private async Task ReachFace(Permanent source, CardDefinition print, string requested)
     {
         var controller = source.Controller!;
@@ -161,6 +164,14 @@ public sealed partial class AbilityRun
             Primitives.Transforming.Transform(new ResolutionContext(controller, null, Game.Context(controller), []), source);
             source.Name.Should().Be(front.Name);
             Game.Game.DayNight.BecomeNight();
+        }
+        else if (TransformsByAMode(_occurrence!.Card))
+        {
+            // The instruction is one mode of a triggered ability, which no frame of the pilot builds: the instruction itself is
+            // done (CR 701.27a). The line under proof is on the face it turns to.
+            Primitives.Transforming.Transform(new ResolutionContext(controller, null, Game.Context(controller), []), source);
+            // The card built by its name that has no second face to turn to has no old activation to compare with.
+            if (_cardName is not null && source.GetEffectiveName() == front.Name) BoundActivationCount = 0;
         }
         else
         {

@@ -166,8 +166,10 @@ public sealed class TriggeredMayInventoryTests
         var hand = new List<string> { "Mountain", "Lightning Bolt", "Memnite", "Grizzly Bears", "Vindicate", "Mind Stone" };
         if (inHand) hand.Insert(0, name);
         if (drive == Drive.EquipmentEnters) hand.Add("Bonesplitter");
+        // CR 118.3: the sacrifice payment is only offered with a Food available.
+        string[] food = name == "Bristlebud Farmer" ? ["Gingerbrute"] : [];
         var t = LiveTable.Create(
-            new Seat(Hand: [.. hand], Battlefield: inHand ? [.. Lands, "Grizzly Bears", "Mind Stone"] : [.. Lands, "Grizzly Bears", "Mind Stone", name],
+            new Seat(Hand: [.. hand], Battlefield: inHand ? [.. Lands, "Grizzly Bears", "Mind Stone"] : [.. Lands, "Grizzly Bears", "Mind Stone", name, .. food],
                 Graveyard: Graveyard, Library: LibraryFor.GetValueOrDefault(name, Library)),
             // Bob holds cards (a look at or reveal of his hand has a nonland card) and has a flyer.
             new Seat(Hand: ["Lightning Bolt", "Island", "Grizzly Bears"], Battlefield: ["Plains", "Island", "Ornithopter"],

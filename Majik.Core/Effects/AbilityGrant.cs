@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Layers;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.Effects;
 
@@ -114,12 +115,43 @@ internal sealed class AbilityGrant
     public IReadOnlyList<IAbility> On(Permanent bearer) =>
         _bearers.TryGetValue(bearer, out var held) ? held.Abilities : [];
 
-    /// <summary>The triggered abilities of this grant that are registered on
-    /// <paramref name="bearer"/> now (CR 603.10a: the ones a leaves-the-battlefield
-    /// ability of it can still look back at).</summary>
-    /// <summary>Makes the bearers exactly <paramref name="desired"/> (CR 611.3a).</summary>
-    public void Reconcile(IReadOnlyCollection<Permanent> desired)
+    // These mutations can be ruled out by a declarative selector. A new selector,
+    // custom candidate source or ability builder input takes the conservative path.
+    internal GrantMutation Reads(Selector selector) =>
+        Candidates is not null || While is not null || BuiltFrom is not null ? GrantMutation.All : selector switch
+        {
+            ZoneSelector zone => Reads(zone.Filter),
+            SourceSelector source => Reads(source.Filter),
+            AttachedToSelector attached => Reads(attached.Filter),
+            _ => GrantMutation.All,
+        };
+
+    private static GrantMutation Reads(ObjectFilter filter) => filter switch
     {
+        ObjectFilter.And both => Reads(both.A) | Reads(both.B),
+        ObjectFilter.Or either => Reads(either.A) | Reads(either.B),
+        ObjectFilter.Not negated => Reads(negated.A),
+        ObjectFilter.YouControlOne any => Reads(any.Matching),
+        ObjectFilter.WithAttached attached => Reads(attached.Attachment),
+        ObjectFilter.SourceCounters or ObjectFilter.WithCounters => GrantMutation.Counters,
+        ObjectFilter.WithKeyword => GrantMutation.Keywords,
+        ObjectFilter.IsTappedNow => GrantMutation.Tapped,
+        ObjectFilter.NoSpellCastByYouThisTurn => GrantMutation.SpellsCast,
+        ObjectFilter.AnyObject or ObjectFilter.HasCardType or ObjectFilter.HasCardSubtype
+            or ObjectFilter.HasCardSupertype or ObjectFilter.HasColor or ObjectFilter.ControlledByYou
+            or ObjectFilter.OwnedByTheController or ObjectFilter.NotTheSource or ObjectFilter.HasName
+            or ObjectFilter.SharesTheSourcesName => GrantMutation.None,
+        _ => GrantMutation.All,
+    };
+
+    /// <summary>Makes the bearers exactly <paramref name="desired"/> (CR 611.3a).</summary>
+    public void Reconcile(HashSet<Permanent> desired)
+    {
+        if (_refresh)
+        {
+            _refresh = false;
+            RevokeAll();
+        }
         if (BuiltFrom is not null)
         {
             var from = BuiltFrom();
@@ -130,13 +162,16 @@ internal sealed class AbilityGrant
             }
         }
 
-        if (_bearers.Count > 0)
-            foreach (var bearer in _bearers.Keys.Where(b => !desired.Contains(b, ReferenceEqualityComparer.Instance)).ToList())
-                RevokeFrom(bearer);
+        // Dictionary supports removing the current entry during enumeration.
+        foreach (var bearer in _bearers.Keys)
+            if (!desired.Contains(bearer)) RevokeFrom(bearer);
 
         foreach (var bearer in desired)
             if (!_bearers.ContainsKey(bearer)) GiveTo(bearer);
     }
+
+    private bool _refresh;
+    internal void RequestRefresh() => _refresh = true;
 
     public void RevokeAll()
     {
@@ -198,9 +233,8 @@ internal sealed class AbilityGrant
         foreach (var ability in abilities)
         {
             bearer.RemoveAbility(ability);
-            // CR 113.7a, 603.10a — what has triggered stays: the ability stops
-            // being registered, and the permanent's last known information still
-            // holds it for the move that is being announced.
+            // CR 113.7a, 603.10a. Retirement preserves both earlier pending firings
+            // and the matches already recorded on the departing event.
             if (ability is ITriggeredAbility triggered) manager?.RetireTriggeredAbility(triggered);
         }
     }

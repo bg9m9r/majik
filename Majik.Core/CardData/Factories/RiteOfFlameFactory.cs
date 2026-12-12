@@ -97,6 +97,6 @@ public static class RiteOfFlameFactory
     {
         ArgumentNullException.ThrowIfNull(controller);
         return controller.Zones.Graveyard.GetCards()
-            .Count(c => string.Equals(c.Name, CardName, StringComparison.Ordinal));
+            .Count(c => CardNames.Has(c, CardName));
     }
 }

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -472,6 +473,8 @@ public class Spell : ISpell, IHoldsObjects
     /// </summary>
     public bool IsCopy { get; set; }
 
+    internal ImmutableArray<Majik.Core.Costs.PaidObjectCost> PaidObjects { get; set; } = [];
+
     public int? ChosenX { get; init; }
 
     internal ValueObjects.ManaCost? CopiedManaValueBasis { get; init; }
@@ -522,7 +525,8 @@ public class Spell : ISpell, IHoldsObjects
 
     // The object the spell is, and the objects its targets are.
     IEnumerable<ObjectRef> IHoldsObjects.HeldObjects =>
-        SourceObject is { } held ? _chosen.Objects.Prepend(held) : _chosen.Objects;
+        (SourceObject is { } held ? _chosen.Objects.Prepend(held) : _chosen.Objects)
+            .Concat(PaidObjects.SelectMany(part => part.Objects.Select(paid => paid.Object)));
 
     /// <summary>This spell's targets in a simulated copy of the game, where
     /// <paramref name="copyOf"/> gives the copy's object for one of this
@@ -610,7 +614,7 @@ public class Spell : ISpell, IHoldsObjects
         // gates Converge (Prismatic Ending / Bring to Light, CR 202.2).
         var rc = ResolutionContext.For(
             Controller, agent, game, chosen, ct, sourceCard: Card)
-            with { SourceObject = SourceObject, ChosenX = ChosenX };
+            with { SourceObject = SourceObject, ChosenX = ChosenX, PaidObjects = PaidObjects };
 
         // Resolution logic (Rule 608) — await each effect in order.
         foreach (var effect in _effects)

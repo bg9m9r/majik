@@ -26,6 +26,9 @@ public sealed class Zoo(Scene scene, Func<bool, Player> seat, bool exchangeOwner
 
     public IList<(Permanent Object, Traits Traits)> All { get; } = [];
 
+    /// <summary>The name of the ability's source, which an object "with the same name as it" is given (CR 201.2a).</summary>
+    public string SourceName { get; set; } = "";
+
     /// <summary>The player an object is under: "you" for <paramref name="mine"/>, else an opponent.</summary>
     public Player Seat(bool mine) => seat(mine);
 
@@ -35,7 +38,8 @@ public sealed class Zoo(Scene scene, Func<bool, Player> seat, bool exchangeOwner
         var controller = seat(traits.Mine);
         // A stolen object (controller is not the owner) tells "you control" from "you own" (CR 108.3, 109.5).
         var owner = exchangeOwners ? seat(!traits.Mine) : controller;
-        var name = $"Probe {(char)('A' + _count % 26)}{_count++}";
+        var probe = $"Probe {(char)('A' + _count % 26)}{_count++}";
+        var name = traits.Name ?? (traits.SameName ? SourceName : probe);
         var supertypes = traits.Supertypes.ToArray();
         // What the source is attached to, and what shares a creature type with it, have the type the proofs give them for the purpose.
         var subtypes = (traits.IsHost || traits.SharesHost ? traits.Subtypes.Append(HostType) : traits.Subtypes).Distinct().ToArray();
@@ -84,16 +88,33 @@ public sealed class Zoo(Scene scene, Func<bool, Player> seat, bool exchangeOwner
             Majik.Core.Services.CountersService.Add(made, kind == "+1/+1" ? Majik.Core.Counters.CounterType.PlusOnePlusOne : Majik.Core.Counters.CounterType.MinusOneMinusOne, 1);
         if (traits.Tapped) made.Tap();
         if (traits.Commander) game.Game.Commanders.Designate(made, owner, cards: null);
-        if (traits.Enchanted)
-        {
-            var aura = new Enchantment($"Probe Aura {_count++}", "", subtypes: [CardSubtype.Aura]);
-            aura.AddAbility(new KeywordAbility("Enchant permanent", aura, controller));
-            aura.SetOwner(controller);
-            aura.SetController(controller);
-            game.Services.Zones.PutNewObjectOntoBattlefield(aura, controller, auraEntry: AuraEntry.AttachedTo(made));
-        }
         All.Add((made, traits));
+        foreach (var attached in traits.Attached)
+        {
+            if (attached == CardSubtype.Aura)
+            {
+                var aura = new Enchantment($"Probe Aura {_count++}", "", subtypes: [CardSubtype.Aura]);
+                aura.AddAbility(new KeywordAbility("Enchant permanent", aura, controller));
+                aura.SetOwner(controller);
+                aura.SetController(controller);
+                game.Services.Zones.PutNewObjectOntoBattlefield(aura, controller, auraEntry: AuraEntry.AttachedTo(made));
+            }
+            else Equip(made, attached, traits.Mine);
+        }
         return made;
+    }
+
+    // An Equipment of the same player's, attached to it (CR 301.5): an object of the scene like any other.
+    private void Equip(Permanent bearer, Majik.Core.Cards.Types.CardSubtype type, bool mine)
+    {
+        if (type != Majik.Core.Cards.Types.CardSubtype.Equipment)
+            throw new InvalidOperationException($"The zoo attaches no {type}.");
+        var equipment = Make(new Traits
+        {
+            Type = CardType.Artifact, TypeAsked = true, Mine = mine,
+            Subtypes = new HashSet<Majik.Core.Cards.Types.CardSubtype> { type },
+        });
+        equipment.AttachTo(bearer);
     }
 
     /// <summary>Attackers and blockers are declared after every object is placed: one attacking player at a time (CR 506.2).</summary>
@@ -116,7 +137,16 @@ public sealed class Zoo(Scene scene, Func<bool, Player> seat, bool exchangeOwner
             LiveAttack.Declare(attacking, defending, [.. attackers]);
         }
 
-        var blockers = All.Where(o => o.Traits.Blocking).ToList();
+        // A blocked creature has a blocker: one of the defending player's (CR 509.1h).
+        foreach (var blocked in All.Where(o => o.Traits.Blocked).ToList())
+        {
+            var defender = !ReferenceEquals(blocked.Object.Controller, seat(true));
+            Make(new Traits { Mine = defender, Blocking = true, Blocks = blocked.Object });
+        }
+
+        var blockers = All.Where(o => o.Traits.Blocking && o.Traits.Blocks is null).ToList();
+        foreach (var (blocker, traits) in All.Where(o => o.Traits.Blocks is not null).ToList())
+            LiveAttack.Block(blocker, traits.Blocks!);
         if (blockers.Count > 0)
         {
             var blockerSeat = blockers[0].Object.Controller!;

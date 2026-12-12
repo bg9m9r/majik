@@ -16,11 +16,12 @@ internal static class EffectPhrases
     public static Affected? Subject(IGrammar grammar, Phrase phrase, string subject) =>
         grammar.Read<Affected>(NodeKind.Filter, phrase with { Text = subject });
 
-    /// <summary>Plural subjects agree with "get" and "gain".</summary>
+    /// <summary>A plural subject ("creatures you control") agrees with "get" and "gain"; every other, "each creature you
+    /// control" among them, with "gets" and "gains".</summary>
     public static bool Agrees(Affected who, string verb, string stem) => verb == Verb(who, stem);
 
     public static string Verb(Affected who, string stem) =>
-        who is Affected.Each or Affected.Target { Distributive: true } ? stem : stem + "s";
+        who is Affected.Each { Distributive: false } or Affected.Target { Distributive: true } ? stem : stem + "s";
 
     public static DurationDef? Duration(IGrammar grammar, Phrase phrase, string words) =>
         grammar.Read<DurationDef>(NodeKind.Duration, phrase with { Text = words });

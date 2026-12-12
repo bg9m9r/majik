@@ -1,3 +1,4 @@
+using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Zones;
@@ -586,16 +587,16 @@ public static class CastingRestrictions
     /// True if at least one registered block currently prevents casting a
     /// spell named <paramref name="cardName"/> (CR 601.3).
     /// </summary>
-    public static bool IsCardNameBlocked(string cardName)
+    public static bool IsCardNameBlocked(string cardName) => IsCardNameBlocked(new ObjectNames(cardName));
+
+    internal static bool IsCardNameBlocked(ObjectNames names)
     {
-        if (string.IsNullOrEmpty(cardName)) return false;
         var store = Current;
         lock (store.Gate)
         {
             foreach (var entry in store.NamedCardBlocks)
             {
-                if (string.Equals(entry.Name, cardName,
-                        StringComparison.OrdinalIgnoreCase))
+                if (names.Has(entry.Name))
                 {
                     return true;
                 }
@@ -641,18 +642,19 @@ public static class CastingRestrictions
     /// <paramref name="player"/> from casting a spell named
     /// <paramref name="cardName"/> (CR 601.3 — Reflector Mage shape).
     /// </summary>
-    public static bool IsCardNameBlockedForPlayer(Player player, string cardName)
+    public static bool IsCardNameBlockedForPlayer(Player player, string cardName) =>
+        IsCardNameBlockedForPlayer(player, new ObjectNames(cardName));
+
+    internal static bool IsCardNameBlockedForPlayer(Player player, ObjectNames names)
     {
         if (player == null) return false;
-        if (string.IsNullOrEmpty(cardName)) return false;
         var store = Current;
         lock (store.Gate)
         {
             foreach (var entry in store.NamedCardBlocksByPlayer)
             {
                 if (entry.PlayerId == player.Id
-                    && string.Equals(entry.Name, cardName,
-                        StringComparison.OrdinalIgnoreCase))
+                    && names.Has(entry.Name))
                 {
                     return true;
                 }

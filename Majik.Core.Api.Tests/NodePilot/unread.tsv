@@ -2,14 +2,9 @@ Grouping key	Unread occurrences	Failed reader and phrase	Issue
 Discard a creature card: ~ gets +2/+2 until end of turn.	2	Cost reader refused Discard a creature card	#5454
 Discard a historic card: ~ gains indestructible until end of turn.	1	Cost reader refused Discard a historic card	#5454
 Discard a land card: ~ gets +1/+1 until end of turn.	1	Cost reader refused Discard a land card	#5454
-Max speed — Sacrifice ~: Creatures and Vehicles you control gain haste until end of turn.	1	Subject reader refused Creatures and Vehicles you control	#5455
-Sacrifice a Saproling: Each creature you control that's a Fungus or a Saproling gets +1/+1 until end of turn.	1	Subject reader refused Each creature you control that's a Fungus or a Saproling	#5456
 {1}, Sacrifice a creature of the chosen type: Target creature you control gains indestructible until end of turn.	1	Cost reader refused Sacrifice a creature of the chosen type	#5468
 {1}, {T}: Target creature gains banding until end of turn.	1	refused by owner decision (majik.project#184)	majik.project#184
 {1}: ~ gains banding until end of turn.	1	refused by owner decision (majik.project#184)	majik.project#184
-{1}{B}{B}: Each creature you control with flying, deathtouch, and/or lifelink gets +1/+0 until end of turn.	1	Subject reader refused Each creature you control with flying, deathtouch, and/or lifelink	#5456
-{1}{B}{B}: Veldrane gets -3/-0 and gains forestwalk until end of turn.	1	Subject reader refused Veldrane	#5467
-{1}{R}: Creatures you control named ~ get +1/+0 until end of turn.	1	Subject reader refused Creatures you control named Genasi Enforcers	#5456
 {1}{W}: Target Bird creature gains banding until end of turn.	1	refused by owner decision (majik.project#184)	majik.project#184
 {2}, Sacrifice another creature or an enchantment: ~ gains first strike until end of turn.	1	Cost reader refused Sacrifice another creature or an enchantment	#5468
 {2}, {T}: All creatures get +2/+2 for as long as ~ remains tapped.	1	Duration reader refused for as long as this artifact remains tapped	#5453
@@ -25,14 +20,7 @@ Sacrifice a Saproling: Each creature you control that's a Fungus or a Saproling 
 {3}: Attacking creatures banded with ~ gain trample until end of turn.	1	refused by owner decision (majik.project#184)	majik.project#184
 {3}: ~ gains banding until end of turn.	1	refused by owner decision (majik.project#184)	majik.project#184
 {3}{B}{R}, Sacrifice a suspected creature: Target creature gets -5/-5 until end of turn.	1	Cost reader refused Sacrifice a suspected creature	#5468
-{B}, {T}, Sacrifice ~: Each equipped creature and Equipment you control gains deathtouch until end of turn.	1	Subject reader refused Each equipped creature and Equipment you control	#5456
-{B}: Crovax gains flying until end of turn.	1	Subject reader refused Crovax	#5467
 {B}{B}: Creatures with shadow get +1/+0 until end of turn and creatures without shadow get -1/-0 until end of turn.	1	Effect reader cannot bind two independent P/T changes	#5469
 {G}: ~ gains banding until end of turn.	1	refused by owner decision (majik.project#184)	majik.project#184
-{R/W}: Red creatures and white creatures you control gain first strike until end of turn.	1	Subject reader refused Red creatures and white creatures you control	#5456
 {R}, Sacrifice another creature or an enchantment: ~ gets +1/+0 and gains menace until end of turn.	1	Cost reader refused Sacrifice another creature or an enchantment	#5468
-{R}: Each creature you control gets +1/+0 until end of turn.	1	Subject reader refused Each creature you control	#5456
-{R}{G}: Each blocked creature gets +1/+0 and gains trample until end of turn.	1	Subject reader refused Each blocked creature	#5456
-{R}{G}{W}: ~ and each other creature with the same name as it get +3/+3 until end of turn.	1	Subject reader refused This creature and each other creature with the same name as it	#5456
-{T}: Each 1/1 creature you control gets +1/+2 until end of turn.	1	Subject reader refused Each 1/1 creature you control	#5456
 {X}{B}{B}: Target creature gets -0/-X until end of turn and ~ gets +X/+0 until end of turn.	1	Effect reader cannot bind two independent P/T changes	#5469

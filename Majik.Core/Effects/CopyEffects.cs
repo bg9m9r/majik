@@ -47,7 +47,7 @@ public sealed record CopyExceptions(
         {
             Values = values with
             {
-                Name = Name ?? values.Name,
+                Names = Name is null ? values.Names : new(Name),
                 ManaCost = ManaCost ?? values.ManaCost,
                 Colors = Colors?.ToImmutableHashSet() ?? values.Colors,
                 Power = PowerToughness?.Power ?? values.Power,
@@ -255,7 +255,7 @@ public static class CopyEffects
         var faces = SelectedFaces.Physical(source);
         var printed = new CopySpec(new ObjectCharacteristics
         {
-            Name = source.Name,
+            Names = CardNames.Printed(source, faces),
             // A copy of a back face has no mana cost: mana value 0 (CR 202.3b).
             ManaCost = source.UpBackFace is not null
                 || faces is { Selection: FaceSelection.Back, Definition.Layout: Layout.Transform } ? "" : source.ManaCost,
@@ -301,7 +301,7 @@ public static class CopyEffects
             Seq.Of(new FaceDef(anonymous, default)), "generated:face-down");
         return new CopySpec(new ObjectCharacteristics
         {
-            Name = values.Name,
+            Names = values.Names,
             ManaCost = values.ManaCost,
             Types = values.Types.ToImmutableHashSet(),
             Abilities = Keywords(values.Keywords),

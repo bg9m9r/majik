@@ -55,7 +55,7 @@ public static class ChosenDiscard
         ArgumentNullException.ThrowIfNull(cost);
         if (player == null || cost.EligibleDiscards(player).Count == 0) return null;
         var pick = Resolve(cost, player);
-        Majik.Core.Primitives.Fx.DiscardCard(player, pick, wasCost: true);
+        Majik.Core.Primitives.Fx.DiscardCard(player, pick, wasCost: true, source: (cost as CostWithSource)?.CostSource);
         return pick;
     }
 }

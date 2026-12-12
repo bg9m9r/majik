@@ -186,6 +186,34 @@ public class DetentionSphereFactoryTests
             "the resolving sphere is never swept by its own ability");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheTriggerExcludesItsPrintedLiteralAfterItsSourceChangesName(bool checkOffer)
+    {
+        using var game = new Majik.TestSupport.TestGame();
+        using var scope = game.Game.EnterScope();
+        var sphere = game.Place(game.Alice, DetentionSphereFactory.Create(game.Alice));
+        var otherSphere = game.Place(game.Bob, DetentionSphereFactory.Create(game.Bob));
+        var bear = game.Place(game.Bob, new Creature("Bear", "{2}", 2, 2));
+        var trigger = sphere.Abilities.OfType<TriggeredAbility>().Single(t => t.TargetRequests.Count == 1);
+        Majik.Core.Effects.CopyEffects.RegisterCopy(game.Services.Effects, sphere, bear);
+        if (checkOffer)
+        {
+            var candidates = Majik.Core.Targeting.TargetEvaluator.Candidates(trigger.TargetRequests.Single().Spec,
+                game.Context(), new(game.Alice, sphere));
+            candidates.Should().Contain(bear).And.NotContain(otherSphere);
+        }
+        else
+        {
+            game.Script(game.Alice).QueueYesNo(true);
+            trigger.SetChosenTargets([new object[] { bear }]);
+            trigger.Resolve();
+            bear.Zone.Should().Be(ZoneType.Exile);
+            otherSphere.Zone.Should().Be(ZoneType.Battlefield);
+        }
+    }
+
     private static Creature MakeCreature(string name, Player controller)
     {
         var c = new Creature(name, "{1}", 1, 1);

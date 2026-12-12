@@ -11,6 +11,7 @@
           "type": "exile_until_leaves",
           "targetFilter": "nonland_permanent",
           "opponentControlsOnly": false,
+          "excludedName": "Detention Sphere",
           "sameNameGroup": true,
           "optional": true
         }

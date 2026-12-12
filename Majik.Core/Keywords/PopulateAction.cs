@@ -52,7 +52,9 @@ public static class PopulateAction
             _ => await ChooseAsync(player, tokens, decisions, ct).ConfigureAwait(false),
         };
 
-        IReadOnlyList<Permanent> made = chosen is null ? [] : await CopyOf(chosen, player, context ?? ResolutionContext.For(player, null, null, null, ct)).ConfigureAwait(false);
+        IReadOnlyList<Permanent> made = chosen is null ? [] : await TokenFactory.CreateCopiesAsync(chosen, player,
+            context ?? ResolutionContext.For(player, null, null, null, ct),
+            zones: player.Game?.Services.Zones ?? ZoneServiceRegistry.Get(player)).ConfigureAwait(false);
         player.Bus?.Publish(new KeywordActionEvent(KeywordActionFamilies.Populate, player, 1, made));
         return made;
     }
@@ -60,18 +62,6 @@ public static class PopulateAction
     /// <summary>The creature tokens <paramref name="player"/> controls (CR 701.36a).</summary>
     public static IEnumerable<Permanent> CreatureTokensOf(Player player) =>
         player.Zones.Battlefield.GetCards().Creatures().Where(p => p.IsToken);
-
-    private static async ValueTask<IReadOnlyList<Permanent>> CopyOf(Permanent token, Player player, ResolutionContext ctx)
-    {
-        var zones = player.Game?.Services.Zones ?? ZoneServiceRegistry.Get(player);
-        // A predefined token that became a creature (an animated Treasure):
-        // its copy is that predefined token (CR 111.10, 707.2).
-        if (PredefinedToken.All.FirstOrDefault(t => t.Name == token.Name) is { } predefined)
-        {
-            return TokenFactory.CreatePredefined(predefined, player, 1, zones);
-        }
-        return await TokenFactory.CreateCopiesAsync(token, player, ctx, zones: zones).ConfigureAwait(false);
-    }
 
     private static async ValueTask<Permanent> ChooseAsync(
         Player player, List<Permanent> tokens, IDecisions? asking, CancellationToken ct)

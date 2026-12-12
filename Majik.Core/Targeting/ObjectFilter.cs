@@ -70,13 +70,30 @@ public abstract record ObjectFilter
     /// <summary>The suspected designation (CR 701.60).</summary>
     public static ObjectFilter Suspected { get; } = new IsSuspected();
 
-    public static ObjectFilter Named(string name) => new HasName(name);
-
     /// <summary>"Tapped".</summary>
     public static ObjectFilter Tapped { get; } = new IsTappedNow();
 
     /// <summary>"Attacking" (CR 508.1k).</summary>
     public static ObjectFilter Attacking { get; } = new IsAttackingNow();
+
+    /// <summary>"Blocked" (CR 509.1h): an attacking creature a creature was declared as a blocker for, whatever happened to that
+    /// blocker since.</summary>
+    public static ObjectFilter Blocked { get; } = new IsBlockedNow();
+
+    /// <summary>"Named [name]": one of the object's names now is <paramref name="name"/> (CR 201.2a). An object with no name
+    /// has no name in common with anything.</summary>
+    public static ObjectFilter Named(string name) => new HasName(name);
+
+    /// <summary>"With the same name as it", "it" being the effect's source: they have a name in common now (CR 201.2a), the
+    /// source's last known one once it has left (CR 608.2h). A nameless object shares none.</summary>
+    public static ObjectFilter SharesNameWithSource { get; } = new SharesTheSourcesName();
+
+    /// <summary>"Equipped", "enchanted": something that matches <paramref name="attachment"/> is attached to the object
+    /// (CR 301.5, 303.4).</summary>
+    public static ObjectFilter HasAttached(ObjectFilter attachment) => new WithAttached(attachment);
+
+    // CR 303.4b: an enchanted permanent has an Aura attached to it.
+    internal static ObjectFilter Enchanted { get; } = HasAttached(Is(CardSubtype.Aura));
 
     /// <summary>"During your turn": the active player is the effect's controller.</summary>
     public static ObjectFilter DuringYourTurn { get; } = new InYourTurn();
@@ -137,12 +154,6 @@ public abstract record ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => now.Types.Contains(Type);
         internal override CharacteristicSet Reads => CharacteristicSet.Types;
-    }
-
-    internal sealed record HasName(string Name) : ObjectFilter
-    {
-        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => Cards.CardNames.Equal(now.Name, Name);
-        internal override CharacteristicSet Reads => CharacteristicSet.Name;
     }
 
     internal sealed record HasChosenCreatureType : ObjectFilter
@@ -271,20 +282,40 @@ public abstract record ObjectFilter
         internal override CharacteristicSet Reads => CharacteristicSet.None;
     }
 
-    // CR 303.4b — a permanent is enchanted by an Aura attached to it.
-    internal sealed record IsEnchanted : ObjectFilter
+    internal sealed record IsBlockedNow : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => obj.Blocked;
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+    }
+
+    internal sealed record HasName(string Name) : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => now.Names.Has(Name);
+        internal override CharacteristicSet Reads => CharacteristicSet.Name;
+    }
+
+    internal sealed record SharesTheSourcesName : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) =>
+            now.Names.Shares(scope.View.NamesOf(scope.Source));
+
+        internal override CharacteristicSet Reads => CharacteristicSet.Name;
+    }
+
+    internal sealed record WithAttached(ObjectFilter Attachment) : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now)
         {
             foreach (var index in scope.View.Board.IndexesIn(ZoneType.Battlefield))
             {
-                var attachment = scope.View.Board.Objects[index];
-                if (attachment.AttachedTo == obj.Ref && scope.View.Row(index).Subtypes.Contains(CardSubtype.Aura)) return true;
+                var attached = scope.View.Board.Objects[index];
+                if (attached.AttachedTo == obj.Ref && Attachment.Matches(scope, attached, scope.View.Row(index))) return true;
             }
             return false;
         }
 
-        internal override CharacteristicSet Reads => CharacteristicSet.Subtypes;
+        // What it reads is read of the attachments: an effect that changes one of those may change the answer (CR 613.8a).
+        internal override CharacteristicSet Reads => Attachment.Reads;
     }
 
     internal sealed record ExactPt(int Power, int Toughness) : ObjectFilter

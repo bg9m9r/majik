@@ -2081,6 +2081,51 @@ public class RemoteAgentTests
         (await task).Should().Equal(1, 2);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DamageCorrection_AnIllegalEditStaysPendingUntilClosureOrCancellation(bool close)
+    {
+        using var cancel = new CancellationTokenSource();
+        var agent = new RemoteAgent(_alice);
+        var channel = _game.Services.Decisions;
+        channel.Policy = channel.Policy with { Remote = channel.Policy.Remote with { MaxRefusals = 0 } };
+        var decided = new List<Majik.Core.Decisions.DecisionLogEntry>();
+        channel.Decided += decided.Add;
+        var review = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        agent.PromptRequested += _ =>
+        {
+            if (agent.PendingPayload?.Notice is not null) review.TrySetResult();
+        };
+        var source = new Sorcery("Arc Lightning", "{2}{R}") { Owner = _alice };
+        var pending = channel.Through(_alice, agent).ChooseDamageDivisionAsync(
+            null, source, 3, [_game.Bob, _game.Carol], cancel.Token);
+
+        ChooseDamageDivisionCommand Split(int first, int second) =>
+            new([new(_game.Bob.Id, first), new(_game.Carol.Id, second)]) { PlayerId = _alice.Id };
+        agent.Submit(Split(0, 3));
+        (await Task.WhenAny(review.Task, pending).WaitAsync(HangGuard.Bound)).Should().BeSameAs(review.Task);
+        var original = agent.PendingPayload;
+        Assert.Throws<InvalidOperationException>(() => agent.Submit(Split(int.MaxValue, int.MaxValue)))
+            .Message.Should().Contain("4294967294");
+        agent.PendingPayload.Should().BeSameAs(original);
+        pending.IsCompleted.Should().BeFalse();
+
+        if (close)
+        {
+            agent.Close();
+            (await pending.WaitAsync(HangGuard.Bound)).Should().Equal(2, 1);
+            decided.Should().ContainSingle().Which.Origin.Should().Be(Majik.Core.Decisions.AnswerOrigin.FallbackSeatClosed);
+        }
+        else
+        {
+            cancel.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending.WaitAsync(HangGuard.Bound));
+            decided.Should().BeEmpty();
+        }
+        agent.HasPending.Should().BeFalse();
+    }
+
     [Fact]
     public async Task ChooseDamageDivision_PromptPayload_ClearedAfterSubmit()
     {

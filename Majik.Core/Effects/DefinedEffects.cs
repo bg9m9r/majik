@@ -36,10 +36,16 @@ internal interface IDefinedEffect
 /// is being worked out, and the legacy service has no half of it to give
 /// (CR 613.8; the layer engine reads its view so far).</param>
 internal readonly record struct LiveScope(
-    Permanent? Source, Player? You, ContinuousEffectsService? Effects, bool BeforeTypeLayer = false, PermanentState? AttachmentState = null)
+    Permanent? Source, Player? You, ContinuousEffectsService? Effects, bool BeforeTypeLayer = false, PermanentState? AttachmentState = null,
+    bool SourceHasLeft = false)
 {
     internal ICard? CostSource { get; init; }
     internal ObjectRef? TargetSource { get; init; }
+    internal ObjectNames? LastNames { get; init; }
+
+    /// <summary>The source's names (CR 201.2a): the ones it left with when the effect is of a source that has gone (CR 608.2h),
+    /// else the ones it has now; none for an effect with no source.</summary>
+    public ObjectNames NamesOfSource => LastNames ?? (Source is null ? default : CardNames.Current(Source));
 
     /// <summary>What the source is attached to: the host an effect of a source that has left was given (CR 608.2h), else what it is
     /// attached to now.</summary>
@@ -243,7 +249,7 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
                 var printed = active.Printed.Single().ToCharacteristics();
                 var values = part.Spec.Values with
                 {
-                    Name = printed.Name,
+                    Names = printed.Names,
                     Types = printed.Types,
                     Subtypes = printed.Subtypes,
                     Supertypes = printed.Supertypes,
@@ -263,7 +269,7 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
             var faces = part.Spec.Faces!.ForReceiver(_anchor);
             var spec = part.Spec with { Faces = faces, Values = part.Spec.Values with
             {
-                Name = string.Join(" // ", faces.Names), ManaCost = faces.Cost,
+                Names = faces.ActiveNames, ManaCost = faces.Cost,
                 Colors = faces.Printed.SelectMany(p => p.ToCharacteristics().Colors).ToImmutableHashSet(),
             }};
             return new ContinuousEffectDef(current.Affects, [new LayerPart.Copy(spec)], current.Duration);
@@ -419,7 +425,7 @@ public sealed class DefinedStaticEffect : StaticAbilityEffect, IDefinedEffect
     /// <summary>Makes every ability object again, for a grant whose abilities changed.</summary>
     public void Refresh()
     {
-        Grant?.RevokeAll();
+        Grant?.RequestRefresh();
         Sync();
     }
 

@@ -3,6 +3,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.CardData.SpellTemplates.Templates.Counters;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Game;
@@ -699,21 +700,20 @@ public sealed class DestroyAllBasicLandTypeTemplate : ISpellTemplate
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx)
     {
         var basic = @params["basic"];
-        // Match by card name (basic land naming convention) or by subtype.
-        var singular = basic switch
+        // CR 205.3i, 305.6: a basic land type is a subtype of the permanent.
+        var subtype = basic switch
         {
-            "plains" => "Plains",
-            "islands" => "Island",
-            "swamps" => "Swamp",
-            "mountains" => "Mountain",
-            "forests" => "Forest",
-            _ => string.Empty,
+            "plains" => CardSubtype.Plains,
+            "islands" => CardSubtype.Island,
+            "swamps" => CardSubtype.Swamp,
+            "mountains" => CardSubtype.Mountain,
+            "forests" => CardSubtype.Forest,
+            _ => throw new ArgumentException($"Unknown land type: {basic}", nameof(@params)),
         };
         return Majik.Core.CardData.SpellTemplates.Templates.Destroy.DestroySpellFactory
             .DestroyAllPermanentsSpell(
                 ctx.Caster,
-                card => card.HasType(Majik.Core.Cards.Types.CardType.Land) &&
-                        string.Equals(card.Name, singular, StringComparison.OrdinalIgnoreCase),
+                card => CurrentTypes.HasType(card, CardType.Land) && CurrentTypes.HasSubtype(card, subtype),
                 $"all {basic}");
     }
 }

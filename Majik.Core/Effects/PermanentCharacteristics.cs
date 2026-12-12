@@ -23,7 +23,8 @@ public class PermanentCharacteristics
     /// permanent named X" / same-name matching counts a clone of X. Mirrors the
     /// <see cref="Colors"/> / <see cref="Supertypes"/> seed-then-mutate shape.
     /// </summary>
-    public string Name { get; set; } = string.Empty;
+    internal Cards.ObjectNames Names { get; set; }
+    public string Name { get => Names.Display; set => Names = new(value); }
 
     /// <summary>
     /// CR 707.2 / CR 613.2 (Layer 1) — the permanent's effective MANA COST
