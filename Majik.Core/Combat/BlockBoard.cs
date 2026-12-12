@@ -60,6 +60,14 @@ internal sealed class BlockBoard
     public int Weight(Permanent blocker, Permanent attacker) => _pairs[(blocker, attacker)].Weight;
     public bool Taxed(Permanent blocker, Permanent attacker) => _pairs[(blocker, attacker)].Taxed;
 
+    // A registered cost may depend on game state outside the layer generation.
+    public bool TaxesMatch(AttackRestrictionRegistry costs)
+    {
+        foreach (var ((blocker, attacker), pair) in _pairs)
+            if (costs.IsTaxed(blocker, attacker) != pair.Taxed) return false;
+        return true;
+    }
+
     public string? Check(BlockPlan plan)
     {
         if (BlockRestrictionBroken(plan, out var obeyed) is { } broken) return broken;

@@ -1,5 +1,6 @@
 using Majik.Core.Cards;
 using Majik.Core.Players;
+using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 
 namespace Majik.Core.Combat;
@@ -152,8 +153,6 @@ public sealed class PayPerAttackerRestriction : AttackRestriction
 
 /// <summary>CR 509.1d — a cost to block: "creatures can't block unless their
 /// controller pays {cost} for each of those creatures".</summary>
-/// <param name="genericFor">The generic mana the blocker costs to block that
-/// attacker now; 0 when this asks nothing.</param>
 public sealed class BlockCost
 {
     private readonly Func<Permanent, Permanent, int>? _perPair;
@@ -221,16 +220,25 @@ public sealed class AttackRestrictionRegistry
     public int CostToBlock(Permanent blocker, Permanent attacker) =>
         _blockCosts.Sum(c => c.CostToBlock(blocker, attacker));
 
-    internal int CostToBlock(IReadOnlyList<Players.Agents.BlockerDeclaration> blocks)
+    // CR 509.1d — a blocker-wide cost is incurred at that blocker's first pair.
+    // At the same pair, drop a pair-specific charge before dropping the whole blocker.
+    internal IEnumerable<(BlockerDeclaration Block, bool PerBlocker, int Generic)> BlockCharges(
+        IReadOnlyList<BlockerDeclaration> blocks)
     {
-        var total = 0;
-        foreach (var cost in _blockCosts)
+        if (!HasBlockCosts) yield break;
+        var seen = new HashSet<Permanent>(ReferenceEqualityComparer.Instance);
+        foreach (var block in blocks)
         {
-            HashSet<Permanent>? paidFor = cost.IsPerBlocker ? new(ReferenceEqualityComparer.Instance) : null;
-            foreach (var (blocker, attacker) in blocks)
-                if (paidFor is null || paidFor.Add(blocker)) total += cost.CostToBlock(blocker, attacker);
+            var first = seen.Add(block.Blocker);
+            int wide = 0, pair = 0;
+            foreach (var cost in _blockCosts)
+            {
+                if (!cost.IsPerBlocker) pair += cost.CostToBlock(block.Blocker, block.Attacker);
+                else if (first) wide += cost.CostToBlock(block.Blocker, block.Attacker);
+            }
+            if (wide > 0) yield return (block, true, wide);
+            if (pair > 0) yield return (block, false, pair);
         }
-        return total;
     }
 
     internal bool IsTaxed(Permanent blocker, Permanent attacker) =>

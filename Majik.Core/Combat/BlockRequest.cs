@@ -53,7 +53,8 @@ public sealed class BlockRequest
         {
             var effects = Effects ?? Defender.Game?.Services.Effects;
             var costs = _costs?.BlockCostVersion ?? 0;
-            if (_board is null || _boardGeneration != effects?.Generation || _costVersion != costs)
+            if (_board is null || _boardGeneration != effects?.Generation || _costVersion != costs
+                || (_costs is { HasBlockCosts: true } && !_board.TaxesMatch(_costs)))
             {
                 _board = new BlockBoard(Attackers, Eligible, Effects, _costs is { HasBlockCosts: true } ? _costs.IsTaxed : null,
                     defender: Defender);
@@ -76,8 +77,8 @@ public sealed class BlockRequest
     public ManaCost? CostOf(BlockPlan plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        if (_costs is null) return null;
-        var generic = _costs.CostToBlock(plan.Blockers);
+        if (_costs is not { HasBlockCosts: true }) return null;
+        var generic = _costs.BlockCharges(plan.Blockers).Sum(c => c.Generic);
         return generic > 0 ? ManaCost.Zero.AddGenericCost(generic) : null;
     }
 
@@ -104,20 +105,21 @@ public sealed class BlockRequest
 
     /// <summary>
     /// The nearest legal declaration to <paramref name="plan"/>: see
-    /// <see cref="CombatDeclarationRules.RepairBlocks"/>; then blocks that cost
-    /// mana are left out, last first, until the total can be paid.
+    /// <see cref="CombatDeclarationRules.RepairBlocks"/>. Remove charges last
+    /// first, keeping all pairs covered by each retained blocker-wide toll.
     /// <c>Repair(BlockPlan.None)</c> is the declaration that makes no choice.
     /// </summary>
     public BlockPlan Repair(BlockPlan plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        var legal = Board.Repair(plan);
+        var board = Board;
+        var legal = board.Repair(plan);
         while (Unpayable(legal) is not null)
         {
-            var kept = legal.Blockers.ToList();
-            var last = kept.FindLastIndex(d => Board.Taxed(d.Blocker, d.Attacker));
-            kept.RemoveAt(last);
-            legal = Board.Repair(new BlockPlan(kept));
+            var last = _costs!.BlockCharges(legal.Blockers).Last();
+            plan = new BlockPlan(plan.Blockers.Where(d => last.PerBlocker
+                ? d.Blocker != last.Block.Blocker : d != last.Block).ToArray());
+            legal = board.Repair(plan);
         }
         return legal;
     }
