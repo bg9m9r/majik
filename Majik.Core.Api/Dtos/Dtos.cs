@@ -806,7 +806,11 @@ public sealed record PromptDto(
     /// <summary>CR 509.1c — a free legal declaration for scripting. On a block prompt,
     /// null means an empty declaration is legal.</summary>
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<BlockerDeclarationDto>? DefaultBlocks = null);
+    IReadOnlyList<BlockerDeclarationDto>? DefaultBlocks = null,
+    /// <summary>Proposed selections on their declaration review. An empty list
+    /// proposes no declarations. Null means no proposal for this command.</summary>
+    IReadOnlyList<AttackerDeclarationDto>? ProposedAttackers = null,
+    IReadOnlyList<BlockerDeclarationDto>? ProposedBlockers = null);
 
 /// <summary>
 /// #3983 — body of <see cref="PromptDto.CardNameView"/>: a "choose a card name"

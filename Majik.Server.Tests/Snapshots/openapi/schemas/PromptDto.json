@@ -232,6 +232,24 @@
       "format": "uuid",
       "type": "string"
     },
+    "proposedAttackers": {
+      "items": {
+        "$ref": "#/components/schemas/AttackerDeclarationDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "proposedBlockers": {
+      "items": {
+        "$ref": "#/components/schemas/BlockerDeclarationDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
     "requirementsToObey": {
       "format": "int32",
       "pattern": "^-?(?:0|[1-9]\\d*)$",

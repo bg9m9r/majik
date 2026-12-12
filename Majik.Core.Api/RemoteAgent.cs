@@ -568,7 +568,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
                 var split = new int[damageDivisionTargets.Count];
                 for (var i = 0; i < damageDivisionTargets.Count; i++)
                 {
-                    var id = DamageDivisionTargetId(damageDivisionTargets[i]);
+                    var id = RecipientId(damageDivisionTargets[i]);
                     if (amountById.Remove(id, out var amount)) split[i] = amount;
                 }
                 if (amountById.Count != 0)
@@ -816,20 +816,17 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         _ => false,
     };
 
-    // CR 601.2d — the wire id for a divide-damage target token: a permanent /
-    // card target rides on the id this player knows it by; a player target on
-    // its Player.Id.
-    private Guid DamageDivisionTargetId(object target) => target switch
+    // CR 601.2d — a card recipient uses the id this player knows it by.
+    private Guid RecipientId(object target) => target switch
     {
         ICard card => StateSnapshotter.IdFor(card, _player),
         Player player => player.Id,
         _ => Guid.Empty,
     };
 
-    // CR 601.2d — human-readable label for a divide-damage target row.
-    private static string DamageDivisionTargetName(object target, Player viewer) => target switch
+    private string RecipientName(object target) => target switch
     {
-        ICard card => StateSnapshotter.DisplayName(card, viewer),
+        ICard card => StateSnapshotter.DisplayName(card, _player),
         Player player => player.Name,
         _ => "(unknown)",
     };
@@ -1714,19 +1711,25 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
     public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(eligibleAttackers);
-        // Mirror the other payload-bearing prompts: stash before Prompt fires
-        // PromptRequested observers, never on top of a still-pending prompt.
-        if (_pending != null)
-        {
-            throw new InvalidOperationException("A prompt is already pending.");
-        }
         // The engine's request; a caller that only has the eligible creatures
         // gets one built from them.
-        var request = ctx?.AttackDeclaration ?? new Majik.Core.Combat.AttackRequest(
+        var request = ctx?.AttackDeclaration ?? new AttackRequest(
             _player, eligibleAttackers, ctx?.AllPlayers is { Count: > 0 } all ? all : new[] { _player },
             Layers, Majik.Core.Combat.AttackRestrictionRegistryProvider.Current);
+        return PresentAttack(request, eligibleAttackers, correction: null, ct);
+    }
+
+    private Task<CombatPlan> PresentAttack(AttackRequest request, IReadOnlyList<Permanent> eligibleAttackers,
+        DecisionCorrection<CombatPlan>? correction, CancellationToken ct)
+    {
+        if (_pending != null) throw new InvalidOperationException("A prompt is already pending.");
+        var suggested = correction?.Proposal?.Answer.Attackers;
+        var review = correction is null ? null : DeclarationReviewLabel("attacks", correction.Reason, suggested?.Select(DescribeAttack));
         var mustAttack = request.MustAttack;
         _pendingPayload = new PromptPayload(
+            Label: review,
+            Notice: review,
+            ProposedAttackers: suggested?.Select(DescribeAttackIds).ToArray(),
             EligibleAttackerIds: eligibleAttackers.Select(Known).ToList(),
             AttackOptions: eligibleAttackers.Select(p =>
             {
@@ -1734,7 +1737,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
                 var defenders = request.DefendersFor(p);
                 return new AttackOptionDto(
                     Known(p),
-                    defenders.Select(d => d is Player pl ? pl.Id : StateSnapshotter.IdFor((ICard)d, _player)).ToList(),
+                    defenders.Select(RecipientId).ToList(),
                     mustAttack.Contains(p),
                     Majik.Core.Combat.CombatDeclarationRules.HasMarker(p, Majik.Core.Combat.CombatDeclarationRules.CantAttackAloneKeyword),
                     defenders.Select(d => request.RequirementsObeyed(p, d)).ToList());
@@ -1742,10 +1745,12 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
             RequirementsToObey: request.RequirementsToObey);
         // A context with no opponent (a caller outside a game) has nothing to
         // judge a defender against.
-        _pendingAttack = request.Players.Any(p => !ReferenceEquals(p, _player)) ? request : null;
+        _pendingAttack = correction is not null || request.Players.Any(p => !ReferenceEquals(p, request.Attacker))
+            ? request : null;
         try
         {
-            return Prompt<CombatPlan>(ct, typeof(DeclareAttackersCommand));
+            return correction is not null ? PromptCorrection<CombatPlan>(ct, typeof(DeclareAttackersCommand))
+                : Prompt<CombatPlan>(ct, typeof(DeclareAttackersCommand));
         }
         catch
         {
@@ -1765,12 +1770,17 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
     {
         ArgumentNullException.ThrowIfNull(attackers);
         ArgumentNullException.ThrowIfNull(eligibleBlockers);
-        if (_pending != null)
-        {
-            throw new InvalidOperationException("A prompt is already pending.");
-        }
         var request = ctx?.BlockDeclaration
-            ?? new Majik.Core.Combat.BlockRequest(_player, attackers, eligibleBlockers, Layers);
+            ?? new BlockRequest(_player, attackers, eligibleBlockers, Layers);
+        return PresentBlock(request, correction: null, ct);
+    }
+
+    private Task<BlockPlan> PresentBlock(BlockRequest request, DecisionCorrection<BlockPlan>? correction, CancellationToken ct)
+    {
+        if (_pending != null) throw new InvalidOperationException("A prompt is already pending.");
+        var suggested = correction?.Proposal?.Answer.Blockers;
+        var review = correction is null ? null : DeclarationReviewLabel("blocks", correction.Reason,
+            suggested?.Select(b => $"{RecipientName(b.Blocker)} blocks {RecipientName(b.Attacker)}"));
         var board = request.Board;
         var options = board.Options.Select(o =>
         {
@@ -1780,6 +1790,9 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
                 o.Capacity, weights, taxed.Length > 0 ? taxed : null);
         }).ToArray();
         _pendingPayload = new PromptPayload(
+            Label: review,
+            Notice: review,
+            ProposedBlockers: suggested?.Select(DescribeBlockIds).ToArray(),
             AttackerIds: request.Attackers.Select(Known).ToList(),
             EligibleBlockerIds: request.Eligible.Select(Known).ToList(),
             BlockOptions: options,
@@ -1787,11 +1800,12 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
                 Known(a), CombatDeclarationRules.MinBlockers(a), CombatAbilities.MustBeBlockedByAllAble(a))).ToList(),
             RequirementsToObey: board.Maximum,
             DefaultBlocks: board.Default.Blockers.Count == 0 ? null : board.Default.Blockers
-                .Select(d => new BlockerDeclarationDto(Known(d.Blocker), Known(d.Attacker))).ToArray());
+                .Select(DescribeBlockIds).ToArray());
         _pendingBlock = request;
         try
         {
-            return Prompt<BlockPlan>(ct, typeof(DeclareBlockersCommand));
+            return correction is not null ? PromptCorrection<BlockPlan>(ct, typeof(DeclareBlockersCommand))
+                : Prompt<BlockPlan>(ct, typeof(DeclareBlockersCommand));
         }
         catch
         {
@@ -1799,6 +1813,23 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
             _pendingBlock = null;
             throw;
         }
+    }
+
+    private string DescribeAttack(AttackerDeclaration attack) =>
+        $"{RecipientName(attack.Attacker)} attacks {RecipientName(attack.DefendingPlayerOrPlaneswalker)}";
+
+    private AttackerDeclarationDto DescribeAttackIds(AttackerDeclaration attack) =>
+        new(Known(attack.Attacker), RecipientId(attack.DefendingPlayerOrPlaneswalker));
+
+    private BlockerDeclarationDto DescribeBlockIds(BlockerDeclaration block) =>
+        new(Known(block.Blocker), Known(block.Attacker));
+
+    private static string DeclarationReviewLabel(string kind, string reason, IEnumerable<string>? pairs)
+    {
+        if (pairs is null) return $"{reason} Enter a legal declaration of {kind}.";
+        var proposal = string.Join(", ", pairs);
+        if (proposal.Length == 0) proposal = $"no {kind}";
+        return $"{reason} Confirm or edit the proposed {kind} ({proposal}).";
     }
 
     // CR 508.1 — resolve each attacker's chosen player, planeswalker or battle
@@ -2276,6 +2307,12 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         // CR 104.3a, 800.4a. Closing a required prompt can start correction
         // with its decline answer. Report closure even for kinds with no editor.
         if (IsClosed) throw new CorrectionSeatClosedException();
+        if ((Decision)correction.Decision is DeclareAttackers attack)
+            return (Task<TAnswer>)(object)PresentAttack(attack.Request, attack.Eligible,
+                (DecisionCorrection<CombatPlan>)(object)correction, ct);
+        if ((Decision)correction.Decision is DeclareBlockers block)
+            return (Task<TAnswer>)(object)PresentBlock(block.Request,
+                (DecisionCorrection<BlockPlan>)(object)correction, ct);
         if ((Decision)correction.Decision is not Distribute split
             || (split.Combat?.Source ?? split.Context.Source) is not { } source)
             throw new UnsupportedCorrectionException(correction.Decision);
@@ -2295,8 +2332,8 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         var suggested = correction is null && combat is not null
             ? CombatDamageAssignment.DefaultDivision(combat) : correction?.Proposal?.Answer;
         var targetRows = targets.Select((target, i) => new DamageDivisionTargetDto(
-            DamageDivisionTargetId(target),
-            DamageDivisionTargetName(target, _player),
+            RecipientId(target),
+            RecipientName(target),
             LethalDamage: combat?.Recipients[i].Lethal,
             SuggestedAmount: suggested?[i])
         {
@@ -2326,8 +2363,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         try
         {
             if (correction is not null)
-                return Prompt<IReadOnlyList<int>>(static () => throw new CorrectionSeatClosedException(), ct,
-                    clearOnCancellation: true, typeof(ChooseDamageDivisionCommand));
+                return PromptCorrection<IReadOnlyList<int>>(ct, typeof(ChooseDamageDivisionCommand));
 
             // CR 104.3a — retain the ordinary closed-seat answer for each kind of division.
             return Prompt<IReadOnlyList<int>>(() => suggested ??
@@ -2345,6 +2381,9 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
 
     private Task<T> Prompt<T>(CancellationToken ct, params Type[] acceptedKinds) =>
         Prompt<T>(whenClosed: null, ct, acceptedKinds);
+
+    private Task<T> PromptCorrection<T>(CancellationToken ct, Type acceptedKind) =>
+        Prompt<T>(static () => throw new CorrectionSeatClosedException(), ct, clearOnCancellation: true, acceptedKind);
 
     // Some card decisions have no prompt token (e.g. opening-hand reveals).
     // They still need to release the game when its driver is cancelled.
@@ -2841,4 +2880,6 @@ public sealed record PromptPayload(
     CardNameViewDto? CardNameView = null,
     /// <summary>CR 701.23a — forwarded onto <see cref="PromptDto.SearchedLibraryOf"/>.</summary>
     Guid? SearchedLibraryOf = null,
-    IReadOnlyList<BlockerDeclarationDto>? DefaultBlocks = null);
+    IReadOnlyList<BlockerDeclarationDto>? DefaultBlocks = null,
+    IReadOnlyList<AttackerDeclarationDto>? ProposedAttackers = null,
+    IReadOnlyList<BlockerDeclarationDto>? ProposedBlockers = null);

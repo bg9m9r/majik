@@ -208,6 +208,13 @@ public sealed class DecisionChannel : IDecisions
         return Judged(decider, kind, Policy.For(kind), decision, NextSequence(), ct);
     }
 
+    /// <summary>Review a declaration after its payment was reversed, using
+    /// the agent already routed to the effective chooser (CR 722.1).</summary>
+    internal Task<TAnswer> ReviewOf<TAnswer>(
+        IPlayerAgent agent, Decision<TAnswer> decision, string reason, CancellationToken ct) =>
+        AwaitCorrection(DeciderOf(agent), agent.Kind, Policy.For(agent.Kind), decision, NextSequence(),
+            reason, decision.Fallback, attempt: 1, ct);
+
     private async Task<TAnswer> Judged<TAnswer>(
         IDecider decider,
         SeatKind kind,

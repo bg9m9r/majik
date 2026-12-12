@@ -78,14 +78,21 @@ internal static class BlockDeclaring
     {
         public string Rule => "509.1a";
 
-        public async Task<BlockProposal> RunAsync(BlockProposal proposal, DeclarationContext context, CancellationToken ct)
+        public Task<BlockProposal> RunAsync(BlockProposal proposal, DeclarationContext context, CancellationToken ct) =>
+            ChooseAsync(proposal, context, reviewReason: null, ct);
+
+        public Task<BlockProposal> ReviewAsync(BlockProposal proposal, DeclarationContext context, string reason, CancellationToken ct) =>
+            ChooseAsync(proposal, context, reason, ct);
+
+        private static async Task<BlockProposal> ChooseAsync(BlockProposal proposal, DeclarationContext context,
+            string? reviewReason, CancellationToken ct)
         {
             if (proposal.Declared is not null) return proposal;
             var question = new DeclareBlockers(
                 context.Player,
                 new DecisionContext(DecisionReason.Blockers) { View = context.View },
                 proposal.Request);
-            return proposal with { Declared = await AgentDecisions.Of(context.Agent).Ask(question, ct).ConfigureAwait(false) };
+            return proposal with { Declared = await context.ChooseAsync(question, reviewReason, ct).ConfigureAwait(false) };
         }
     }
 
