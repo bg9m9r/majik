@@ -208,6 +208,7 @@ public sealed class CharacteristicSetGuardTests
         { "not", !ObjectFilter.HasKeyword("Flying"), (int)(CharacteristicSet.Abilities) },
         { "token", ObjectFilter.Token, (int)(CharacteristicSet.None) },
         { "tapped", ObjectFilter.Tapped, (int)(CharacteristicSet.None) },
+        { "monstrous", ObjectFilter.Monstrous, (int)CharacteristicSet.None },
         { "attacking", ObjectFilter.Attacking, (int)(CharacteristicSet.None) },
         { "attacking alone", new ObjectFilter.IsAttackingAlone(), (int)CharacteristicSet.None },
         { "blocking the source", new ObjectFilter.BlocksSource(), (int)CharacteristicSet.None },

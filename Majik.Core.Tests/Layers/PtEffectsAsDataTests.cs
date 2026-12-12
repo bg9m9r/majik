@@ -40,6 +40,7 @@ public sealed class PtEffectsAsDataTests
         ObjectFilter.Other,
         ObjectFilter.Token,
         ObjectFilter.Tapped,
+        ObjectFilter.Monstrous,
         ObjectFilter.Attacking,
         new ObjectFilter.Blocking(),
         ObjectFilter.Blocked,
@@ -93,6 +94,7 @@ public sealed class PtEffectsAsDataTests
         var elf = game.Place(game.Alice, Creature("Elf", CardSubtype.Elf));
         var other = game.Place(game.Alice, Creature("Other Elf", CardSubtype.Elf));
         var theirs = game.Place(game.Bob, Creature("Goblin", CardSubtype.Goblin));
+        theirs.IsMonstrous = true;
         var token = game.Place(game.Bob, Creature("Token", CardSubtype.Elf));
         token.IsToken = true;
         var source = game.Place(game.Alice, new Artifact("Blade", "{2}"));
@@ -105,6 +107,7 @@ public sealed class PtEffectsAsDataTests
         game.Place(game.Alice, Creature("Dead", CardSubtype.Elf), ZoneType.Graveyard);
         game.SetTurn(game.Alice);
         other.Tap();
+        other.IsMonstrous = true;
         game.Place(game.Bob, new Artifact("Blade", "{2}"));
         LiveAttack.Declare(game.Alice, game.Bob, elf);
         LiveAttack.Block(theirs, elf);

@@ -84,6 +84,9 @@ internal sealed class BattlefieldRegistrations
 
         public bool RestrictsCasting { get; } = restrictsCasting;
 
+        // The registration's undo must refer to the same effect the simulation cloned.
+        internal bool RebindAfterEffects { get; init; }
+
         public bool IsActive => _undo is not null;
         internal Definitions.FrameDef? PrintedFrame { get; init; }
         internal int? FaceOrdinal { get; set; } = faceOrdinal;
