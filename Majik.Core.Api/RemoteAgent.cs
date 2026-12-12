@@ -1800,14 +1800,8 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         }
     }
 
-    // CR 508.1 — translate the wire DeclareAttackersCommand into the
-    // engine-shaped CombatPlan. Each declaration carries an attacker (must
-    // be a Creature this agent controls) and a defender (either a Player
-    // id or a Planeswalker InstanceId on the battlefield). We resolve the
-    // attacker via _cardLookup and the defender by trying _playerLookup
-    // first, then falling back to _cardLookup expecting a Planeswalker.
-    // Empty Attackers list = "attack with nothing", which is a legal plan
-    // and falls out naturally (CR 508.2 — declaring no attackers is fine).
+    // CR 508.1 — resolve each attacker's chosen player, planeswalker or battle
+    // from the command and let the attack request judge the declaration.
     private CombatPlan BuildCombatPlan(DeclareAttackersCommand cmd)
     {
         if (cmd.Attackers.Count == 0)
@@ -1879,12 +1873,17 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         var player = _playerLookup?.Invoke(defenderId);
         if (player != null) return player;
 
-        // Fall back to planeswalker on the battlefield.
-        var card = _cardLookup?.Invoke(defenderId);
-        if (card is Majik.Core.Cards.Permanent pw && pw.IsEffectivePlaneswalker()) return pw;
+        // CR 508.1b — resolve the current permanent. AttackRequest checks who
+        // may attack it, including the battle's protector under CR 310.8.
+        if (_cardLookup?.Invoke(defenderId) is Permanent permanent &&
+            (permanent.IsEffectivePlaneswalker() ||
+                permanent is { Zone: Majik.Core.Zones.ZoneType.Battlefield, IsBattle: true }))
+        {
+            return permanent;
+        }
 
         throw new InvalidOperationException(
-            $"Defender {defenderId} is neither a known player nor a Planeswalker.");
+            $"Defender {defenderId} must identify a player, planeswalker or battle.");
     }
 
     /// <summary>

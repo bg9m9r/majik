@@ -14,6 +14,8 @@ Each declared block is an ordered pair of distinct battlefield objects. A blocke
 
 "Defending player" is about one attacking creature (CR 508.5, 802.2a; #4781). Card behaviour reads `ResolutionContext.DefendingPlayer` as it resolves, or `TriggeredAbility.DefendingPlayer` for per-firing targets and intervening ifs (`DefendingPlayerTargets`): the firing keeps the attack it triggered on (`TriggeringAttack`). Never keep an attack's defender in a variable or field; `DefendingPlayerGuardTests` fails on it, and on a member that names a defending player without an attacker.
 
+Each `DeclareAttackersCommand` row names an offered player, planeswalker or battle with the same `DefenderId` field (CR 508.1b). The attack request checks that defender against the current board. For an attacked battle, its protector is the defending player and may block (CR 310.8b–d). Save and replay bind a permanent defender to its specific zone incarnation (CR 400.7).
+
 ## Flanking and combat damage (CR 702.25, 510.1, 702.19)
 
 Flanking sees each new attacker and blocker pair from a declaration or an entering blocker (CR 509.3d). The trigger manager puts each effective instance on the stack with the blocker from that firing.
