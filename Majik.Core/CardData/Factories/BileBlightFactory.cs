@@ -171,6 +171,7 @@ public static class BileBlightFactory
             .Where(c => ReferenceEquals(c, target) || CardNames.Shared(target, c))
             .ToList();
 
+        using var change = Majik.Core.Primitives.Fx.ChangeTogether(target);
         foreach (var creature in toAffect)
         {
             // CR 514.2 / CR 613 Layer 7c — each creature needs its OWN -3/-3

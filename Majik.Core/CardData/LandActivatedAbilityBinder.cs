@@ -1072,6 +1072,7 @@ public static class LandActivatedAbilityBinder
             () =>
             {
                 var ctrl = land.Controller ?? controller;
+                using var change = Fx.ChangeTogether(ctrl);
                 foreach (var c in ctrl.Zones.Battlefield.GetCards().Creatures().ToList())
                 {
                     CountersService.Add(c, CounterType.PlusOnePlusOne, 1);
@@ -1114,6 +1115,7 @@ public static class LandActivatedAbilityBinder
             () =>
             {
                 var ctrl = land.Controller ?? controller;
+                using var change = Fx.ChangeTogether(ctrl);
                 foreach (var creature in ctrl.Zones.Battlefield.GetCards()
                              .Creatures().ToList())
                 {
@@ -1366,9 +1368,12 @@ public static class LandActivatedAbilityBinder
             ctx =>
             {
                 var ctrl = land.Controller ?? controller;
-                foreach (var opp in ContextOpponents.Of(ctx, ctrl))
+                using (Fx.ChangeTogether(ctx))
                 {
-                    Fx.DealDamageAny(opp, n);
+                    foreach (var opp in ContextOpponents.Of(ctx, ctrl))
+                    {
+                        Fx.DealDamageAny(opp, n);
+                    }
                 }
                 if (gain > 0) Fx.GainLife(ctrl, gain);
                 return ValueTask.CompletedTask;

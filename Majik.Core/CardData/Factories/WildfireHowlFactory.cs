@@ -265,6 +265,7 @@ public static class WildfireHowlFactory
                 // enumeration; SBAs run on the next priority pass and move
                 // lethal-damaged creatures to graveyards.
                 var seen = new HashSet<Permanent>();
+                using var change = Fx.ChangeTogether(players);
                 foreach (var pl in ApnapOrdering.PlayersThisTurn(players))
                 {
                     foreach (var c in pl.Zones.Battlefield.GetCards().Creatures().ToList())

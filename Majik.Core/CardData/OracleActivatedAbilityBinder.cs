@@ -1750,13 +1750,16 @@ public static class OracleActivatedAbilityBinder
                     .Where(c => !ReferenceEquals(c, bearer))          // "OTHER" (CR 601.2c)
                     .ToList();
 
-                foreach (var creature in affected)
+                using (Fx.ChangeTogether(rc))
                 {
-                    // CR 613.1f Layer 7c — register against the affected
-                    // creature's OWN effects service. A creature with no
-                    // ActiveEffects (shape-only path) silently no-ops.
-                    creature.ActiveEffects?.Register(
-                        PtEffects.PumpUntilEndOfTurn(creature, p, t));
+                    foreach (var creature in affected)
+                    {
+                        // CR 613.1f Layer 7c — register against the affected
+                        // creature's OWN effects service. A creature with no
+                        // ActiveEffects (shape-only path) silently no-ops.
+                        creature.ActiveEffects?.Register(
+                            PtEffects.PumpUntilEndOfTurn(creature, p, t));
+                    }
                 }
 
                 return ValueTask.CompletedTask;
@@ -2194,10 +2197,13 @@ public static class OracleActivatedAbilityBinder
                 // control change carries the ability), exactly the way the
                 // declarative lose_life_each_opponent verb enumerates it. Each
                 // drain routes through the shared Fx.LoseLife primitive.
-                foreach (var player in ApnapOrdering.PlayersThisTurn(rc.Game.AllPlayers))
+                using (Fx.ChangeTogether(rc))
                 {
-                    if (ReferenceEquals(player, you)) continue;
-                    Fx.LoseLife(player, amount);
+                    foreach (var player in ApnapOrdering.PlayersThisTurn(rc.Game.AllPlayers))
+                    {
+                        if (ReferenceEquals(player, you)) continue;
+                        Fx.LoseLife(player, amount);
+                    }
                 }
 
                 return ValueTask.CompletedTask;
@@ -2652,14 +2658,17 @@ public static class OracleActivatedAbilityBinder
                 // No live game (shape-only path) → only the primary target is hit.
                 if (rc.Game is null) return ValueTask.CompletedTask;
 
-                foreach (var player in ApnapOrdering.PlayersThisTurn(rc.Game.AllPlayers))
+                using (Fx.ChangeTogether(rc))
                 {
-                    foreach (var card in player.Zones.Battlefield.GetCards())
+                    foreach (var player in ApnapOrdering.PlayersThisTurn(rc.Game.AllPlayers))
                     {
-                        if (card is not Permanent other || !other.IsEffectivelyCreature()) continue;
-                        if (ReferenceEquals(other, target)) continue;
-                        if (!Majik.Core.Cards.CardNames.Shared(target, other)) continue;
-                        Fx.DealDamageAny(other, amount, source);
+                        foreach (var card in player.Zones.Battlefield.GetCards())
+                        {
+                            if (card is not Permanent other || !other.IsEffectivelyCreature()) continue;
+                            if (ReferenceEquals(other, target)) continue;
+                            if (!Majik.Core.Cards.CardNames.Shared(target, other)) continue;
+                            Fx.DealDamageAny(other, amount, source);
+                        }
                     }
                 }
 

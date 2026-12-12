@@ -145,9 +145,12 @@ public static class RamunapRuinsFactory
                 // games (resolver-null bug class; mirrors Stormbreath #2540 /
                 // Grist #2549).
                 var controller = abilitySource.Controller ?? owner;
-                foreach (var opp in ContextOpponents.Of(ctx, controller))
+                using (Fx.ChangeTogether(ctx))
                 {
-                    Fx.DealDamage(opp, SacDamage);
+                    foreach (var opp in ContextOpponents.Of(ctx, controller))
+                    {
+                        Fx.DealDamage(opp, SacDamage);
+                    }
                 }
                 return ValueTask.CompletedTask;
             });

@@ -30,7 +30,7 @@ public static class PilotReadings
         foreach (var node in EffectNodes(tree.Effect)) yield return node;
     }
 
-    private static IEnumerable<object> EffectNodes(EffectDef effect)
+    internal static IEnumerable<object> EffectNodes(EffectDef effect)
     {
         yield return effect;
         switch (effect)
@@ -179,7 +179,14 @@ public abstract class TreeProof<TNode> : INodeProof<TNode>
     protected static IEnumerable<CostDef> CostsFor(EffectDef effect) => UsesX(effect) ? [new CostDef.Mana("{X}")] : [Pay];
 
     /// <summary>The effect around a node that plays it for the node's sake: what it affects and for how much.</summary>
-    protected static ActivatedAbilityDef Around(EffectDef effect) => Ability(CostsFor(effect), TargetsFor(effect), effect);
+    protected static ActivatedAbilityDef Around(EffectDef effect)
+    {
+        var costs = CostsFor(effect);
+        if (PilotReadings.EffectNodes(effect).OfType<DurationDef.Conditional>().Any(duration =>
+            duration.Conditions.Any(c => c is { Object: DurationObject.Source, State: DurationState.Tapped })))
+            costs = costs.Append(new CostDef.TapSelf());
+        return Ability(costs, TargetsFor(effect), effect);
+    }
 
     private static bool Mentions(EffectDef effect, Func<Affected, bool> who) => effect switch
     {

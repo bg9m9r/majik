@@ -58,8 +58,8 @@ public sealed record ContinuousEffectDef
 /// <summary>
 /// CR 611.2a, 611.3a — how long a continuous effect lasts, as the card states
 /// it. <see cref="LayerEngine.Compute"/> does not read it: it is given the
-/// effects in force. Whoever keeps the list turns it into an
-/// <see cref="ExpiresAt"/> when the effect is created.
+/// effects in force. The service binds a conditional duration when the
+/// effect is created. Time-based expiries use <see cref="ExpiresAt"/>.
 /// </summary>
 public abstract record DurationDef
 {
@@ -82,6 +82,33 @@ public abstract record DurationDef
     /// <summary>"… until you lose control of it" (CR 611.2b, 702.62a): once
     /// another player controls the object the effect has ended for good.</summary>
     public static DurationDef UntilYouLoseControl { get; } = new UntilYouLoseControlDuration();
+
+    /// <summary>CR 611.2b: all terms must hold continuously from resolution.</summary>
+    public sealed record Conditional : DurationDef
+    {
+        public Conditional(IEnumerable<DurationCondition> conditions, string? sourceWords = null)
+        {
+            Conditions = conditions.ToImmutableArray();
+            if (Conditions.IsEmpty) throw new ArgumentException("A duration needs a condition.", nameof(conditions));
+            SourceWords = sourceWords;
+        }
+
+        public ImmutableArray<DurationCondition> Conditions { get; }
+
+        // Self-reference as printed by the reader. The engine binds by DurationObject.
+        public string? SourceWords { get; }
+
+        public bool Equals(Conditional? other) =>
+            other is not null && SourceWords == other.SourceWords && Conditions.SequenceEqual(other.Conditions);
+
+        public override int GetHashCode()
+        {
+            var hash = new HashCode();
+            hash.Add(SourceWords);
+            foreach (var condition in Conditions) hash.Add(condition);
+            return hash.ToHashCode();
+        }
+    }
 
     private sealed record WhileAbilityExistsDuration : DurationDef;
     private sealed record UntilEndOfTurnDuration : DurationDef;

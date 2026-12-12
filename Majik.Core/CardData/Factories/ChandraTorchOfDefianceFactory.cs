@@ -157,9 +157,12 @@ public static class ChandraTorchOfDefianceFactory
                     top.SetZone(ZoneType.Exile);
 
                     // v1: decline the cast → "if you don't, deal 2 to each opponent".
-                    foreach (var opponent in ContextOpponents.Of(rc, controller))
+                    using (Fx.ChangeTogether(rc))
                     {
-                        Fx.DealDamageAny(opponent, Plus1OpponentDamage);
+                        foreach (var opponent in ContextOpponents.Of(rc, controller))
+                        {
+                            Fx.DealDamageAny(opponent, Plus1OpponentDamage);
+                        }
                     }
 
                     return ValueTask.CompletedTask;

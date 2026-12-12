@@ -123,11 +123,14 @@ public static class FuryFactory
 
                 var allocation = distribute(targets, DividedDamage)
                     ?? new Dictionary<Permanent, int>();
-                foreach (var (perm, amount) in allocation)
+                using (Fx.ChangeTogether(rc))
                 {
-                    if (amount <= 0) continue;
-                    if (perm.Zone != ZoneType.Battlefield) continue;
-                    Fx.DealDamageAny(perm, amount);
+                    foreach (var (perm, amount) in allocation)
+                    {
+                        if (amount <= 0) continue;
+                        if (perm.Zone != ZoneType.Battlefield) continue;
+                        Fx.DealDamageAny(perm, amount);
+                    }
                 }
                 return ValueTask.CompletedTask;
             });

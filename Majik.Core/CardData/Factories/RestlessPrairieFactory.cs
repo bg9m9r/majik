@@ -206,6 +206,7 @@ public static class RestlessPrairieFactory
                     .Where(c => !ReferenceEquals(c, abilitySource))
                     .ToList();
 
+                using var change = Majik.Core.Primitives.Fx.ChangeTogether(effectsInPlay);
                 foreach (var creature in others)
                 {
                     // CR 613.7c — +1/+1 with CR 514.2 end-of-turn expiry.

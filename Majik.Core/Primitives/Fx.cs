@@ -190,6 +190,7 @@ public static class Fx
         var aPower = a.GetEffectivePower();
         var bPower = b.GetEffectivePower();
 
+        using var change = (a.ActiveEffects ?? b.ActiveEffects)?.ChangeTogether();
         DealFightDamage(a, b, aPower);
         DealFightDamage(b, a, bPower);
 
@@ -905,6 +906,25 @@ public static class Fx
     }
 
     // ------------------------------------------------------------------
+    /// <summary>Rule 611.2b. Commit all the member writes of one instruction before
+    /// judging durations. Use the participants of the resolving game, including a simulation.</summary>
+    internal static ContinuousEffectsService.SimultaneousChange? ChangeTogether(IEnumerable<Player> participants)
+    {
+        foreach (var player in participants)
+            if (player.Game is { } game) return game.Services.Effects.ChangeTogether();
+        return null;
+    }
+
+    internal static ContinuousEffectsService.SimultaneousChange? ChangeTogether(object? participant) =>
+        (participant switch
+        {
+            ContinuousEffectsService effects => effects,
+            Permanent permanent => permanent.ActiveEffects ?? permanent.Controller?.Game?.Services.Effects,
+            Player player => player.Game?.Services.Effects,
+            ResolutionContext resolution => ResolvingGame.Services(resolution)?.Effects,
+            _ => null,
+        })?.ChangeTogether();
+
     // Counters (CR 122) — both ways go through CountersService; putting is
     // CountersService.Add.
     // ------------------------------------------------------------------
@@ -962,14 +982,30 @@ public static class Fx
     public static bool Untap(Permanent permanent)
     {
         ArgumentNullException.ThrowIfNull(permanent);
-        if (!permanent.IsTapped || !HasTappedStatus(permanent)) return false;
-        if (permanent.Counters.Count(CounterType.Stun) > 0)
-        {
-            RemoveCounter(permanent, CounterType.Stun);
-            return false;
-        }
+        if (!WouldUntap(permanent)) return false;
         permanent.Untap();
         return true;
+    }
+
+    /// <summary>CR 502.3: commit the selected untaps together, then finish
+    /// durations and announce the changes. Stun counters replace their own untaps.</summary>
+    internal static void UntapTogether(List<Permanent> chosen, ContinuousEffectsService? effects)
+    {
+        effects ??= chosen.FirstOrDefault()?.ActiveEffects;
+        using (effects?.ChangeTogether())
+        {
+            chosen.RemoveAll(static permanent => !WouldUntap(permanent));
+            foreach (var permanent in chosen) permanent.SetUntapped();
+        }
+        foreach (var permanent in chosen) permanent.AnnounceUntapped();
+    }
+
+    private static bool WouldUntap(Permanent permanent)
+    {
+        if (!permanent.IsTapped || !HasTappedStatus(permanent)) return false;
+        if (permanent.Counters.Count(CounterType.Stun) == 0) return true;
+        RemoveCounter(permanent, CounterType.Stun);
+        return false;
     }
 
     // CR 110.5d — a card in one of these zones is neither tapped nor untapped.

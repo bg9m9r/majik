@@ -132,6 +132,7 @@ public static class RabbitResponseFactory
             .Creatures()
             .ToList();
 
+        using var change = Fx.ChangeTogether(controller);
         foreach (var creature in creatures)
         {
             if (creature.Zone != ZoneType.Battlefield) continue;

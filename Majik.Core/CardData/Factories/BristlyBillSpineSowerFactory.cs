@@ -193,6 +193,7 @@ public static class BristlyBillSpineSowerFactory
                     .Select(c => (creature: c, count: c.Counters.Count(CounterType.PlusOnePlusOne)))
                     .ToList();
 
+                using var change = Majik.Core.Primitives.Fx.ChangeTogether(controller);
                 foreach (var (creature, count) in creatures)
                 {
                     if (count > 0)

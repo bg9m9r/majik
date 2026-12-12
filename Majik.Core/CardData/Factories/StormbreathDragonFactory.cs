@@ -164,15 +164,18 @@ public static class StormbreathDragonFactory
                 var players = ctx.Game?.AllPlayers;
                 if (players == null) return ValueTask.CompletedTask;
 
-                foreach (var opp in ApnapOrdering.PlayersThisTurn(players))
+                using (Majik.Core.Primitives.Fx.ChangeTogether(ctx))
                 {
-                    if (ReferenceEquals(opp, controller)) continue; // CR 102.1 — opponents only
-                    if (opp.HasLost) continue;
-                    // CR 701.31 — damage = the number of cards in THAT
-                    // player's hand (per-opponent variable). Empty hand ⇒ 0.
-                    var damage = opp.Zones.Hand.GetCards().Count();
-                    if (damage <= 0) continue;
-                    Majik.Core.Primitives.Fx.DealDamageFrom(abilitySource, opp, damage); // CR 120.3, #3991
+                    foreach (var opp in ApnapOrdering.PlayersThisTurn(players))
+                    {
+                        if (ReferenceEquals(opp, controller)) continue; // CR 102.1 — opponents only
+                        if (opp.HasLost) continue;
+                        // CR 701.31 — damage = the number of cards in THAT
+                        // player's hand (per-opponent variable). Empty hand ⇒ 0.
+                        var damage = opp.Zones.Hand.GetCards().Count();
+                        if (damage <= 0) continue;
+                        Majik.Core.Primitives.Fx.DealDamageFrom(abilitySource, opp, damage); // CR 120.3, #3991
+                    }
                 }
 
                 return ValueTask.CompletedTask;

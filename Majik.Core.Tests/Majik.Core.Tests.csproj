@@ -35,6 +35,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../scripts/codemod/Harness/GroupWrites.cs" Link="Layers/GroupWrites.cs" />
     <None Include="CardData/SpellTemplates/NotCastableSpells.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

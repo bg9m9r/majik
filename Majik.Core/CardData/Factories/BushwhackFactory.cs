@@ -260,10 +260,6 @@ public static class BushwhackFactory
             if (a is not Creature ca || ca.Zone != ZoneType.Battlefield) return;
             if (b is not Creature cb || cb.Zone != ZoneType.Battlefield) return;
 
-            // CR 701.13a — read both powers up front, then apply simultaneously.
-            var aPower = ca.Power;
-            var bPower = cb.Power;
-            if (aPower > 0) Majik.Core.Primitives.Fx.DealDamageFrom(ca, cb, aPower);
-            if (bPower > 0) Majik.Core.Primitives.Fx.DealDamageFrom(cb, ca, bPower);
+            Majik.Core.Primitives.Fx.Fight(ca, cb);
         });
 }

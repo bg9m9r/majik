@@ -143,10 +143,13 @@ public static class CauldronFamiliarFactory
                 // build and made the drain INERT in real games (resolver-null
                 // bug class; mirrors Stormbreath #2540 / Grist #2549).
                 var controller = ctx.You(abilitySource);
-                foreach (var opp in ContextOpponents.Of(ctx, controller))
+                using (Fx.ChangeTogether(ctx))
                 {
-                    // CR 119.3 — life loss is a discrete event.
-                    Fx.LoseLife(opp, DrainAmount);
+                    foreach (var opp in ContextOpponents.Of(ctx, controller))
+                    {
+                        // CR 119.3 — life loss is a discrete event.
+                        Fx.LoseLife(opp, DrainAmount);
+                    }
                 }
                 // CR 119.3 — lifegain is a separate discrete event and fires
                 // unconditionally per the printed "and you gain 1 life".

@@ -210,10 +210,13 @@ public static class HazoretTheFerventFactory
                 // NOT a captured resolver, which was null on the routed prod
                 // build and made the burn INERT in real games (resolver-null
                 // bug class; mirrors Stormbreath #2540 / Grist #2549).
-                var controller = abilitySource.Controller ?? owner;
-                foreach (var opp in ContextOpponents.Of(ctx, controller))
+                var controller = ctx.You(abilitySource);
+                using (Fx.ChangeTogether(controller))
                 {
-                    Fx.DealDamageAny(opp, ActivatedDamage);
+                    foreach (var opp in ContextOpponents.Of(ctx, controller))
+                    {
+                        Fx.DealDamageAny(opp, ActivatedDamage);
+                    }
                 }
                 return ValueTask.CompletedTask;
             });

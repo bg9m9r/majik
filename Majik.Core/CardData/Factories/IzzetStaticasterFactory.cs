@@ -143,6 +143,7 @@ public static class IzzetStaticasterFactory
                     return ValueTask.CompletedTask;
                 }
 
+                using var damage = Effects.DamageFunnel.Simultaneously();
                 // Deal 1 damage to the primary target.
                 Majik.Core.Primitives.Fx.DealDamage(targetCreature, 1);
 

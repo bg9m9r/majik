@@ -173,6 +173,7 @@ public static class ShefetDunesFactory
 
                 if (effectsInPlay == null) return; // shape-only path — no pump recorded
 
+                using var change = Majik.Core.Primitives.Fx.ChangeTogether(effectsInPlay);
                 foreach (var creature in creatures)
                 {
                     // CR 613.7c — +1/+1 with CR 514.2 end-of-turn expiry.

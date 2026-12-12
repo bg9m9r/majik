@@ -32,7 +32,11 @@ public static class PtEffects
 
     /// <summary>"Gets +p/+t until end of turn" (7c).</summary>
     public static DefinedEffect PumpUntilEndOfTurn(Permanent target, int p, int t) =>
-        new(OnOne(Modify(p, t), DurationDef.UntilEndOfTurn), Layer.PT_Modify, Required(target));
+        Pump(target, p, t, DurationDef.UntilEndOfTurn);
+
+    internal static DefinedEffect Pump(Permanent target, int power, int toughness, DurationDef duration,
+        ICard? source = null, Player? you = null) =>
+        new(OnOne(Modify(power, toughness), duration), Layer.PT_Modify, Required(target), you, durationSource: source);
 
     /// <summary>"Gets +p/+t until <paramref name="controller"/>'s next turn" (7c).</summary>
     public static DefinedEffect PumpUntilNextTurnOf(Permanent target, int p, int t, Player controller)

@@ -173,6 +173,7 @@ public static class EzuriRenegadeLeaderFactory
             .Where(c => c.HasSubtype(CardSubtype.Elf))
             .ToList();
 
+        using var change = Majik.Core.Primitives.Fx.ChangeTogether(controller);
         foreach (var elf in elves)
         {
             // Shape-only safety — without a live ContinuousEffectsService the

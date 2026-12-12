@@ -124,10 +124,13 @@ public static class BolassCitadelFactory
                 // NOT a captured resolver, which was null on the routed prod
                 // build and made the drain INERT in real games (resolver-null
                 // bug class; mirrors Stormbreath #2540 / Grist #2549).
-                var controller = abilitySource.Controller ?? owner;
-                foreach (var opponent in ContextOpponents.Of(ctx, controller))
+                var controller = ctx.You(abilitySource);
+                using (Fx.ChangeTogether(controller))
                 {
-                    Fx.LoseLife(opponent, LifeLossPerOpponent);
+                    foreach (var opponent in ContextOpponents.Of(ctx, controller))
+                    {
+                        Fx.LoseLife(opponent, LifeLossPerOpponent);
+                    }
                 }
                 return ValueTask.CompletedTask;
             });

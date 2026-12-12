@@ -132,6 +132,7 @@ public static class GroveOfTheBurnwillowsFactory
                 var opponents = opponentResolver?.Invoke()
                     ?? (IReadOnlyList<Player>)Majik.Core.Game.GamePlayersRegistry
                         .OpponentsOf(controller).ToList();
+                using var change = Fx.ChangeTogether(controller);
                 foreach (var opp in opponents)
                 {
                     // CR 102.4 — the controller is not its own opponent.

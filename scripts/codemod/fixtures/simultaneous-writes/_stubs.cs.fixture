@@ -1,0 +1,1 @@
+namespace Majik.Core.Effects { public class ContinuousEffectsService { public void Register(object o) { } } }

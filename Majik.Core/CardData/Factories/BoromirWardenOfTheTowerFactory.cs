@@ -199,6 +199,7 @@ public static class BoromirWardenOfTheTowerFactory
                 // mode 1). Creatures-only scope.
                 if (continuousEffectsInPlay != null)
                 {
+                    using var change = Majik.Core.Primitives.Fx.ChangeTogether(continuousEffectsInPlay);
                     foreach (var creature in controller.Zones.Battlefield
                         .GetCards()
                         .Creatures()
@@ -210,6 +211,7 @@ public static class BoromirWardenOfTheTowerFactory
                 }
                 else
                 {
+                    using var change = Majik.Core.Primitives.Fx.ChangeTogether(controller);
                     foreach (var creature in controller.Zones.Battlefield
                         .GetCards()
                         .Creatures()

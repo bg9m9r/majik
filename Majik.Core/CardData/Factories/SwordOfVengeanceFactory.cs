@@ -120,6 +120,7 @@ public static class SwordOfVengeanceFactory
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
+            using var change = Majik.Core.Primitives.Fx.ChangeTogether(continuousEffects);
             // CR 613 Layer 7c — P/T modification.
             continuousEffects.Register(
                 PtEffects.AttachedBoost(card, power: 2, toughness: 0));

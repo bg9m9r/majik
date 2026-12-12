@@ -313,9 +313,27 @@ public sealed class SignedQuantityProof : TreeProof<QuantityDef>
     public override IEnumerable<QuantityDef> Mutations(QuantityDef node) => [Bumped(node)];
 }
 
+public sealed class ConditionalDurationProof : TreeProof<DurationDef.Conditional>
+{
+    public override string FamilyId => "duration.conditional";
+
+    public override ActivatedAbilityDef Wrap(DurationDef.Conditional node) => Ability([new CostDef.TapSelf()],
+        [TargetSpec.Target("target creature")],
+        new EffectDef.ModifyPt(new Affected.Target(0), new QuantityDef.Fixed(1), new QuantityDef.Fixed(1), node));
+
+    public override IEnumerable<DurationDef.Conditional> Mutations(DurationDef.Conditional node)
+    {
+        yield return new DurationDef.Conditional(
+            Seq.Of(new DurationCondition(DurationObject.Source, DurationState.OnBattlefield)), node.SourceWords);
+        yield return new DurationDef.Conditional(node.Conditions, "this enchantment");
+    }
+}
+
 public sealed class UntilEndOfTurnProof : TreeProof<DurationDef>
 {
     public override string FamilyId => "duration.until-end-of-turn";
+
+    public override IEnumerable<DurationDef> PoolReadings => base.PoolReadings.Where(d => d == DurationDef.UntilEndOfTurn);
 
     public override ActivatedAbilityDef Wrap(DurationDef node) => Around(new EffectDef.ModifyPt(new Affected.ThisObject(), new QuantityDef.Fixed(1), new QuantityDef.Fixed(1), node));
 

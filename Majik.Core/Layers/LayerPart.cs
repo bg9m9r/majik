@@ -549,6 +549,8 @@ public abstract record RuleChange
     /// <summary>CR 602.5, 605.1a — activated abilities can't be activated.</summary>
     internal sealed record CantActivate(bool ExcludesManaAbilities) : RuleChange;
 
+    internal sealed record CantUntapDuringStep : RuleChange;
+
     /// <summary>CR 702.171b — the permanent is saddled.</summary>
     internal sealed record Saddled : RuleChange;
 

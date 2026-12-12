@@ -149,6 +149,7 @@ public static class MoonshakerCavalryFactory
         // battlefield), so X >= 1.
         var x = creatures.Count;
 
+        using var change = Majik.Core.Primitives.Fx.ChangeTogether(controller);
         foreach (var creature in creatures)
         {
             // Shape-only safety — without a live ContinuousEffectsService the

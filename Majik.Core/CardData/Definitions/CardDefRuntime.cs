@@ -1956,10 +1956,13 @@ public static class CardDefRuntime
                 var controller = (ctx.Source ?? card as Permanent)?.Controller ?? ctx.Controller;
                 if (controller == null || ctx.Game == null) return ValueTask.CompletedTask;
 
-                foreach (var player in ApnapOrdering.PlayersThisTurn(ctx.Game.AllPlayers))
+                using (Fx.ChangeTogether(ctx))
                 {
-                    if (ReferenceEquals(player, controller)) continue;
-                    Fx.LoseLife(player, amount);
+                    foreach (var player in ApnapOrdering.PlayersThisTurn(ctx.Game.AllPlayers))
+                    {
+                        if (ReferenceEquals(player, controller)) continue;
+                        Fx.LoseLife(player, amount);
+                    }
                 }
 
                 return ValueTask.CompletedTask;
@@ -1983,10 +1986,13 @@ public static class CardDefRuntime
                 if (controller == null || ctx.Game == null) return ValueTask.CompletedTask;
 
                 var source = ctx.Source ?? card as Permanent;
-                foreach (var player in ApnapOrdering.PlayersThisTurn(ctx.Game.AllPlayers))
+                using (Fx.ChangeTogether(ctx))
                 {
-                    if (ReferenceEquals(player, controller)) continue;
-                    Fx.DealDamageAny(player, amount, source);
+                    foreach (var player in ApnapOrdering.PlayersThisTurn(ctx.Game.AllPlayers))
+                    {
+                        if (ReferenceEquals(player, controller)) continue;
+                        Fx.DealDamageAny(player, amount, source);
+                    }
                 }
 
                 return ValueTask.CompletedTask;
@@ -2556,24 +2562,16 @@ public static class CardDefRuntime
                       && e.FromZone == ZoneType.Battlefield);
 
         var source = (Card)card;
-        var ltbEffect = Effect.WithContext(
+        var ltbEffect = new Effect(
             $"{card.Name}: return the exiled card(s) to the battlefield under their owner's control (CR 610.3)",
             rc =>
             {
                 // CR 607.2a — what this object exiled and is still there: a
                 // card that has left exile, or that an earlier object of the
                 // same card exiled, is not one of them (CR 400.7).
-                foreach (var returnedCard in rc.ExiledWith(source))
-                {
-                    if (returnedCard.Owner is not { } returnedOwner) continue;
-
-                    returnedOwner.Zones.Exile.RemoveCard(returnedCard);
-                    returnedOwner.Zones.Battlefield.AddCard(returnedCard);
-                    returnedCard.SetZone(ZoneType.Battlefield);
-                    // CR 110.2 — "under its owner's control" maps Controller :=
-                    // Owner on the way back.
-                    if (returnedCard is Card returned) returned.ChangeController(returnedOwner);
-                }
+                var returning = rc.ExiledWith(source).Where(c => c.Owner != null)
+                    .Select(c => new ZoneMove(c, ZoneType.Battlefield, c.Owner)).ToList();
+                return ZoneService.PutOntoBattlefieldAsync(returning, rc, ResolvingGame.Services(rc)?.Zones);
             });
 
         var ltbTrigger = new TriggeredAbility(
@@ -2688,38 +2686,15 @@ public static class CardDefRuntime
                     $"{card.Name}: return exiled card(s) to the battlefield under their owner's control (CR 603.7 / 614)",
                     async rc =>
                     {
-                        foreach (var (returnedCard, returnedOwner) in batch)
-                        {
-                            // CR 603.7 / CR 111.8 — only act on cards still in
-                            // exile (one may have left exile in the interim).
-                            if (!exiledObjects.Names(returnedCard) || returnedCard.Zone != ZoneType.Exile) continue;
+                        var returning = batch.Where(x => exiledObjects.Names(x.Card) && x.Card.Zone == ZoneType.Exile)
+                            .Select(x => new ZoneMove(x.Card, ZoneType.Battlefield, x.Owner)).ToList();
+                        if (returning.Count == 0) return;
+                        using var change = Fx.ChangeTogether(returning[0].Controller);
+                        await ZoneService.PutOntoBattlefieldAsync(returning, rc, ResolvingGame.Services(rc)?.Zones)
+                            .ConfigureAwait(false);
 
-                            var zones = ZoneServiceRegistry.Get(returnedOwner);
-                            if (zones != null)
-                            {
-                                // #4710 — the awaited move: a choice made as it enters (CR 614.1c "you
-                                // may pay life / reveal a card, or it enters tapped", CR 614.12 "as this
-                                // enters, choose") is asked.
-                                await zones.MoveCardAsync(returnedCard, ZoneType.Exile, ZoneType.Battlefield, rc, returnedOwner)
-                                    .ConfigureAwait(false);
-                            }
-                            else
-                            {
-                                returnedOwner.Zones.Exile.RemoveCard(returnedCard);
-                                returnedOwner.Zones.Battlefield.AddCard(returnedCard);
-                                returnedCard.SetZone(ZoneType.Battlefield);
-                            }
-                            // CR 614 — "under its owner's control".
-                            if (returnedCard is Card returned) returned.ChangeController(returnedOwner);
-
-                            // CR 122.1 — optional counter-on-return rider
-                            // (Otherworldly Journey / Semester's End). Mint
-                            // AFTER the re-entry move so the permanent is on the
-                            // battlefield (CR 122.3); route through the
-                            // ReplacementBus so Hardened Scales / Doubling
-                            // Season can rewrite the count.
-                            ApplyCounterOnReturn(def.CounterOnReturn, returnedCard, ResolvingGame.Replacements(rc, replacements));
-                        }
+                        foreach (var move in returning)
+                            ApplyCounterOnReturn(def.CounterOnReturn, move.Card, ResolvingGame.Replacements(rc, replacements));
                     });
 
                 var delayed = new DelayedTriggeredAbility(
@@ -3068,15 +3043,21 @@ public static class CardDefRuntime
                 }
 
                 // Step 2 — damage each, then tap each survivor.
-                foreach (var flyer in flyers)
+                using (Fx.ChangeTogether(ctx))
                 {
-                    Fx.DealDamageAny(flyer, amount, source);
-                }
-                foreach (var flyer in flyers)
-                {
-                    if (flyer.Zone == ZoneType.Battlefield && !flyer.IsTapped)
+                    foreach (var flyer in flyers)
                     {
-                        Fx.Tap(flyer, controller);
+                        Fx.DealDamageAny(flyer, amount, source);
+                    }
+                }
+                using (Fx.ChangeTogether(ctx))
+                {
+                    foreach (var flyer in flyers)
+                    {
+                        if (flyer.Zone == ZoneType.Battlefield && !flyer.IsTapped)
+                        {
+                            Fx.Tap(flyer, controller);
+                        }
                     }
                 }
 

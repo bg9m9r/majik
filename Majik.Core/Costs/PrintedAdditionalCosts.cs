@@ -194,7 +194,10 @@ public sealed class TapUntappedPermanentsAdditionalCost : IAdditionalCost, ITapC
             ? c
             : eligible.Take(Count).ToList();
         _chosen = null;
-        foreach (var p in tapped) Majik.Core.Primitives.Fx.Tap(p, caster, asCost: true);
+        using (Majik.Core.Primitives.Fx.ChangeTogether(caster))
+        {
+            foreach (var p in tapped) Majik.Core.Primitives.Fx.Tap(p, caster, asCost: true);
+        }
         return true;
     }
 }

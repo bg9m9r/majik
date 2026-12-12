@@ -115,9 +115,12 @@ public static class KessigFlamebreatherFactory
                 // resolver, which was null on the routed prod build and made the
                 // damage INERT in real games (resolver-null bug class).
                 var controller = ctx.You(abilitySource);
-                foreach (var opp in ContextOpponents.Of(ctx, controller))
+                using (Fx.ChangeTogether(ctx))
                 {
-                    Fx.DealDamage(opp, Damage);
+                    foreach (var opp in ContextOpponents.Of(ctx, controller))
+                    {
+                        Fx.DealDamage(opp, Damage);
+                    }
                 }
                 return ValueTask.CompletedTask;
             });

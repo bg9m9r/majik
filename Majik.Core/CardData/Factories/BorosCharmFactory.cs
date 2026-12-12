@@ -206,6 +206,7 @@ public static class BorosCharmFactory
             // until end of turn": every permanent, not only creatures. A
             // creature gets the keyword grant combat and SBAs read; any other
             // permanent gets the ability itself, which destruction reads.
+            using var change = Fx.ChangeTogether(continuousEffectsInPlay);
             foreach (var permanent in caster.Zones.Battlefield
                 .GetCards()
                 .OfType<Permanent>()

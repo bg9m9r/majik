@@ -99,6 +99,10 @@ public sealed class TransformingGuardTests
                     && target.Name == nameof(ContinuousEffectsService.SyncSelfAbilityGrants)) continue;
                 if (target.DeclaringType == typeof(Majik.Core.Combat.CombatAbilities)
                     && target.Name == nameof(Majik.Core.Combat.CombatAbilities.HasFlying)) continue;
+                // A duration compares power within the observer path, which
+                // prevents synchronization of already-registered grants.
+                if (target.DeclaringType == typeof(ContinuousEffectsService)
+                    && target.Name == nameof(ContinuousEffectsService.PowerAtMost)) continue;
                 if (target.Module == typeof(FrameDef).Module || target.Module == root.Module)
                     pending.Push(target);
             }

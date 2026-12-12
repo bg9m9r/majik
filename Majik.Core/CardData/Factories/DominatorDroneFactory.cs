@@ -221,9 +221,12 @@ public static class DominatorDroneFactory
             ctx =>
             {
                 var controller = ctx.You(abilitySource);
-                foreach (var opp in ContextOpponents.Of(ctx, controller))
+                using (Fx.ChangeTogether(ctx))
                 {
-                    Fx.LoseLife(opp, LifeLossPerOpponent);
+                    foreach (var opp in ContextOpponents.Of(ctx, controller))
+                    {
+                        Fx.LoseLife(opp, LifeLossPerOpponent);
+                    }
                 }
                 return ValueTask.CompletedTask;
             });

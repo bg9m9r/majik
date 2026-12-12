@@ -143,10 +143,13 @@ public static class GrayMerchantOfAsphodelFactory
                 if (x <= 0) return ValueTask.CompletedTask; // CR 119.4 — losing 0 life is not losing life.
 
                 var lifeLost = 0;
-                foreach (var opp in ContextOpponents.Of(ctx, controller))
+                using (Fx.ChangeTogether(ctx))
                 {
-                    Fx.LoseLife(opp, x);
-                    lifeLost += x;
+                    foreach (var opp in ContextOpponents.Of(ctx, controller))
+                    {
+                        Fx.LoseLife(opp, x);
+                        lifeLost += x;
+                    }
                 }
 
                 // CR 119.3 — "you gain life equal to the life lost this way" is

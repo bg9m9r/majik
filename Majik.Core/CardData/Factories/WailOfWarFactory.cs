@@ -178,6 +178,7 @@ public static class WailOfWarFactory
 
                 // Snapshot before applying so any same-step zone-move side
                 // effects don't disturb enumeration (Cower in Fear pattern).
+                using var change = Majik.Core.Primitives.Fx.ChangeTogether(opponent);
                 foreach (var creature in opponent.Zones.Battlefield
                              .GetCards()
                              .Creatures()

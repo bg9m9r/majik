@@ -109,11 +109,14 @@ public static class WarScreecherFactory
                     .Where(c => !ReferenceEquals(c, source))          // "OTHER" (CR 601.2c)
                     .ToList();
 
-                foreach (var creature in affected)
+                using (Majik.Core.Primitives.Fx.ChangeTogether(ctx))
                 {
-                    // CR 613.1f Layer 7c — +1/+1 with CR 514.2 end-of-turn expiry.
-                    creature.ActiveEffects?.Register(
-                        PtEffects.PumpUntilEndOfTurn(creature, PumpPower, PumpToughness));
+                    foreach (var creature in affected)
+                    {
+                        // CR 613.1f Layer 7c — +1/+1 with CR 514.2 end-of-turn expiry.
+                        creature.ActiveEffects?.Register(
+                            PtEffects.PumpUntilEndOfTurn(creature, PumpPower, PumpToughness));
+                    }
                 }
 
                 return ValueTask.CompletedTask;

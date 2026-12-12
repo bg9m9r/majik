@@ -124,6 +124,7 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
         if (copies.Length == 0) return null;
         return () =>
         {
+            using var change = service.ChangeTogether();
             foreach (var effect in copies)
                 if (!service.RegisteredEffects.Contains(effect)) service.Register(effect);
         };
@@ -132,6 +133,7 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
     internal static void AbandonEntry(Permanent permanent, bool keepTokenBuild = false)
     {
         if (permanent.ActiveEffects is not { } service) return;
+        using var change = Majik.Core.Primitives.Fx.ChangeTogether(service);
         foreach (var effect in On(service, permanent).Where(e => e.Copy is { AwaitsEntry: true } copy && !(keepTokenBuild && copy._ownsTokenBuild)).ToArray())
             service.Unregister(effect);
     }
@@ -159,7 +161,10 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
     {
         _active = true;
         foreach (var registration in _registrations) registration.Give();
-        foreach (var effect in _effects) service.Register(effect);
+        using (Majik.Core.Primitives.Fx.ChangeTogether(service))
+        {
+            foreach (var effect in _effects) service.Register(effect);
+        }
         // Rule 603.2: a restored trigger must see the next event, even before a characteristic read.
         foreach (var effect in _effects)
             if (DefinedEffects.GrantOf(effect) is not null) service.SyncAbilityGrant(effect);
@@ -169,7 +174,10 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
     private void Withdraw(ContinuousEffectsService service)
     {
         _active = false;
-        foreach (var effect in _effects) service.Unregister(effect);
+        using (Majik.Core.Primitives.Fx.ChangeTogether(service))
+        {
+            foreach (var effect in _effects) service.Unregister(effect);
+        }
         foreach (var registration in _registrations) registration.Take();
     }
 

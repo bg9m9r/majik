@@ -56,6 +56,9 @@ public static class DamageFunnel
         private readonly List<(Player Controller, object Source, int Amount)> _gains = new();
         private readonly HashSet<(IEventBus Bus, Player Controller, Player Damaged)> _combatHits = [];
         private bool _closed;
+        private ContinuousEffectsService.SimultaneousChange? _change;
+
+        public void Include(object target) => _change ??= Primitives.Fx.ChangeTogether(target);
 
         public void RecordHit(IEventBus bus, Player controller, Player damaged) =>
             _combatHits.Add((bus, controller, damaged));
@@ -79,6 +82,7 @@ public static class DamageFunnel
             if (_closed) return;
             _closed = true;
             Open.Value = null;
+            using var change = _change;
             foreach (var hit in _combatHits)
                 hit.Bus.Publish(new CreaturesHitPlayer(hit.Controller, hit.Damaged));
             foreach (var (controller, _, amount) in _gains)
@@ -113,6 +117,11 @@ public static class DamageFunnel
         // cost) is to an object that no longer exists.
         if (target is Permanent { HasLeftTheBattlefield: true }) return 0;
 
+        // CR 120.3. The counters, life loss and lifelink of this damage share
+        // one duration checkpoint, including the gains deferred by a group.
+        var group = Open.Value;
+        group?.Include(target);
+        using var changeTogether = group is null ? Primitives.Fx.ChangeTogether(target) : null;
         source ??= DamageSourceScope.SourceOf(DamageSourceScope.Current);
         var info = source is null ? null : DamageSourceInfo.Of(source);
         if (source is null)

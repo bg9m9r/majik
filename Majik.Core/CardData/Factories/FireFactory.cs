@@ -159,6 +159,7 @@ public static class FireFactory
                             ? NormalizeAllocation(distribute(legal), legal)
                             : DefaultAllocation(legal);
 
+                        using var change = Fx.ChangeTogether(allocation.Keys.FirstOrDefault());
                         foreach (var (target, amount) in allocation)
                         {
                             if (amount <= 0) continue;

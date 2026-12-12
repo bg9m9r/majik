@@ -8,6 +8,8 @@ namespace Majik.Core.CardText.Families;
 /// pair, a keyword list and a duration. Each piece is read through the grammar, never by this class.</summary>
 internal static class EffectPhrases
 {
+    public const string DurationWords = @"(?:until end of turn|for as long as [^.]+)";
+
     public const string Pt = @"[+-](?:\d+|X)";
 
     public static Regex Compile(string pattern) => new(pattern, RegexOptions.CultureInvariant | RegexOptions.Compiled);

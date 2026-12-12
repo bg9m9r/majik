@@ -1,0 +1,7 @@
+class Instruction
+{
+    void Apply(dynamic cards)
+    {
+        foreach (var card in cards) Fx.Untap(card);
+    }
+}

@@ -187,10 +187,13 @@ public static class CreepingChillFactory
     private static void ApplyBurnAndLifeGain(
         Player controller, IEnumerable<Player> opponents)
     {
-        foreach (var opp in ApnapOrdering.PlayersThisTurn(opponents.ToList()))
+        using (Fx.ChangeTogether(controller))
         {
-            if (ReferenceEquals(opp, controller)) continue;
-            Fx.DealDamageAny(opp, Damage);
+            foreach (var opp in ApnapOrdering.PlayersThisTurn(opponents.ToList()))
+            {
+                if (ReferenceEquals(opp, controller)) continue;
+                Fx.DealDamageAny(opp, Damage);
+            }
         }
 
         Fx.GainLife(controller, LifeGain);

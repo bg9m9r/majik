@@ -140,13 +140,19 @@ public static class SleepFactory
         // can sweep them all.
         var skipTokens = new List<object>(creatures.Count);
 
+        using (Majik.Core.Primitives.Fx.ChangeTogether(target))
+        {
+            foreach (var creature in creatures)
+            {
+                // CR 701.20 — tap the creature. Guard against already-tapped
+                // state: Permanent.Tap throws if the permanent is already tapped,
+                // but the skip-untap rider applies regardless.
+                Majik.Core.Primitives.Fx.Tap(creature, caster);
+
+            }
+        }
         foreach (var creature in creatures)
         {
-            // CR 701.20 — tap the creature. Guard against already-tapped
-            // state: Permanent.Tap throws if the permanent is already tapped,
-            // but the skip-untap rider applies regardless.
-            Majik.Core.Primitives.Fx.Tap(creature, caster);
-
             // CR 502.1 — "doesn't untap during that player's next untap step".
             var skipToken = new object();
             UntapStepRestrictions.MarkPermanentDoesNotUntap(skipToken, creature);

@@ -157,6 +157,7 @@ public static class VampireHexmageFactory
                     .Select(kvp => kvp.Key)
                     .ToList();
 
+                using var change = Majik.Core.Primitives.Fx.ChangeTogether(rc);
                 foreach (var type in present)
                 {
                     CountersService.Remove(permanent, type, permanent.Counters.Count(type));

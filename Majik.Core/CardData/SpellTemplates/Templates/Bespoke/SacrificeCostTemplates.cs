@@ -285,6 +285,7 @@ public sealed class IchorExplosionTemplate : ISpellTemplate
                     if (sacrificed == null) return;
                     var x = sacrificed.Power;
                     if (x <= 0) return;
+                    using var change = Fx.ChangeTogether(effects);
                     foreach (var pl in p.AllPlayers ?? Array.Empty<Player>())
                     {
                         foreach (var c in pl.Zones.Battlefield.GetCards().Creatures().ToList())

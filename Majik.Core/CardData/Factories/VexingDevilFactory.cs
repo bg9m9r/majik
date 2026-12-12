@@ -187,10 +187,8 @@ public static class VexingDevilFactory
                                 SourceName = CardName,
                             })).ConfigureAwait(false);
 
-                foreach (var (opp, accepts) in answers)
+                if (answers.FirstOrDefault(answer => answer.Answer) is ({ } opp, true))
                 {
-                    if (!accepts) continue;
-
                     // CR 119 — "it deals 4 damage to them".
                     Fx.DealDamage(opp, EtbDamageAmount);
 
