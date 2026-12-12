@@ -148,7 +148,6 @@ public sealed class EntryConcessionStagesInAGameTests
             new Seat(Battlefield: ["Phyrexian Metamorph"]),
             new Seat(Battlefield: ["Phyrexian Metamorph"]));
         var dan = table.Facade.Seats[3];
-        table.Facade.Game.RecordDeparture = table.Facade.Log.AppendDeparture;
         var seats = new Dictionary<string, Majik.Core.Players.Player>
         {
             ["Alice"] = table.Alice, ["Bob"] = table.Bob, ["Carol"] = table.Carol, ["Dan"] = dan,

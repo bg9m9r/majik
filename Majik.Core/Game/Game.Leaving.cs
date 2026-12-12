@@ -22,7 +22,10 @@ public sealed partial class Game
     // across cleanup, event publication, prompt delivery or an await.
     internal object InputGate => _concessions;
     internal DeparturePoint LastDeparturePoint { get; private set; }
-    // Installed only alongside replay. The sole writer appends to the host log.
+    internal Func<DeparturePoint, int, bool>? ReplayDeparture { get; set; }
+    internal Action? WakeDeparture { get; set; }
+    internal Action? BeginIdle { get; set; }
+    internal Action? EndIdle { get; set; }
     internal Action<DepartureInput>? RecordDeparture { get; set; }
     private TaskCompletionSource? _entryConcession;
 
@@ -297,7 +300,7 @@ public sealed partial class Game
             // Keep the request through PlayerLost and immediate returns. A
             // reentrant duplicate joins exactly the same completion.
             if (_requested?[seat] is { } pending) return pending.Task;
-            if (player.HasLost) return Task.CompletedTask;
+            if (player.HasLost || _fixed || Players.Count(p => !p.HasLost) < 2) return Task.CompletedTask;
             _requested ??= new TaskCompletionSource?[Players.Count];
             _requested[seat] = applied = new(TaskCreationOptions.RunContinuationsAsynchronously);
             _concessions.Enqueue(new(seat, reason, applied));
@@ -361,7 +364,12 @@ public sealed partial class Game
 
     internal DeparturePoint Checkpoint(DepartureBoundary boundary)
     {
-        lock (InputGate) return AdvanceCheckpoint(boundary);
+        lock (InputGate)
+        {
+            var point = AdvanceCheckpoint(boundary);
+            if (boundary == DepartureBoundary.Entry) ReplayDeparture?.Invoke(point, 0);
+            return point;
+        }
     }
 
     internal void BeginDecisionAttempt(int attempt, DeparturePhase phase)
@@ -379,6 +387,7 @@ public sealed partial class Game
         lock (InputGate)
         {
             point = AdvanceCheckpoint(boundary);
+            ReplayDeparture?.Invoke(point, 0);
             if (_concessions.Count == 0) return new(false);
         }
         return DrainDeparturesAsync(point, ct);
@@ -395,7 +404,10 @@ public sealed partial class Game
         {
             Request request;
             lock (InputGate)
+            {
+                if (order > 0) ReplayDeparture?.Invoke(point, order);
                 if (!_concessions.TryDequeue(out request)) return order != 0;
+            }
             try
             {
                 var player = Players[request.Seat];

@@ -328,9 +328,10 @@ public sealed class GameDriver
         var idSource = _game?.CopyIdSource ?? DeterministicIdScope.Current ?? _idSource;
         if (_game is not null)
         {
+            var owner = _game.EnterDriver();
             _game.Checkpoint(DepartureBoundary.PreStart);
             _game.StartWith(idSource);
-            return _game.EnterScope();
+            return new CompositeScope(owner, _game.EnterScope());
         }
 
         // Services assembled by hand have no Game to hold the stores: this run's own.
@@ -393,8 +394,13 @@ public sealed class GameDriver
         // source, for the whole run: the AsyncLocal values flow across every
         // await continuation, so everything constructed or resolved while the
         // game advances reads THIS game's, and concurrent games stay apart.
+        var ownsResult = _game is not null && !ReferenceEquals(EngineFlow.Current, _game);
         using var scope = EnterRunScope();
         RegisterAmbientRegistries();
+
+        // CR 104.1: a terminal host loss can precede even the opening hands.
+        if (_players.Count > 2 && _players.Count(p => !p.HasLost) <= 1)
+            return ResultAfter(0, _players.SingleOrDefault(p => !p.HasLost), null);
 
         // CR 103.1 — shuffle libraries.
         foreach (var p in _players)
@@ -406,6 +412,8 @@ public sealed class GameDriver
         var startingPlayer = _players[startingIndex];
 
         await RunMulligansAsync(startingIndex, ct);
+        if (_players.Count > 2 && TryFinalizeOnSurvivorCount(0, startingPlayer) is { } terminal)
+            return terminal;
 
         // CR 103.5 — opening-hand check (Leyline alt-cost + reveal-from-hand).
         if (_eventBus is not null)
@@ -413,7 +421,11 @@ public sealed class GameDriver
             await RunOpeningHandCheckAsync(startingIndex);
         }
 
-        return await RunTurnLoopAsync(startingIndex, startingPlayer, maxTurns, ct);
+        var result = await RunTurnLoopAsync(startingIndex, startingPlayer, maxTurns, ct);
+        if (!ownsResult || _game!.Players.Count <= 2) return result;
+        await _game.FixDeparturesAsync().ConfigureAwait(false);
+        var standing = _game.Standing;
+        return result with { Standing = standing, Winner = standing.Winner };
     }
 
     /// <summary>CR 103.2 / 103.4 / 103.7 — resolve the starting seat. In a
@@ -443,6 +455,7 @@ public sealed class GameDriver
         var startingPlayer = _players[startingIndex];
         foreach (var p in ApnapOrdering.Players(_players, startingPlayer))
         {
+            if (_players.Count > 2 && _players.Count(seat => !seat.HasLost) <= 1) break;
             var ctx = new GameContext(
                 p, _players, startingPlayer, 0, StepStateType.Untap,
                 new Majik.Core.Stack.Stack());

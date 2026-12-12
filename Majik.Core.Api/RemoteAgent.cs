@@ -2364,6 +2364,9 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         TaskCompletionSource<T> tcs;
         int accepted;
         PromptPayload? payload;
+        var game = _player.Game;
+        var interrupted = false;
+        lock (game?.InputGate ?? _closeLock)
         lock (_closeLock)
         {
             if (_pending != null)
@@ -2387,7 +2390,12 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
             accepted = HostLog?.Count ?? 0;
             _pending = tcs;
             _pendingKinds = acceptedKinds;
-            _pendingAbort = () => Decline(tcs, whenClosed);
+            _entryWait = _entryPrompt.Value is not null;
+            _pendingAbort = () =>
+            {
+                if (_closed) Decline(tcs, whenClosed);
+                else tcs.TrySetException(new DepartureWake());
+            };
             if (!clearOnCancellation && _entryPrompt.Value is null) ct.Register(() => tcs.TrySetCanceled(ct));
             else ct.Register(() =>
             {
@@ -2411,7 +2419,22 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
                 payload = (payload ?? new PromptPayload()) with { Notice = _notice };
                 _notice = null;
             }
+
+            // Replay reaches the same attempt on the engine flow. An entry
+            // interruption belongs to its post-wait checkpoint. Wake its
+            // existing retry owner without publishing the obsolete question.
+            if (game is not null && !_closed)
+            {
+                var point = game.LastDeparturePoint;
+                if (_entryWait)
+                    point = new(point.Ordinal + 1, DepartureBoundary.Entry);
+                var replayed = game.ReplayDeparture?.Invoke(point, 0) == true;
+                if (_entryWait && replayed) return tcs.Task;
+                interrupted = WakeForDeparture();
+            }
         }
+
+        if (interrupted) return DeliverUnlessClosed(tcs.Task, whenClosed);
 
         // The facade publishes its state snapshot, builds the one PromptDto
         // from the captured payload, fans it out, and only then releases
@@ -2459,6 +2482,21 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
     private readonly object _closeLock = new();
     private bool _closed;
     private Action? _pendingAbort;
+    private bool _entryWait;
+    private sealed class DepartureWake : Exception;
+
+    // Under the game's input gate. Wake only an unanswered attempt. An
+    // accepted answer has already retired its prompt and keeps its place.
+    internal bool WakeForDeparture()
+    {
+        lock (_closeLock)
+        {
+            if (_pendingAbort is null || _entryWait || !_player.Game!.EndsWait(_player)) return false;
+            _pendingAbort(); // Only signals the asynchronous completion.
+            ClearPendingState();
+            return true;
+        }
+    }
 
     /// <summary>True once <see cref="Close"/> ran: every prompt is answered
     /// with its decline value and no <see cref="PromptRequested"/> fires.</summary>
@@ -2491,8 +2529,24 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         return delivered.Task;
 
+        async Task LeaveAsync()
+        {
+            try
+            {
+                var game = _player.Game!;
+                await game.DrainDeparturesAsync(game.LastDeparturePoint, CancellationToken.None).ConfigureAwait(false);
+                Decline(delivered, whenClosed);
+            }
+            catch (Exception error) { delivered.TrySetException(error); }
+        }
+
         void Hand(Task<T> t)
         {
+            if (t.Exception?.InnerException is DepartureWake)
+            {
+                _ = LeaveAsync();
+                return;
+            }
             if (IsClosed && t.IsCompletedSuccessfully)
             {
                 Decline(delivered, whenClosed);

@@ -392,6 +392,16 @@ public sealed partial class GameFacade : IDisposable
             _seats[i] = new FacadeSeat(i, remote);
         }
         _seatsById = _seats.ToDictionary(s => s.Player.Id);
+        if (game.Players.Count > 2)
+        {
+            game.RecordDeparture = _log.AppendDeparture;
+            game.BeginIdle = BeginEngineRunning;
+            game.EndIdle = ExitEngineRunning;
+            game.WakeDeparture = () =>
+            {
+                foreach (var seat in _seats) seat.Remote.WakeForDeparture();
+            };
+        }
 
         // Register every seat's agent so effect closures that can't receive
         // an agent parameter (the v1 sync effect model — fetchland tutors,
@@ -408,7 +418,14 @@ public sealed partial class GameFacade : IDisposable
         EventBus.Subscribe<TurnStartedEvent>(e => { _currentTurn = e.TurnNumber; _currentActivePlayer = e.Player; });
         EventBus.Subscribe<StepStartedEvent>(e => { _currentPhase = e.StepType; });
         EventBus.Subscribe<PhaseStateChangedEvent>(e => { _currentTurnState = e.CurrentState; });
-        EventBus.Subscribe<PlayerLostEvent>(e => { lock (_game.InputGate) _lossPublished.Add(e.Player.Id); });
+        EventBus.Subscribe<PlayerLostEvent>(e =>
+        {
+            lock (_game.InputGate) _lossPublished.Add(e.Player.Id);
+            if (Seats.Count <= 2) return;
+            _seatsById[e.Player.Id].Remote.Close();
+            if (Seats.Count(p => !p.HasLost) <= 1)
+                foreach (var seat in _seats) seat.Remote.Close();
+        });
         // Quiescent points between prompts (bot seats raise none): a player
         // receiving priority (CR 117.3, after SBAs and triggers, CR 117.5) and
         // a step starting. Refresh only the views an off-engine reader asked for.
@@ -445,7 +462,7 @@ public sealed partial class GameFacade : IDisposable
     /// </summary>
     private void ClearPublishedPriorityHolder()
     {
-        if (!_engineRunning || !ReferenceEquals(Majik.Core.Game.EngineFlow.Current, this)) return;
+        if (!_engineRunning || !ReferenceEquals(Majik.Core.Game.EngineFlow.Current, _game)) return;
         var previous = Volatile.Read(ref _published);
         if (previous is null) return;
         Volatile.Write(ref _published, new PublishedStates(
@@ -468,7 +485,7 @@ public sealed partial class GameFacade : IDisposable
     {
         // Not running: foreign reads build live, nothing to publish. Off the
         // engine flow: must not touch live objects.
-        if (_engineRunning && ReferenceEquals(Majik.Core.Game.EngineFlow.Current, this))
+        if (_engineRunning && ReferenceEquals(Majik.Core.Game.EngineFlow.Current, _game))
         {
             PublishSnapshot(allViews, accepted);
         }
@@ -603,10 +620,7 @@ public sealed partial class GameFacade : IDisposable
     /// </summary>
     public async Task StartAsync(CancellationToken ct = default)
     {
-        if (_run != null)
-        {
-            throw new InvalidOperationException("Game already started.");
-        }
+        await ReserveStart().ConfigureAwait(false);
 
         // Capture the signal BEFORE kicking the loop. The loop runs
         // synchronously up to its first agent.Prompt<T> call, which fires
@@ -636,6 +650,7 @@ public sealed partial class GameFacade : IDisposable
         finally
         {
             ExitEngineRunning();
+            _game.ReleaseRun();
         }
     }
 
@@ -665,13 +680,38 @@ public sealed partial class GameFacade : IDisposable
         Majik.Core.Game.ILogicalClock? logicalClock = null,
         Majik.Core.Game.IDeterministicIdSource? idSource = null)
     {
-        if (_run != null)
-        {
-            throw new InvalidOperationException("Game already started.");
-        }
         ArgumentOutOfRangeException.ThrowIfNegative(firstPlayerSlot);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(firstPlayerSlot, _seats.Length);
 
+        var idle = ReserveStart();
+        if (idle.IsCompletedSuccessfully) return Start();
+        return AfterIdleAsync();
+
+        async Task AfterIdleAsync()
+        {
+            await idle.ConfigureAwait(false);
+            await Start().ConfigureAwait(false);
+        }
+
+        Task Start()
+        {
+            try
+            {
+                return StartFullGameCore(firstPlayerSlot, maxTurns, ct, rng, autoPassPrefsProvider,
+                    clock, logicalClock, idSource);
+            }
+            catch
+            {
+                _game.ReleaseRun();
+                throw;
+            }
+        }
+    }
+
+    private Task StartFullGameCore(int firstPlayerSlot, int maxTurns, CancellationToken ct,
+        Majik.Core.Random.GameRandom? rng, Func<Player, IAutoPassPrefsView?>? autoPassPrefsProvider,
+        Func<DateTime>? clock, ILogicalClock? logicalClock, IDeterministicIdSource? idSource)
+    {
         // PLAN 08 / Phase 29.x — remember the seed so SaveSnapshot can capture
         // it and FromSnapshot can rebuild deterministically. When no rng is
         // supplied the driver mints its own random seed (non-reproducible);
@@ -795,8 +835,8 @@ public sealed partial class GameFacade : IDisposable
                 result = new GameDriver.GameResult(_currentTurn, null, startingPlayer);
             }
             // CR 104.3a — a concession the run stopped before taking up.
-            await _game.SettleConcessionsAsync().ConfigureAwait(false);
             BeforeGameResultForTest?.Invoke();
+            await _game.FixDeparturesAsync().ConfigureAwait(false);
             result = FixGameResult(result);
             AfterGameResultForTest?.Invoke();
             PublishConcessionLoss();
@@ -806,6 +846,7 @@ public sealed partial class GameFacade : IDisposable
         {
             // Game over (won, conceded, or faulted): final snapshot, CR 104.
             ExitEngineRunning();
+            _game.ReleaseRun();
         }
     }
 
@@ -824,7 +865,7 @@ public sealed partial class GameFacade : IDisposable
             // The standing as the game stands now: the driver's result was
             // made before a concession that came as it stopped.
             var standing = _game.Standing;
-            if (_concedingPlayer is null) return driverResult with { Standing = standing };
+            if (_concedingPlayer is null && Seats.Count == 2) return driverResult with { Standing = standing };
             return driverResult with { Winner = standing.Winner, Standing = standing };
         }
     }
@@ -859,7 +900,7 @@ public sealed partial class GameFacade : IDisposable
     /// and lose it. Conceding twice, or once the game is already over, or by a
     /// player who has already left, is a no-op.
     ///
-    /// <para><b>The concession ends the game</b> (at most one other player is
+    /// <para><b>At a two-seat table</b> (at most one other player is
     /// in it; CR 104.2a, that player wins). The loser is marked lost at once
     /// (so every engine game-over gate sees it), every seat's pending prompts
     /// are completed with their decline value and later prompts are answered
@@ -870,11 +911,9 @@ public sealed partial class GameFacade : IDisposable
     /// <see cref="FullGameTask"/> has completed — after a bot seat that is
     /// mid-decision returns).</para>
     ///
-    /// <para><b>Two or more other players stay</b> (CR 800.4): the game goes on
-    /// without the player. Only their seat is closed: their pending prompt is
-    /// answered with its decline value and they are asked nothing more. They
-    /// leave the next time the game checks its state (before a player would
-    /// receive priority), by the same procedure as a loss (CR 800.4a), and the
+    /// <para><b>At a multiplayer table</b> (CR 800.4) losses are taken up
+    /// in order on the game flow, including the final loss. The leaver's
+    /// seat closes (all seats when the game ends), and the
     /// <see cref="PlayerLostEvent"/> is published then. The returned task
     /// completes after their departure and its immediate returns. A pending entry
     /// prompt may be interrupted so the game can take up the concession and ask
@@ -885,8 +924,16 @@ public sealed partial class GameFacade : IDisposable
     {
         var seat = RequireSeat(playerId, nameof(playerId));
         Player? player = seat.Player;
-        // CR 800.4 — set when the game goes on after this concession.
-        Task? left = null;
+        if (Seats.Count > 2)
+        {
+            var alreadyLeft = player.HasLost;
+            await _game.RequestDeparture(player, LeaveReason.Conceded).ConfigureAwait(false);
+            // A terminal request also owns the final published save. A
+            // duplicate in an ongoing game joins only the leave itself.
+            if (!alreadyLeft && Seats.Count(p => !p.HasLost) <= 1 && _run is { } terminal)
+                await terminal.Ended.ConfigureAwait(false);
+            return;
+        }
 
         // Ordering (all under _game.InputGate, then every seat's agent lock):
         //   1. decide: a concession already recorded, a fixed game result
@@ -917,21 +964,9 @@ public sealed partial class GameFacade : IDisposable
             else
             {
                 var conceder = player;
-                if (Seats.Count(p => !p.HasLost && !ReferenceEquals(p, conceder)) > 1)
-                {
-                    // CR 800.4 — the others play on. The game takes the
-                    // concession up on its own flow, between two actions; only
-                    // the conceder's seat stops answering.
-                    left = _game.ConcedeWhenNextChecked(conceder);
-                    seat.Remote.Close();
-                    player = null;
-                }
-                else
-                {
-                    _concedingPlayer = conceder;
-                    RemoteAgent.CloseAll(
-                        _seats.Select(s => s.Remote).ToList(), () => _game.ConcedeEndingTheGame(conceder));
-                }
+                _concedingPlayer = conceder;
+                RemoteAgent.CloseAll(
+                    _seats.Select(s => s.Remote).ToList(), () => _game.ConcedeEndingTheGame(conceder));
             }
         }
 
@@ -940,31 +975,6 @@ public sealed partial class GameFacade : IDisposable
         var started = _run;
         var run = started?.Ended;
         var fullGame = started?.FullGame ?? false;
-        if (left != null)
-        {
-            if (run != null && !run.IsCompleted)
-            {
-                await Task.WhenAny(left, run).ConfigureAwait(false);
-            }
-            if (!left.IsCompleted)
-            {
-                // No flow is running the game (not started, between rounds), or
-                // it stopped first: a full game settles it as it stops
-                // (RunDriverAsync); otherwise it is taken up here.
-                if (fullGame && run != null)
-                {
-                    try { await run.ConfigureAwait(false); }
-                    catch { /* the run's own fault, reported by FullGameTask */ }
-                }
-                if (!left.IsCompleted)
-                {
-                    await _game.TakeUpConcessionsAsync(started is null
-                        ? DepartureBoundary.PreStart : DepartureBoundary.Settlement).ConfigureAwait(false);
-                }
-            }
-            await left.ConfigureAwait(false);
-            return;
-        }
 
         if (run != null)
         {
@@ -1297,6 +1307,9 @@ public sealed partial class GameFacade : IDisposable
             ct.ThrowIfCancellationRequested();
             using var sub = facade.SubscribePrompts(p => channel.Writer.TryWrite(p));
 
+            var cursor = new ReplayCursor(facade, log);
+            await cursor.BeforeStartAsync().ConfigureAwait(false);
+
             // No clock: the rebuilt game runs on its own, as the original did.
             await facade.StartFullGameAsync(
                 firstPlayerSlot: startingSeat,
@@ -1305,28 +1318,14 @@ public sealed partial class GameFacade : IDisposable
                 ct: lifetime.Token).WaitAsync(ct).ConfigureAwait(false);
 
             var game = facade._fullGameTask!;
-            var pending = new Queue<LoggedCommand>(log);
             var legacyBindings = new Dictionary<Guid, Guid>();
 
-            // Prompt-driven replay: the rebuilt game raises prompts in the
-            // SAME order as the original (same seed). The original command log
-            // is 1:1 with the original's HUMAN prompts only — bot seats answer
-            // in-engine via IPlayerAgent.ChooseAsync and are NEVER logged
-            // (SubmitAsync rejects bot seats, so RecordCommand only fires on
-            // accepted human commands). For a vs-bot match the rehydrated facade
-            // re-installs the deterministic BotPlayerAgent (same archetype +
-            // seed), so the bot seat re-makes the SAME decisions in-engine and
-            // its prompts never reach this channel (they don't go through the
-            // RemoteAgent.PromptRequested path SubscribePrompts listens on). The
-            // IsHumanSeat guard below is the explicit contract: only HUMAN
-            // prompts consume a logged command; any non-human prompt that
-            // somehow surfaces is answered by its own agent, not by dequeuing a
-            // human command (which would desync the human log against the wrong
-            // prompt).
+            // Only human prompts consume commands. The game consumes host
+            // markers at intake, including before the first or after the last answer.
             // Old Delver automatically revealed an instant or sorcery. Its optional
             // reveal can be the very last instruction before the saved priority window.
             var legacy = instanceKeys is null && instanceNames is not null;
-            while (pending.Count > 0 || (legacy && channel.Reader.TryPeek(out _)))
+            while (cursor.Next is not null || (legacy && channel.Reader.TryPeek(out _)))
             {
                 if (game.IsCompleted) break;
 
@@ -1353,21 +1352,24 @@ public sealed partial class GameFacade : IDisposable
                 }
                 else
                 {
-                    if (pending.Count == 0) break;
-                    var logged = pending.Peek();
+                    if (cursor.Next is not { } logged) break;
+                    if (logged.Command is LoggedDeparture)
+                        throw cursor.Error("Departure checkpoint was not reached before the next prompt.");
                     try
                     {
+                        if (originalSeatIds.Count > 0 && !seatById.ContainsKey(logged.Command.PlayerId)
+                            || instanceNames is null && originalSeatIds.Count == 0 && logged.Command.PlayerId != prompt.PlayerId)
+                            throw new InvalidOperationException("The next prompt belongs to another seat.");
                         var rebound = facade.RebindForReplay(logged, prompt, seatById, names, instanceKeys, legacyBindings);
                         ct.ThrowIfCancellationRequested();
-                        settled = facade.AcceptCommand(rebound);
+                        settled = cursor.Accept(rebound);
                     }
                     catch (InvalidOperationException ex)
                     {
                         if (game.IsCompleted) break;
                         ct.ThrowIfCancellationRequested();
-                        throw new InvalidOperationException($"Recovery failed at command {log.Count - pending.Count + 1} ({logged.Command.GetType().Name}): {ex.Message}", ex);
+                        throw new InvalidOperationException($"Recovery failed at command {cursor.Number} ({logged.Command.GetType().Name}): {ex.Message}", ex);
                     }
-                    pending.Dequeue();
                 }
                 // Driver failures are independent of command binding and acceptance.
                 await WaitForPromptOrLoopAsync(settled, game, ct).WaitAsync(ct).ConfigureAwait(false);
@@ -1375,11 +1377,11 @@ public sealed partial class GameFacade : IDisposable
             if (game.IsCompleted)
                 await game.ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
-            if (pending.TryPeek(out var next))
+            if (cursor.Next is { } next)
             {
                 ct.ThrowIfCancellationRequested();
                 if (game.IsFaulted || game.IsCanceled) await game.ConfigureAwait(false);
-                throw new InvalidOperationException($"Game ended before command {log.Count - pending.Count + 1} ({next.Command.GetType().Name}).");
+                throw new InvalidOperationException($"Game ended before command {cursor.Number} ({next.Command.GetType().Name}).");
             }
             _ = game.ContinueWith(_ => lifetime.Dispose(), CancellationToken.None,
                 TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
@@ -1398,6 +1400,8 @@ public sealed partial class GameFacade : IDisposable
         }
         finally
         {
+            facade._game.ReplayDeparture = null;
+            facade._game.RecordDeparture = facade.Seats.Count > 2 ? facade._log.AppendDeparture : null;
             channel.Writer.TryComplete();
             facade._suppressEventFanout = false;
         }
@@ -1492,7 +1496,7 @@ public sealed partial class GameFacade : IDisposable
 
     /// <summary>Test hook: does the calling flow count as this facade's
     /// engine flow (live reads, no lock)?</summary>
-    internal bool IsOnEngineFlow => ReferenceEquals(Majik.Core.Game.EngineFlow.Current, this);
+    internal bool IsOnEngineFlow => ReferenceEquals(Majik.Core.Game.EngineFlow.Current, _game);
 
     /// <summary>Test hook: the priority manager (decision window, CR 117).</summary>
     internal Majik.Core.Game.PriorityManager Priority => _game.Services.Priority;
@@ -1504,12 +1508,21 @@ public sealed partial class GameFacade : IDisposable
     /// snapshot.</summary>
     private GameStateDto? TryReadLive(Player? viewer)
     {
-        if (_engineRunning && ReferenceEquals(Majik.Core.Game.EngineFlow.Current, this)) return BuildState(viewer);
+        if (_engineRunning && ReferenceEquals(Majik.Core.Game.EngineFlow.Current, _game)) return BuildState(viewer);
         if (_engineRunning) return null;
         lock (_liveReadLock)
         {
             // Re-check: the engine may have started while we waited.
             return _engineRunning ? null : BuildState(viewer);
+        }
+    }
+
+    private Task ReserveStart()
+    {
+        lock (_game.InputGate)
+        {
+            if (_run is not null) throw new InvalidOperationException("Game already started.");
+            return _game.ReserveRun();
         }
     }
 
@@ -1536,17 +1549,20 @@ public sealed partial class GameFacade : IDisposable
     /// snapshot, switch foreign reads to it, and tag the task's async flow
     /// (every continuation, and every handler the engine calls synchronously,
     /// inherits the tag; the caller's flow is restored before returning).</summary>
-    private TTask StartOnEngineFlow<TTask>(Func<TTask> start) where TTask : Task
+    private void BeginEngineRunning()
     {
         lock (_liveReadLock)
         {
             PublishSnapshot(allViews: true);
             _engineRunning = true;
         }
-        var previous = Majik.Core.Game.EngineFlow.Current;
-        Majik.Core.Game.EngineFlow.Current = this;
-        try { return start(); }
-        finally { Majik.Core.Game.EngineFlow.Current = previous; }
+    }
+
+    private TTask StartOnEngineFlow<TTask>(Func<TTask> start) where TTask : Task
+    {
+        using var flow = EngineFlow.Enter(_game);
+        BeginEngineRunning();
+        return start();
     }
 
     /// <summary>

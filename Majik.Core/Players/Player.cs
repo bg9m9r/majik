@@ -82,7 +82,12 @@ public class Player
     public void MarkLost()
     {
         if (_hasLost) return;
-        if (Game is { } game) game.Leave(this, Majik.Core.Game.LeaveReason.Lost);
+        if (Game is { } game)
+        {
+            if (game.Players.Count > 2 && !ReferenceEquals(Majik.Core.Game.EngineFlow.Current, game))
+                _ = game.RequestDeparture(this, Majik.Core.Game.LeaveReason.Lost);
+            else game.Leave(this, Majik.Core.Game.LeaveReason.Lost);
+        }
         else _hasLost = true;
     }
 
