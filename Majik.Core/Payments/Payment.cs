@@ -253,18 +253,28 @@ public static class Payment
         for (int i = 0; i < uses.Count; i++)
         {
             var ability = uses[i].Ability;
-            if (context.Decisions is { } decisions && view is not null
-                && ManaPaymentState.CardChoiceOf(ability, context.Payer) is { } part)
+            if (context.Decisions is { } decisions && view is not null)
             {
-                // CR 605.3: earlier mana abilities have resolved. Use live objects
-                // and the remaining activations to decide which choices can pay.
-                var rest = plan.Activations.Skip(i).Select(use => use with { CostObjects = null }).ToImmutableArray();
-                var chosen = await ChooseManaObjectsAsync(cost, context, rest, plan.LifePips, part, decisions, view, ct)
-                    .ConfigureAwait(false);
-                rest = rest.SetItem(0, rest[0] with { CostObjects = chosen });
-                var suffix = PlanWith(cost, context, rest, plan.LifePips);
-                if (ManaProblem(cost, suffix, context, out var live) is not null) return false;
-                ability = live[0].Ability;
+                ImmutableArray<ManaAbilityUse> rest = default;
+                // CR 605.3a, 400.7: after a mana ability resolves, even the next
+                // source may have left. Validate the suffix before offering any of its objects.
+                if (i > 0)
+                {
+                    rest = RemainingUses(i);
+                    var remaining = PlanWith(cost, context, rest, plan.LifePips);
+                    if (ManaProblem(cost, remaining, context, out var live) is not null) return false;
+                    ability = live[0].Ability;
+                }
+                if (ManaPaymentState.CardChoiceOf(ability, context.Payer) is { } part)
+                {
+                    if (rest.IsDefault) rest = RemainingUses(i);
+                    var chosen = await ChooseManaObjectsAsync(cost, context, rest, plan.LifePips, part, decisions, view, ct)
+                        .ConfigureAwait(false);
+                    rest = rest.SetItem(0, rest[0] with { CostObjects = chosen });
+                    var suffix = PlanWith(cost, context, rest, plan.LifePips);
+                    if (ManaProblem(cost, suffix, context, out var live) is not null) return false;
+                    ability = live[0].Ability;
+                }
             }
             // #3949 — an ability that costs mana was judged before the mana for
             // it was made; if it still cannot be activated, the payment fails.
@@ -273,6 +283,9 @@ public static class Payment
                 return false;
         }
         return true;
+
+        ImmutableArray<ManaAbilityUse> RemainingUses(int start) =>
+            plan.Activations.Skip(start).Select(use => use with { CostObjects = null }).ToImmutableArray();
     }
 
     // Later cost choices use the very same snapshot that validated the mana

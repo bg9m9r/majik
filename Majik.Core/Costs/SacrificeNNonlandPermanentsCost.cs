@@ -50,9 +50,7 @@ public sealed class SacrificeNNonlandPermanentsCost : CostWithSource, ICost, ISa
     public bool CanPay(Player player)
     {
         if (player == null) return false;
-        return SacrificeChoice.Controlled(player)
-            .OfType<Permanent>()
-            .Count(IsEligible) >= Count;
+        return EligiblePermanents(player).Count >= Count;
     }
 
     /// <inheritdoc/>
@@ -78,7 +76,7 @@ public sealed class SacrificeNNonlandPermanentsCost : CostWithSource, ICost, ISa
 
     /// <summary>CR 701.21a — the permanents of the kind the player controls, least valuable first.</summary>
     public IReadOnlyList<Permanent> EligiblePermanents(Player player) =>
-        player == null ? Array.Empty<Permanent>() : SacrificeChoice.Eligible(player, IsEligible);
+        player == null ? Array.Empty<Permanent>() : SacrificeChoice.Eligible(player, IsEligible, Cause);
 
     /// <summary>Stamp the player's choice (CR 601.2h).</summary>
     public void ChoosePermanents(IReadOnlyList<Permanent> chosen) =>

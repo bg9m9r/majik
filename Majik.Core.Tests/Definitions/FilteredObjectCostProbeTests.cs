@@ -163,10 +163,13 @@ public sealed class FilteredObjectCostProbeTests
         offer.WhyNotActivate(ability).Should().NotBeNull();
         var elf = game.Place(payer, new Creature("Llanowar Elves", "{G}", 1, 1), ZoneType.Hand);
         offer.WhyNotActivate(ability).Should().BeNull();
+        var discards = game.Record<DiscardedEvent>();
         game.Script(payer).QueueManaFrom(outlet);
 
         (await game.ActivateAsync(payer, ability)).Should().BeTrue();
         foreach (var card in new[] { wurm, bears, elf }) card.Zone.Should().Be(ZoneType.Graveyard);
+        discards.Should().HaveCount(3);
+        discards.Should().OnlyContain(e => ReferenceEquals(e.Source, ReferenceEquals(e.Card, wurm) ? source : outlet));
         var activation = (StackActivation)game.Services.Stack.Top!;
         activation.PaidObjects.Should().ContainSingle().Which.Objects.Should().ContainSingle()
             .Which.View.Name.Should().Be("Craw Wurm");
@@ -192,6 +195,43 @@ public sealed class FilteredObjectCostProbeTests
         part.Selection.PaymentBy(payer).Should().Be(expected);
         events.Should().ContainSingle(e => ReferenceEquals(e.SacrificedCard, food)
             && ReferenceEquals(e.SacrificingPlayer, payer) && e.Cause == expected.Cause);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ManaAbilityCannotChooseOrPayAfterItsSourceLeaves(bool mustDiscard)
+    {
+        using var game = new TestGame();
+        var payer = game.Alice;
+        var outlet = game.Place(payer, new Artifact("Outlet", "{1}"));
+        var first = game.Place(payer, new Land("Red well"));
+        var second = game.Place(payer, new Land("Green well"));
+        if (mustDiscard)
+        {
+            second.AddAbility(new ManaAbility(second, payer, ManaCost.Parse("{G}"),
+                ManaRead.Cost(() => !second.IsTapped), ManaAbilityCosts.Pays(new DiscardACardCost())));
+            game.Place(payer, "Island", ZoneType.Hand);
+        }
+        else second.AddAbility(new ManaAbility(second, payer, ManaCost.Parse("{G}")));
+
+        var firstResolved = false;
+        first.AddAbility(new ManaAbility(first, payer, ManaCost.Parse("{R}"), () => !first.IsTapped,
+            _ =>
+            {
+                firstResolved = true;
+                game.Services.Zones.Sacrifice(second, payer, new(first, IsCost: true));
+            }) { CostSacrificesOrDiscards = true });
+        var ability = new ActivatedAbility(outlet, payer, costs: [
+            new ManaCostCost(ManaCost.Parse("{R}{G}")), DiscardFilteredCost.CreatureCard()]);
+        outlet.AddAbility(ability);
+        var bears = game.Place(payer, "Grizzly Bears", ZoneType.Hand);
+        game.SetTurn(payer);
+        game.Script(payer).QueueManaFrom(first, second);
+
+        (await game.ActivateAsync(payer, ability)).Should().BeFalse();
+        firstResolved.Should().BeTrue();
+        bears.Zone.Should().Be(ZoneType.Hand);
     }
 
     [Fact]
