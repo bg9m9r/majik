@@ -129,10 +129,11 @@ public sealed class FrameBuildContext
     private sealed class ReplacementAbility : IAbility;
     private sealed class StaticAbility : IAbility;
 
-    internal void WhileOnBattlefield(FrameDef frame, Func<Permanent, IReadOnlyList<ContinuousEffect>> build)
+    internal void WhileOnBattlefield(
+        FrameDef frame, Func<Permanent, IReadOnlyList<ContinuousEffect>> build, bool requireAbility = false)
     {
         var maxSpeed = _maxSpeed;
-        var requirement = maxSpeed ? Add(new StaticAbility()) : null;
+        var requirement = maxSpeed || requireAbility ? Add(new StaticAbility()) : null;
         WhileOnBattlefield(() =>
         {
             var effects = build((Permanent)Card);

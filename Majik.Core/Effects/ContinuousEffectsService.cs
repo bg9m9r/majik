@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
+using Majik.Core.Layers;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 
@@ -1402,6 +1403,26 @@ public sealed partial class ContinuousEffectsService
             (granted ??= new(ReferenceEqualityComparer.Instance)).UnionWith(abilities);
         }
         return granted;
+    }
+
+    /// <summary>
+    /// CR 101.1, 509.1a, 613.11 — one plus the live additional blocking permissions,
+    /// or null for any number of attackers.
+    /// </summary>
+    public long? BlockingCapacity(Permanent blocker)
+    {
+        ArgumentNullException.ThrowIfNull(blocker);
+        long capacity = 1;
+        foreach (var effect in _effects)
+        {
+            if (effect.Layer != Layer.Rules
+                || effect is not IDefinedEffect { Def.Parts: [LayerPart.Rule { Change: RuleChange.BlockCapacity rule }, ..] } data
+                || !effect.IsLive() || !effect.AppliesTo(blocker)) continue;
+            if (rule.Additional is not { } additional) return null;
+            // CR 107.1b — a negative quantity cannot reduce the number of additional blocks.
+            capacity += Math.Max(0, LiveDefinition.Evaluate(additional, new LiveScope(data.Anchor, data.You, this)));
+        }
+        return capacity;
     }
 
     /// <summary>

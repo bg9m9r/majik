@@ -1,4 +1,5 @@
 using Majik.Core.Cards;
+using Majik.Core.Definitions;
 using Majik.Core.Layers;
 using Majik.Core.Players;
 using Majik.Core.Rules;
@@ -22,6 +23,41 @@ internal sealed record RuleBinding(
 /// </summary>
 public static class RuleEffects
 {
+    /// <summary>CR 611.3 — the selected creatures can each block additional attackers.</summary>
+    public static FrameDef AdditionalBlocks(Selector affects, Quantity additional)
+    {
+        ArgumentNullException.ThrowIfNull(additional);
+        return new BlockPermission(Definition(affects, new RuleChange.BlockCapacity(additional),
+            DurationDef.WhileAbilityExists));
+    }
+
+    /// <summary>CR 611.3 — the selected creatures can each block any number of attackers.</summary>
+    public static FrameDef UnlimitedBlocks(Selector affects) =>
+        new BlockPermission(Definition(affects, new RuleChange.BlockCapacity(null), DurationDef.WhileAbilityExists));
+
+    /// <summary>CR 400.7, 611.2 — this battlefield object can block additional attackers this turn.</summary>
+    public static DefinedEffect AdditionalBlocksThisTurn(Permanent target, int additional) =>
+        BlockPermissionThisTurn(target, Quantity.Of(additional));
+
+    /// <summary>CR 400.7, 611.2 — this battlefield object can block any number of attackers this turn.</summary>
+    public static DefinedEffect UnlimitedBlocksThisTurn(Permanent target) => BlockPermissionThisTurn(target, null);
+
+    private static DefinedEffect BlockPermissionThisTurn(Permanent target, Quantity? additional)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        return new DefinedEffect(
+            Definition(Selector.Source, new RuleChange.BlockCapacity(additional), DurationDef.UntilEndOfTurn),
+            Layer.Rules, target, whileOnBattlefield: true);
+    }
+
+    private sealed record BlockPermission(ContinuousEffectDef Definition) : FrameDef
+    {
+        internal override void Materialize(FrameBuildContext context) =>
+            context.WhileOnBattlefield(this,
+                source => [new DefinedStaticEffect(Definition, Layer.Rules, source, namesSource: false)],
+                requireAbility: true);
+    }
+
     /// <summary>"[Target] can't attack/block/be blocked", of a resolving spell or
     /// ability or of the creature's own ability; a null target means every
     /// creature. "This turn" applies to that object only (CR 611.2, 400.7).</summary>
