@@ -155,12 +155,14 @@ internal sealed class EntryBatch(EntryAnswers given)
         {
             if (decision.For.Game is not { } game)
                 return await decisions.Ask(decision, ct).ConfigureAwait(false);
+            var point = game.Checkpoint(Game.DepartureBoundary.Entry);
             var concession = game.WaitForEntryConcession();
             using var answerToken = CancellationTokenSource.CreateLinkedTokenSource(ct);
             if (!concession.IsCompleted)
             {
                 var answer = decisions.Ask(decision, answerToken.Token);
                 if (!answer.IsCompleted) await Task.WhenAny(answer, concession).ConfigureAwait(false);
+                point = game.Checkpoint(Game.DepartureBoundary.Entry);
                 if (!concession.IsCompleted) return await answer.ConfigureAwait(false);
 
                 // Close the obsolete prompt before the departure can open another one.
@@ -170,7 +172,7 @@ internal sealed class EntryBatch(EntryAnswers given)
                 catch (UnansweredEntryDecisionException) { }
             }
             ct.ThrowIfCancellationRequested();
-            await game.Services.Zones.TakeUpEntryConcessionsAsync(game, ct).ConfigureAwait(false);
+            await game.Services.Zones.TakeUpEntryConcessionsAsync(game, point, ct).ConfigureAwait(false);
             throw new EntryBoardChanged();
         }
 

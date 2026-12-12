@@ -166,6 +166,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
                 $"Command targets player {command.PlayerId} but this agent is for player {_player.Id}.");
         }
 
+        lock (_player.Game?.InputGate ?? _closeLock)
         lock (_closeLock)
         {
             // CR 104.3a — once a concession closed the seats, nothing is
@@ -2361,6 +2362,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         if (!ct.CanBeCanceled) ct = GameCancellation;
 
         TaskCompletionSource<T> tcs;
+        int accepted;
         PromptPayload? payload;
         lock (_closeLock)
         {
@@ -2380,6 +2382,9 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
                 return tcs.Task;
             }
 
+            // Freeze the single mixed prefix before Submit can append this
+            // prompt's answer, even if it arrives before prompt fan-out.
+            accepted = HostLog?.Count ?? 0;
             _pending = tcs;
             _pendingKinds = acceptedKinds;
             _pendingAbort = () => Decline(tcs, whenClosed);
@@ -2411,7 +2416,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         // The facade publishes its state snapshot, builds the one PromptDto
         // from the captured payload, fans it out, and only then releases
         // waiting submitters.
-        try { PromptRaised?.Invoke(acceptedKinds, payload); }
+        try { PromptRaised?.Invoke(acceptedKinds, payload, accepted); }
         catch { /* a facade fault must not abort the engine */ }
 
         // Observers are external code: run them off the engine flow so work
@@ -2448,7 +2453,8 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
     /// fires, with the payload captured when the prompt was raised (set by
     /// <see cref="GameFacade"/>: publish the snapshot, build and fan out the
     /// prompt, release submitters).</summary>
-    internal Action<IReadOnlyList<Type>, PromptPayload?>? PromptRaised { get; set; }
+    internal Action<IReadOnlyList<Type>, PromptPayload?, int>? PromptRaised { get; set; }
+    internal ActionLog? HostLog { get; set; }
 
     private readonly object _closeLock = new();
     private bool _closed;

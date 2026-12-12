@@ -12,8 +12,10 @@ namespace Majik.Core.Effects;
 /// bound to, or every permanent when it is bound to none.</param>
 /// <param name="Blockers">The creatures that may still block.</param>
 /// <param name="OnEnd">Removes what another registry holds for as long as the effect lasts.</param>
+/// <param name="UsesSelector">Read the affected set from the static effect's definition.</param>
 internal sealed record RuleBinding(
-    Func<Permanent, bool>? Which = null, Func<ICard, bool>? Blockers = null, Action? OnEnd = null);
+    Func<Permanent, bool>? Which = null, Func<ICard, bool>? Blockers = null, Action? OnEnd = null,
+    bool UsesSelector = false);
 
 /// <summary>
 /// CR 613.11 — the effects that change the rules of the game instead of an
@@ -23,6 +25,11 @@ internal sealed record RuleBinding(
 /// </summary>
 public static class RuleEffects
 {
+    private static readonly RuleChange CantAttack = new RuleChange.CantAttack();
+    private static readonly RuleChange CantBlock = new RuleChange.CantBlock();
+    private static readonly RuleChange CantBeBlocked = new RuleChange.CantBeBlocked();
+    private static readonly RuleBinding SelectorBinding = new(UsesSelector: true);
+
     /// <summary>CR 611.3 — the selected creatures can each block additional attackers.</summary>
     public static FrameDef AdditionalBlocks(Selector affects, Quantity additional)
     {
@@ -86,6 +93,28 @@ public static class RuleEffects
     {
         ArgumentNullException.ThrowIfNull(which);
         return Static(source, ChangeFor(restriction), new RuleBinding(which));
+    }
+
+    /// <summary>CR 611.3 — a static combat restriction on the objects picked from the
+    /// source's current attachment, controller or conditions.</summary>
+    public static DefinedStaticEffect StaticCant(Permanent source, CombatRestriction restriction, Selector which)
+    {
+        ValidateStaticSelector(which);
+        return Static(source, ChangeFor(restriction), SelectorBinding, which);
+    }
+
+    internal static void ValidateStaticSelector(Selector which)
+    {
+        ArgumentNullException.ThrowIfNull(which);
+        var filter = which switch
+        {
+            SourceSelector source => source.Filter,
+            AttachedToSelector attached => attached.Filter,
+            ZoneSelector { Zone: Zones.ZoneType.Battlefield } battlefield => battlefield.Filter,
+            _ => null,
+        };
+        if (!LiveDefinition.Supports(filter))
+            throw new ArgumentException("A static combat restriction requires a supported battlefield selector.", nameof(which));
     }
 
     /// <summary>Rule 303.4c. A static prohibition can expressly preserve existing Auras.</summary>
@@ -163,9 +192,9 @@ public static class RuleEffects
 
     internal static RuleChange ChangeFor(CombatRestriction restriction) => restriction switch
     {
-        CombatRestriction.CannotAttack => new RuleChange.CantAttack(),
-        CombatRestriction.CannotBlock => new RuleChange.CantBlock(),
-        CombatRestriction.CannotBeBlocked => new RuleChange.CantBeBlocked(),
+        CombatRestriction.CannotAttack => CantAttack,
+        CombatRestriction.CannotBlock => CantBlock,
+        CombatRestriction.CannotBeBlocked => CantBeBlocked,
         _ => throw new ArgumentOutOfRangeException(nameof(restriction), restriction, null),
     };
 
@@ -191,8 +220,8 @@ public static class RuleEffects
             Rule = binding,
         };
 
-    private static DefinedStaticEffect Static(Permanent source, RuleChange change, RuleBinding binding) =>
-        new(Definition(Selector.Source, change, DurationDef.WhileAbilityExists), Layer.Rules, source, namesSource: false)
+    private static DefinedStaticEffect Static(Permanent source, RuleChange change, RuleBinding binding, Selector? selector = null) =>
+        new(Definition(selector ?? Selector.Source, change, DurationDef.WhileAbilityExists), Layer.Rules, source, namesSource: false)
         {
             Rule = binding,
         };

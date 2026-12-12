@@ -2,11 +2,14 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
+using Majik.Core.Combat;
+using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.Rules;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
@@ -37,6 +40,29 @@ public sealed class CardBuildContextGuardTests
     [Fact]
     public void SomeFactoriesDeclareTheContextEntryPoint()
         => NamedCardFactory.ContextEntryPointNames.Should().NotBeEmpty();
+
+    [Fact]
+    public void TypedStaticCombatRuleRegistersOnceAndLeavesWithItsSource()
+    {
+        using var game = new TestGame();
+        var effects = game.Services.Effects;
+        var source = (Permanent)game.Place(game.Alice, "Grizzly Bears", ZoneType.Hand);
+        var ctx = new CardBuildContext(game.Alice, null, game.Services);
+        var before = effects.EffectCount;
+        ctx.ContinuousEffectWhileOnBattlefield(source, CombatRestriction.CannotBlock, Selector.Source);
+        effects.EffectCount.Should().Be(before);
+        for (var entry = 0; entry < 2; entry++)
+        {
+            game.Services.Zones.MoveCard(source, source.Zone, ZoneType.Battlefield, game.Alice);
+            source.ActiveBattlefieldRegistrations.Should().Be(1);
+            effects.EffectCount.Should().Be(before + 1);
+            effects.HasRestriction(source, CombatRestriction.CannotBlock).Should().BeTrue();
+            game.Leave(source, ZoneType.Exile);
+            source.ActiveBattlefieldRegistrations.Should().Be(0);
+            effects.EffectCount.Should().Be(before);
+            effects.HasRestriction(source, CombatRestriction.CannotBlock).Should().BeFalse();
+        }
+    }
 
     [Theory]
     [MemberData(nameof(ContextNames))]
