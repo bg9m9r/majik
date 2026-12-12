@@ -59,7 +59,7 @@ def blame(results_dir):
     for sequence in pathlib.Path(results_dir).rglob("Sequence_*.xml"):
         try:
             root = ET.parse(sequence).getroot()
-        except (OSError, ET.ParseError, LookupError) as error:
+        except (OSError, ET.ParseError, LookupError, ValueError) as error:
             print(f"Warning: could not read {str(sequence)!r}: {str(error)!r}", file=sys.stderr)
             continue
 
