@@ -213,7 +213,7 @@ public sealed class DecisionChannel : IDecisions
     internal Task<TAnswer> ReviewOf<TAnswer>(
         IPlayerAgent agent, Decision<TAnswer> decision, string reason, CancellationToken ct) =>
         AwaitCorrection(DeciderOf(agent), agent.Kind, Policy.For(agent.Kind), decision, NextSequence(),
-            reason, decision.Fallback, ct);
+            reason, decision.Fallback, attempt: 1, ct);
 
     private async Task<TAnswer> Judged<TAnswer>(
         IDecider decider,

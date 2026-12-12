@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Threading.Channels;
 using FluentAssertions;
 using Majik.Core.Api.Commands;
@@ -5,9 +6,13 @@ using Majik.Core.Api.Dtos;
 using Majik.Core.Api.Tests.DeckCardBehaviour;
 using Majik.Core.Cards;
 using Majik.Core.Combat;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Game;
+using Majik.Core.Players.Agents;
 using Majik.Core.Random;
+using Majik.Core.Simulation;
+using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
@@ -19,8 +24,25 @@ public sealed class CombatDeclarationReviewTests
     private const int Seed = 5584;
 
     [Fact]
+    public async Task AReviewWithoutALegalSuggestionStillOffersTheOrdinaryEditor()
+    {
+        using var game = new TestGame();
+        var remote = new RemoteAgent(game.Alice);
+        var decision = new DeclareAttackers(game.Alice, new DecisionContext(DecisionReason.Attackers),
+            new AttackRequest(game.Alice, [], game.Game.Players));
+        var pending = ((ICorrectionDecider)remote).Correct(
+            new DecisionCorrection<CombatPlan>(1, decision, "Attack reversed.", null), CancellationToken.None);
+        remote.PendingPayload!.Notice.Should().Contain("Enter a legal declaration");
+        remote.PendingPayload.ProposedAttackers.Should().BeNull();
+        pending.IsCompleted.Should().BeFalse();
+        remote.Submit(new DeclareAttackersCommand([]) { PlayerId = game.Alice.Id });
+        (await pending.WaitAsync(HangGuard.Bound)).Attackers.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task TheEffectiveChooserCanDeclineAnEditThenPayForATaxedAttack()
     {
+        using var ids = DeterministicIdScope.Push(new DeterministicIdSource(Seed));
         using var game = new Attacks(controlled: true);
         var review = await game.ReachReview();
         game.CheckReview(review);
@@ -35,10 +57,87 @@ public sealed class CombatDeclarationReviewTests
         await game.Prompts.Submit(payment, new ChooseYesNoCommand(true));
         var mana = await game.Prompts.Next(nameof(ChooseManaCommand));
         mana.PlayerId.Should().Be(review.PlayerId);
+        var before = game.Facade.Log.Count;
+        await Assert.ThrowsAsync<ManaPaymentRefusedException>(() =>
+            game.Prompts.Submit(mana, new ChooseManaCommand([game.Lands[0].InstanceId])));
+        game.Facade.Log.Count.Should().Be(before);
+        game.Lands.Should().OnlyContain(l => !l.IsTapped);
+        game.Taps.Should().BeEmpty();
+        game.Declared.Should().BeEmpty();
         await game.Prompts.Submit(mana, new ChooseManaCommand(game.Lands.Select(l => l.InstanceId).ToArray()));
 
         game.Declared.Should().ContainSingle().Which.DefendingPlayerOrPlaneswalker.Should().Be(game.Table.Bob);
         game.Lands.Should().OnlyContain(l => l.IsTapped);
+        game.Facade.Log.Count.Should().Be(before + 1);
+
+        var saved = JsonSerializer.Deserialize<GameSnapshot>(JsonSerializer.Serialize(game.Facade.SaveSnapshot()))!;
+        using var replayIds = DeterministicIdScope.Push(new DeterministicIdSource(Seed));
+        var attacks = new List<CreatureAttacksEvent>();
+        using var replay = await GameFacade.FromSnapshot(saved, () => AttackTable(controlled: true).Facade,
+            onFacadeCreated: f => f.EventBus.Subscribe<CreatureAttacksEvent>(attacks.Add)).WaitAsync(HangGuard.Bound);
+        var attack = attacks.Should().ContainSingle().Which;
+        attack.Attacker.InstanceId.Should().Be(game.Juggernaut.InstanceId);
+        attack.DefendingPlayerOrPlaneswalker.Should().BeSameAs(replay.Bob);
+        replay.Log.Count.Should().Be(saved.Log.Count);
+        // A rebuilt planeswalker has fresh ability IDs. Compare the game state, including taps and mana.
+        static string State(GameFacade f) => StateFingerprint.Of(f.Seats, f.LiveStack, f.Triggers.PendingCount);
+        State(replay).Should().Be(State(game.Facade));
+    }
+
+    [Fact]
+    public async Task TwoCombatForksCannotAnswerTheLiveEmptyProposal()
+    {
+        var table = LiveTable.Create(new Seat(Battlefield: ["Grizzly Bears", "Wastes", "Wastes"]),
+            new Seat(Battlefield: ["Propaganda"]));
+        using var facade = table.Facade;
+        using var prompts = new PromptFeed(facade);
+        var bears = table.In(table.Alice, ZoneType.Battlefield, "Grizzly Bears");
+        var attacks = new List<CreatureAttacksEvent>();
+        facade.EventBus.Subscribe<CreatureAttacksEvent>(attacks.Add);
+        await facade.StartFullGameAsync(maxTurns: 1, rng: new GameRandom(Seed));
+        for (var i = 0; i < 8; i++)
+        {
+            await prompts.Submit(await prompts.Next(nameof(DeclareAttackersCommand)),
+                new DeclareAttackersCommand([new(bears.InstanceId, table.Bob.Id)]));
+            await prompts.Submit(await prompts.Next(nameof(ChooseYesNoCommand)), new ChooseYesNoCommand(false));
+        }
+        var review = await prompts.Next(nameof(DeclareAttackersCommand));
+        review.ProposedAttackers.Should().BeEmpty();
+        review.Notice.Should().Contain("no attacks");
+        var remote = facade.RemoteAgentOf(review.PlayerId);
+        var pending = remote.PendingPayload;
+        var channel = facade.Game.Services.Decisions;
+        var before = (channel.Asked, channel.IllegalAnswers(SeatKind.Remote), facade.Log.Count);
+        foreach (var attack in new[] { false, true })
+        {
+            var script = new ScriptedAgent { PlainAnswers = true };
+            var copy = SandboxGame.From(facade.Seats, new GameRandom(Seed),
+                p => p.Id == table.Alice.Id ? script : new ScriptedAgent { PlainAnswers = true });
+            var alice = copy.State.PlayerFor(table.Alice);
+            var bob = copy.State.PlayerFor(table.Bob);
+            var local = new List<CreatureAttacksEvent>();
+            copy.Bus.Subscribe<CreatureAttacksEvent>(local.Add);
+            if (attack)
+            {
+                script.QueueAttackers(eligible => new CombatPlan([new(eligible.Single(), bob)]));
+                script.QueueYesNo(true);
+            }
+            await copy.ResumeAsync(PhaseStateType.Combat, alice, 1, 1).WaitAsync(HangGuard.Bound);
+            if (attack)
+            {
+                var source = local.Should().ContainSingle().Which.Attacker;
+                source.Should().NotBeSameAs(bears);
+                source.Controller.Should().BeSameAs(alice);
+            }
+            else local.Should().BeEmpty();
+            copy.Game.Services.Decisions.FallbacksTaken.Should().Be(0);
+            (channel.Asked, channel.IllegalAnswers(SeatKind.Remote), facade.Log.Count).Should().Be(before);
+            remote.PendingPayload.Should().BeSameAs(pending);
+            attacks.Should().BeEmpty();
+        }
+        await prompts.Submit(review, new DeclareAttackersCommand(review.ProposedAttackers!));
+        attacks.Should().BeEmpty();
+        facade.Log.Count.Should().Be(before.Count + 1);
     }
 
     [Fact]
@@ -99,8 +198,10 @@ public sealed class CombatDeclarationReviewTests
         game.Juggernaut.IsTapped.Should().BeFalse();
     }
 
-    [Fact]
-    public async Task ABlockReviewKeepsTheFirstDefendersBlocksPrivateUntilBothDeclare()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ABlockReviewKeepsTheFirstDefendersBlocksPrivateUntilBothDeclare(bool pay)
     {
         var table = LiveTable.Create(new Seat(Battlefield: ["Grizzly Bears", "Breaker of Armies"]),
             new Seat(Battlefield: ["Hill Giant"]), new Seat(Battlefield: ["Memnite", "Centaur Courser", "Wastes", "Wastes"]));
@@ -154,17 +255,37 @@ public sealed class CombatDeclarationReviewTests
         facade.Log.Count.Should().Be(logCount);
         commits.Should().BeEmpty();
 
-        await prompts.Submit(block, new DeclareBlockersCommand(block.ProposedBlockers!));
-        declared.Select(e => e.Blocker.InstanceId).Should().Equal(giant.InstanceId, memnite.InstanceId);
+        var lands = table.Carol.Zones.Battlefield.GetCards().OfType<Permanent>().Where(c => c.Name == "Wastes").ToArray();
+        lands.Should().HaveCount(2).And.OnlyContain(l => !l.IsTapped);
+        if (pay)
+        {
+            await prompts.Submit(block, new DeclareBlockersCommand([free, new(courser.InstanceId, breaker.InstanceId)]));
+            await prompts.Submit(await prompts.Next(nameof(ChooseYesNoCommand)), new ChooseYesNoCommand(true));
+            declared.Should().BeEmpty();
+            await prompts.Submit(await prompts.Next(nameof(ChooseManaCommand)),
+                new ChooseManaCommand(lands.Select(l => l.InstanceId).ToArray()));
+            lands.Should().OnlyContain(l => l.IsTapped);
+            declared.Select(e => e.Blocker.InstanceId).Should().Equal(giant.InstanceId, memnite.InstanceId, courser.InstanceId);
+        }
+        else
+        {
+            await prompts.Submit(block, new DeclareBlockersCommand(block.ProposedBlockers!));
+            declared.Select(e => e.Blocker.InstanceId).Should().Equal(giant.InstanceId, memnite.InstanceId);
+        }
         commits.Should().ContainSingle();
-        facade.Log.Count.Should().Be(logCount + 1);
+        facade.Log.Count.Should().Be(logCount + (pay ? 3 : 1));
     }
 
-    private static LiveTable AttackTable(bool controlled = false) => controlled
-        ? LiveTable.Create(new Seat(Battlefield: ["Juggernaut", "Wastes", "Wastes"]),
-            new Seat(Battlefield: ["Propaganda", "Jace Beleren"]), new Seat(Battlefield: ["Propaganda"]))
-        : LiveTable.Create(new Seat(Battlefield: ["Juggernaut", "Wastes", "Wastes", "Invasion of Gobakhan // Lightshield Array"]),
-            new Seat(Battlefield: ["Propaganda"]));
+    private static LiveTable AttackTable(bool controlled = false)
+    {
+        var table = controlled
+            ? LiveTable.Create(new Seat(Battlefield: ["Juggernaut", "Wastes", "Wastes"]),
+                new Seat(Battlefield: ["Propaganda", "Jace Beleren"]), new Seat(Battlefield: ["Propaganda"]))
+            : LiveTable.Create(new Seat(Battlefield: ["Juggernaut", "Wastes", "Wastes", "Invasion of Gobakhan // Lightshield Array"]),
+                new Seat(Battlefield: ["Propaganda"]));
+        if (controlled) table.Facade.Game.Services.ControlPlayers.GrantControl(table.Carol, table.Alice);
+        return table;
+    }
 
     private sealed class Attacks : IDisposable
     {
@@ -174,7 +295,6 @@ public sealed class CombatDeclarationReviewTests
         {
             Table = AttackTable(controlled);
             _chooser = controlled ? Table.Carol.Id : Table.Alice.Id;
-            if (controlled) Facade.Game.Services.ControlPlayers.GrantControl(Table.Carol, Table.Alice);
             Juggernaut = (Permanent)Table.In(Table.Alice, ZoneType.Battlefield, "Juggernaut");
             FreeDefender = controlled
                 ? Table.In(Table.Bob, ZoneType.Battlefield, "Jace Beleren")
@@ -182,6 +302,7 @@ public sealed class CombatDeclarationReviewTests
             Lands = Table.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Where(c => c.Name == "Wastes").ToArray();
             Prompts = new PromptFeed(Facade);
             Facade.EventBus.Subscribe<CreatureAttacksEvent>(Declared.Add);
+            Facade.EventBus.Subscribe<PermanentTappedEvent>(Taps.Add);
             Facade.EventBus.Subscribe<DeclarationReversedEvent>(Reversals.Add);
         }
 
@@ -192,6 +313,7 @@ public sealed class CombatDeclarationReviewTests
         public Permanent[] Lands { get; }
         public PromptFeed Prompts { get; }
         public List<CreatureAttacksEvent> Declared { get; } = [];
+        public List<PermanentTappedEvent> Taps { get; } = [];
         public List<DeclarationReversedEvent> Reversals { get; } = [];
 
         public async Task<PromptDto> ReachReview(CancellationToken ct = default)
@@ -230,11 +352,14 @@ public sealed class CombatDeclarationReviewTests
         public void CheckReview(PromptDto review)
         {
             review.PlayerId.Should().Be(_chooser);
+            Facade.Game.LastDeparturePoint.Should().Match<DeparturePoint>(
+                point => point.Phase == DeparturePhase.Correction && point.Attempt == 1);
             review.Notice.Should().Contain("508.1j").And.Contain("was not paid");
             review.Label.Should().Contain("Juggernaut").And.Contain(FreeDefender.Name);
             review.Notice.Should().Be(review.Label);
             review.ProposedAttackers.Should().Equal(new AttackerDeclarationDto(Juggernaut.InstanceId, FreeDefender.InstanceId));
             Declared.Should().BeEmpty();
+            Taps.Should().BeEmpty();
             Juggernaut.IsTapped.Should().BeFalse();
             Lands.Should().OnlyContain(l => !l.IsTapped);
             Table.Alice.ManaPool.Units.Should().BeEmpty();
