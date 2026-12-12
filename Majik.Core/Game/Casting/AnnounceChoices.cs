@@ -46,13 +46,16 @@ internal sealed class AnnounceChoices : ICastStage
         var additional = EveryAdditionalCost(definition, announced);
         if (WhyCantPay(additional, caster, card) is { } unpayable) throw new InvalidOperationException(unpayable);
 
-        await SacrificeCostPrompt.ChooseCostOptionsAsync(
-            additional, caster, card, agent, ctx, reask,
-            () => new ManaAvailability(proposal.Payment?.Context ?? PaymentContext.For(caster)).CanPayWithAnySource(
-                proposal.Payment is null ? ManaCost.Zero
-                    : CostReduction.TotalCost(card, caster, ctx.AllPlayers, alternative, additional),
-                CastSpend.For(card, caster, alternative, additional), card),
-            ct).ConfigureAwait(false);
+        if (additional.Exists(c => c is IChooseCostOption))
+        {
+            var trial = proposal with { Additional = additional.ToImmutableList(), X = proposal.FixedX };
+            var trialContext = new CastDryContext(ctx,
+                new ManaAvailability(proposal.Payment?.Context ?? PaymentContext.For(caster)), null);
+            await SacrificeCostPrompt.ChooseCostOptionsAsync(
+                additional, caster, card, agent, ctx, reask,
+                () => ActivateManaAbilities.CanPayOption(trial, trialContext, skipMana: proposal.Payment is null),
+                ct).ConfigureAwait(false);
+        }
 
         // CR 702.174 — a promised gift can change the targets, so it comes first.
         var giftRecipient = await PromptForGiftRecipientAsync(card, caster, ctx, agent, ct);
@@ -134,11 +137,7 @@ internal sealed class AnnounceChoices : ICastStage
     private static string? WhyCantPay(IReadOnlyList<IAdditionalCost> additional, Player caster, ICard card)
     {
         foreach (var part in additional)
-        {
-            CostWithSource.Bind(part, card);
-            if (part is IObjectSelectionCost selected) selected.Selection.Bind(caster, card);
-            if (!part.CanPayToCast(caster, card)) return $"Cannot pay additional cost: {part.Description}";
-        }
+            if (!CostWithSource.CanPayForSpell(part, caster, card)) return $"Cannot pay additional cost: {part.Description}";
         return null;
     }
 

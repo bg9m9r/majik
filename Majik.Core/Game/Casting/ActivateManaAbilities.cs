@@ -86,17 +86,36 @@ internal sealed class ActivateManaAbilities : ManaAbilitiesStage<CastProposal, C
     /// </summary>
     public DryStep<CastProposal> DryRun(CastProposal proposal, CastDryContext context)
     {
+        if (proposal.Additional.Exists(c => c is IChooseCostOption))
+        {
+            var choices = proposal.Additional.OfType<IChooseCostOption>().Distinct(ReferenceEqualityComparer.Instance)
+                .Cast<IChooseCostOption>().ToArray();
+            if (SacrificeCostPrompt.PayableOptions(choices, 0, proposal.Caster, proposal.Card,
+                () => CanPayOption(proposal, context)).Any()) return proposal;
+            return new(proposal, $"Cannot cast {proposal.Card.Name}: no payable cost option (CR 601.2b).");
+        }
+        if (CanPay(proposal, context, proposal.Total!)) return proposal;
+        return new(proposal,
+            $"Cannot cast {proposal.Card.Name}: its total cost {proposal.Total!.Mana.ToBraceString()} cannot be paid (CR 601.2g-h).");
+    }
+
+    internal static bool CanPayOption(CastProposal proposal, CastDryContext context, bool skipMana = false)
+    {
+        var total = DetermineTotalCost.Cheapest(proposal, context);
+        return CanPay(proposal, context, skipMana ? total.WithoutMana() : total);
+    }
+
+    private static bool CanPay(CastProposal proposal, CastDryContext context, TotalCost total)
+    {
         var (card, caster, alternative) = (proposal.Card, proposal.Caster, proposal.Alternative);
-        var total = proposal.Total!;
-        var spend = CastSpend.For(card, caster, alternative, proposal.Additional, chosenX: proposal.X);
-        if (Pays(total.Match, spend)) return proposal;
+        var spend = total.Spend;
+        if (Pays(total.Match, spend)) return true;
         foreach (var plan in TotalCostPayments.Plans(card, caster, total.Mana, alternative))
         {
             var rest = total.SpendAsAnyColor ? plan.Rest.WithColoredFoldedToGeneric() : plan.Rest;
-            if (Pays(rest, plan.ReserveIn(spend))) return proposal;
+            if (Pays(rest, plan.ReserveIn(spend))) return true;
         }
-        return new(proposal,
-            $"Cannot cast {card.Name}: its total cost {total.Mana.ToBraceString()} cannot be paid (CR 601.2g-h).");
+        return false;
 
         bool Pays(ManaCost mana, Mana.ManaSpendContext under) =>
             context.Mana.CanPayWithAnySource(mana, under, card);

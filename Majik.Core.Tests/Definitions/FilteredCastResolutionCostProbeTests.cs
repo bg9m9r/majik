@@ -13,6 +13,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Players;
 using Majik.Core.Targeting;
 using Majik.Core.Game;
+using Majik.Core.Game.Casting;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
@@ -501,5 +502,82 @@ public sealed class FilteredCastResolutionCostProbeTests
         alicesCreature.Zone.Should().Be(ZoneType.Hand);
         bobsLand.Zone.Should().Be(ZoneType.Hand);
         bobsCreature.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
+    [Fact]
+    public async Task AnUnpayableChoiceCannotDefaultToManaOutsideTheLockedTotal()
+    {
+        using var game = new TestGame();
+        var payer = game.Alice;
+        var spell = game.Place(payer, "Memnite", ZoneType.Hand);
+        var bears = game.Place(payer, "Grizzly Bears");
+        var either = new SacrificeCreatureOrPayManaAdditionalCost(ManaCost.Parse("{3}"));
+        var definition = SpellDefinition.Of() with { AdditionalCosts = [
+            new SacrificeACreatureAdditionalCost(), either] };
+        game.SetTurn(payer);
+        var flow = new SpellCastFlow(game.Services.Stack, game.Services.Zones, game.Services.EventBus);
+        var cast = () => flow.CastAsync(payer, spell, definition, game.Script(payer), game.Context(payer),
+            payment: CastPayment.InFlow(PaymentContext.For(payer)));
+
+        string? Refusal() => CastPipeline.DryRun(new CastProposal
+            { Card = spell, Caster = payer, Definition = definition },
+            new CastDryContext(game.Context(payer), new ManaAvailability(PaymentContext.For(payer)), null));
+        Refusal().Should().NotBeNull();
+        await cast.Should().ThrowAsync<InvalidOperationException>();
+        spell.Zone.Should().Be(ZoneType.Hand);
+        bears.Zone.Should().Be(ZoneType.Battlefield);
+        either.PaidMana.Should().BeFalse();
+
+        game.AddMana(payer, "CCC");
+        Refusal().Should().BeNull();
+        either.ChosenOption.Should().BeNull();
+        await cast();
+        either.PaidMana.Should().BeTrue();
+        payer.ManaPool.Total.Should().Be(0);
+        bears.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
+    [Fact]
+    public async Task EarlierOptionLeavesTheOnlyCreatureForTheLaterChoice()
+    {
+        using var game = new TestGame();
+        var payer = game.Alice;
+        var spell = game.Place(payer, "Memnite", ZoneType.Hand);
+        var land = game.Place(payer, "Forest", ZoneType.Hand);
+        var bears = game.Place(payer, "Grizzly Bears");
+        var first = new SacrificeCreatureOrDiscardCardAdditionalCost();
+        var second = new SacrificeCreatureOrPayManaAdditionalCost(ManaCost.Parse("{3}"));
+        var definition = SpellDefinition.Of() with { AdditionalCosts = [first, second] };
+        game.SetTurn(payer);
+        var discards = game.Record<DiscardedEvent>();
+        var sacrifices = game.Record<PermanentSacrificedEvent>();
+        var flow = new SpellCastFlow(game.Services.Stack, game.Services.Zones, game.Services.EventBus);
+        await flow.CastAsync(payer, spell, definition, game.Script(payer), game.Context(payer),
+            payment: CastPayment.InFlow(PaymentContext.For(payer)));
+
+        first.Discarded.Should().BeSameAs(land);
+        second.Sacrificed.Should().BeSameAs(bears);
+        discards.Should().ContainSingle().Which.Source.Should().BeSameAs(spell);
+        sacrifices.Should().ContainSingle().Which.Cause.Should().Be(new SacrificeCause(spell, IsCost: true));
+    }
+
+    [Fact]
+    public async Task AGroupedSacrificeHasTheSpellAsCauseFromTheOfferThroughPayment()
+    {
+        using var game = new TestGame();
+        var payer = game.Alice;
+        var spell = game.Place(payer, "Memnite", ZoneType.Hand);
+        var bears = game.Place(payer, "Grizzly Bears");
+        var sacrifice = new SacrificeFilteredCost(ObjectFilter.Is(CardType.Creature), 1, "sacrifice a creature");
+        var choice = new OneOfAdditionalCost([sacrifice, new DiscardACardAdditionalCost()], null);
+        var definition = SpellDefinition.Of() with { AdditionalCosts = [choice] };
+        var sacrifices = game.Record<PermanentSacrificedEvent>();
+        game.SetTurn(payer);
+        SpellSupport.CannotBeCast(spell, payer, (_, _) => definition).Should().BeFalse();
+        sacrifice.Selection.PaymentBy(payer).Cause.Should().Be(new SacrificeCause(spell, IsCost: true));
+        var flow = new SpellCastFlow(game.Services.Stack, game.Services.Zones, game.Services.EventBus);
+        await flow.CastAsync(payer, spell, definition, game.Script(payer), game.Context(payer));
+        bears.Zone.Should().Be(ZoneType.Graveyard);
+        sacrifices.Should().ContainSingle().Which.Cause.Should().Be(new SacrificeCause(spell, IsCost: true));
     }
 }

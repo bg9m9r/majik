@@ -29,11 +29,7 @@ internal sealed class DetermineTotalCost : ICastStage
     {
         try
         {
-            return proposal with
-            {
-                Total = TargetPricedCost.Cheapest(proposal.Card, proposal.Definition, context.Game,
-                    () => TotalOf(proposal, context.Game, context.Face)),
-            };
+            return proposal with { Total = Cheapest(proposal, context) };
         }
         // A cost that cannot be read is no cost the player can pay.
         catch (InvalidOperationException ex)
@@ -41,6 +37,10 @@ internal sealed class DetermineTotalCost : ICastStage
             return new(proposal, ex.Message);
         }
     }
+
+    internal static TotalCost Cheapest(CastProposal proposal, CastDryContext context) =>
+        TargetPricedCost.Cheapest(proposal.Card, proposal.Definition, context.Game,
+            () => TotalOf(proposal, context.Game, context.Face));
 
     public Task<CastProposal> RunAsync(CastProposal proposal, CastStageContext context, CancellationToken ct) =>
         Task.FromResult(proposal with { Total = TotalOf(proposal, context.Game, face: null) });

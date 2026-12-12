@@ -24,9 +24,6 @@ public sealed class DiscardCostChoiceInAGameTests
     private static Guid AbilityWith<TCost>(Permanent source) =>
         source.Abilities.OfType<ActivatedAbility>().Single(a => a.Costs.Any(c => c is TCost)).Id;
 
-    /// <summary>Fauna Shaman: "{G}, {T}, Discard a creature card: Search your
-    /// library for a creature card ...". The prompt lists only the creature
-    /// cards; the player discards Craw Wurm, not Grizzly Bears (first).</summary>
     [Fact]
     public async Task SaveAndReplayRetainsTheSacrificeOnTheSpellOnTheStack()
     {
@@ -54,6 +51,7 @@ public sealed class DiscardCostChoiceInAGameTests
         restored.Alice.Zones.Graveyard.GetCards().Should().Contain(c => c.Name == "Grizzly Bears");
     }
 
+    /// <summary>Fauna Shaman offers only creatures. The player chooses Craw Wurm, the second card.</summary>
     [Fact]
     public async Task FaunaShaman_DiscardsTheCreatureCardThePlayerChose()
     {
