@@ -4,6 +4,7 @@ using Majik.Core.Api.Commands;
 using Majik.Core.Api.Dtos;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Combat;
 using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
@@ -24,7 +25,8 @@ namespace Majik.Core.Api;
 /// or from the wrong player throws — the caller is expected to mirror the
 /// engine's current expectation.
 /// </summary>
-public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPickScreen, Majik.Core.Decisions.IEntryPromptScreen
+public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPickScreen, Majik.Core.Decisions.IEntryPromptScreen,
+    ICorrectionDecider
 {
     private readonly Player _player;
     private readonly Func<Guid, ICard?>? _cardLookup;
@@ -548,18 +550,9 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
                 break;
             case ChooseDamageDivisionCommand dd:
             {
-                // CR 601.2d / CR 119.4 — map the wire per-target allocations
-                // back to the ENGINE'S slot order (the order we shipped on the
-                // DamageDivisionViewDto), keyed by target id, so the client's
-                // row order doesn't matter. Any target the client omitted is
-                // filled with 0; the downstream DamageDivisionDefaults.Normalize
-                // (run by SpellCastFlow / the trigger dispatch seam) then clamps
-                // each ≥1 and reconciles to the printed total — so a malformed
-                // wire payload can never deal more or fewer than the printed
-                // damage. We deliberately do NOT throw on an unknown / duplicate
-                // id here (unlike the surveil partition): a buggy client must
-                // not be able to crash a live match, and the normaliser already
-                // guarantees a legal split.
+                // CR 510.1 / 601.2d — map IDs into the decision's slot order.
+                // Omitted combat recipients get zero; a review checks the
+                // resulting vector before retiring the prompt or logging it.
                 if (damageDivisionTargets == null)
                 {
                     throw new InvalidOperationException(
@@ -568,16 +561,17 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
                 var amountById = new Dictionary<Guid, int>();
                 foreach (var alloc in dd.Allocations)
                 {
-                    // Last-write-wins on a duplicated id (the normaliser still
-                    // makes the final split legal regardless).
-                    amountById[alloc.TargetId] = alloc.Amount;
+                    if (!amountById.TryAdd(alloc.TargetId, alloc.Amount))
+                        throw new InvalidOperationException("The damage division includes a duplicate recipient.");
                 }
                 var split = new int[damageDivisionTargets.Count];
                 for (var i = 0; i < damageDivisionTargets.Count; i++)
                 {
                     var id = DamageDivisionTargetId(damageDivisionTargets[i]);
-                    split[i] = amountById.TryGetValue(id, out var amount) ? amount : 0;
+                    if (amountById.Remove(id, out var amount)) split[i] = amount;
                 }
+                if (amountById.Count != 0)
+                    throw new InvalidOperationException("The damage division names a recipient that was not offered.");
                 complete = Done<IReadOnlyList<int>>(tcs, split);
                 break;
             }
@@ -742,7 +736,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
     {
         if (_pendingJudge?.Invoke(value) is { IsLegal: false } check)
         {
-            throw new InvalidOperationException($"That answer is not allowed: {check.Problem}.");
+            throw new InvalidOperationException($"That answer is not allowed: {check.Problem!.TrimEnd('.')}.");
         }
         var typed = (TaskCompletionSource<T>)tcs;
         return () => typed.SetResult(value);
@@ -2354,8 +2348,22 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
     /// </summary>
     public Task<IReadOnlyList<int>> ChooseCombatDamageAssignmentAsync(
         GameContext? ctx,
-        Majik.Core.Combat.CombatDamageChoice choice,
-        CancellationToken ct = default)
+        CombatDamageChoice choice,
+        CancellationToken ct = default) =>
+        PresentCombatDivision(choice, correction: null, ct);
+
+    void ICorrectionDecider.NotifyRefusal(RefusedAnswer refusal) => NotifyActionReversed(refusal.Notice);
+
+    Task<TAnswer> ICorrectionDecider.Correct<TAnswer>(DecisionCorrection<TAnswer> correction, CancellationToken ct)
+    {
+        if ((Decision)correction.Decision is not Distribute { Combat: { } choice })
+            throw new UnsupportedCorrectionException(correction.Decision);
+        var division = (DecisionCorrection<IReadOnlyList<int>>)(object)correction;
+        return (Task<TAnswer>)(object)PresentCombatDivision(choice, division, ct);
+    }
+
+    private Task<IReadOnlyList<int>> PresentCombatDivision(
+        CombatDamageChoice choice, DecisionCorrection<IReadOnlyList<int>>? correction, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(choice);
         if (choice.Recipients.Count == 0)
@@ -2366,24 +2374,36 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         {
             throw new InvalidOperationException("A prompt is already pending.");
         }
-        var suggested = Majik.Core.Combat.CombatDamageAssignment.DefaultDivision(choice);
+        var suggested = correction is null ? CombatDamageAssignment.DefaultDivision(choice) : correction.Proposal?.Answer;
         var targets = choice.Recipients.Select(r => r.Target).ToList();
         var targetRows = choice.Recipients
             .Select((r, i) => new DamageDivisionTargetDto(
                 DamageDivisionTargetId(r.Target),
                 DamageDivisionTargetName(r.Target, _player),
                 LethalDamage: r.Lethal,
-                SuggestedAmount: suggested[i])
+                SuggestedAmount: suggested?[i])
             {
-                MinimumAmount = Majik.Core.Combat.CombatDamageAssignment.MinimumAmount(choice, i),
+                MinimumAmount = CombatDamageAssignment.MinimumAmount(choice, i),
             })
             .ToList();
+        var label = $"Assign {StateSnapshotter.DisplayName(choice.Source, _player)}'s {choice.Total} combat damage";
+        if (correction is not null)
+        {
+            var instruction = suggested is null ? "Enter a legal division." : "Confirm or correct the suggested division.";
+            label = $"{label}. {correction.Reason.TrimEnd('.')}. {instruction}";
+            Judge<IReadOnlyList<int>>(answer =>
+            {
+                using var scope = choice.KeepsStepLegal is null ? null : _player.Game?.EnterScope();
+                return correction.Check(answer);
+            });
+        }
+        else if (choice.PromptNote is { } note)
+            label = $"{label}. {note}";
+
         _pendingDamageDivisionTargets = targets;
         _pendingPayload = new PromptPayload(
-            Candidates: null,
-            Label: choice.PromptNote is { } note
-                ? $"Assign {StateSnapshotter.DisplayName(choice.Source, _player)}'s {choice.Total} combat damage. {note}"
-                : $"Assign {StateSnapshotter.DisplayName(choice.Source, _player)}'s {choice.Total} combat damage",
+            Label: label,
+            Notice: correction?.Reason,
             DamageDivisionView: new DamageDivisionViewDto(
                 SourceCardName: StateSnapshotter.DisplayName(choice.Source, _player),
                 TotalDamage: choice.Total,
@@ -2393,12 +2413,15 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
                 MinimumPerTarget: 0));
         try
         {
-            // A closed seat (CR 104.3a) assigns the division suggested.
-            return Prompt<IReadOnlyList<int>>(() => suggested, ct, typeof(ChooseDamageDivisionCommand));
+            return correction is null
+                ? Prompt<IReadOnlyList<int>>(() => suggested!, ct, typeof(ChooseDamageDivisionCommand))
+                : Prompt<IReadOnlyList<int>>(static () => throw new CorrectionSeatClosedException(), ct,
+                    clearOnCancellation: true, typeof(ChooseDamageDivisionCommand));
         }
         catch
         {
             _pendingDamageDivisionTargets = null;
+            _pendingJudge = null;
             _pendingPayload = null;
             throw;
         }
@@ -2415,7 +2438,10 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
     /// a prompt whose type has no decline value of its own: the plainest legal
     /// answer, so that a game that goes on without this player (CR 800.4) is
     /// never cancelled by their leaving. Null: <see cref="Decline{T}"/>'s.</param>
-    private Task<T> Prompt<T>(Func<T>? whenClosed, CancellationToken ct, params Type[] acceptedKinds)
+    private Task<T> Prompt<T>(Func<T>? whenClosed, CancellationToken ct, params Type[] acceptedKinds) =>
+        Prompt(whenClosed, ct, clearOnCancellation: false, acceptedKinds);
+
+    private Task<T> Prompt<T>(Func<T>? whenClosed, CancellationToken ct, bool clearOnCancellation, params Type[] acceptedKinds)
     {
         if (!ct.CanBeCanceled) ct = GameCancellation;
 
@@ -2442,7 +2468,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
             _pending = tcs;
             _pendingKinds = acceptedKinds;
             _pendingAbort = () => Decline(tcs, whenClosed);
-            if (_entryPrompt.Value is null) ct.Register(() => tcs.TrySetCanceled(ct));
+            if (!clearOnCancellation && _entryPrompt.Value is null) ct.Register(() => tcs.TrySetCanceled(ct));
             else ct.Register(() =>
             {
                 lock (_closeLock)

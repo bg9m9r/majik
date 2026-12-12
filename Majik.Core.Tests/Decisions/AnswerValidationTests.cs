@@ -60,6 +60,28 @@ public sealed class AnswerValidationTests : IDisposable
         }
     }
 
+    private sealed class Reviewing : IDecider, ICorrectionDecider
+    {
+        public TaskCompletionSource<int> Answer { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public int Attempts { get; private set; }
+        public DecisionCorrection<int>? Review { get; private set; }
+        public List<RefusedAnswer> Refusals { get; } = [];
+
+        public void NotifyRefusal(RefusedAnswer refusal) => Refusals.Add(refusal);
+
+        public Task<TAnswer> Decide<TAnswer>(Decision<TAnswer> decision, CancellationToken ct = default)
+        {
+            Attempts++;
+            return Task.FromResult((TAnswer)(object)(-1));
+        }
+
+        public async Task<TAnswer> Correct<TAnswer>(DecisionCorrection<TAnswer> correction, CancellationToken ct)
+        {
+            Review = (DecisionCorrection<int>)(object)correction;
+            return (TAnswer)(object)await Answer.Task.WaitAsync(ct);
+        }
+    }
+
     // ── The policy ──────────────────────────────────────────────────────
 
     [Fact]
@@ -99,18 +121,72 @@ public sealed class AnswerValidationTests : IDisposable
         Channel.FallbacksTaken.Should().Be(0);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ACorrectionCanExitOnClosureOrCallerCancellation(bool closed)
+    {
+        using var cancel = new CancellationTokenSource();
+        var seat = new Reviewing();
+        Channel.Seat(Alice, seat, SeatKind.Remote);
+        var pending = Channel.Ask(X(), cancel.Token);
+        Assert.False(pending.IsCompleted);
+
+        if (closed)
+        {
+            seat.Answer.SetException(new CorrectionSeatClosedException());
+            (await pending.WaitAsync(HangGuard.Bound)).Should().Be(0);
+            _decided.Should().ContainSingle().Which.Origin.Should().Be(AnswerOrigin.FallbackSeatClosed);
+            Channel.FallbacksTaken.Should().Be(1);
+        }
+        else
+        {
+            cancel.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending.WaitAsync(HangGuard.Bound));
+            _decided.Should().BeEmpty();
+            Channel.FallbacksTaken.Should().Be(0);
+        }
+    }
+
     [Fact]
-    public async Task ARemoteSeatThatOnlyAnswersIllegally_IsGivenUpOn_AfterTheRefusalsItsPolicyAllows()
+    public async Task ASeatWithoutCorrectionSupport_ReportsTheProtocolErrorOnce()
     {
         var seat = new Answers(-1);
         Channel.Seat(Alice, seat, SeatKind.Remote);
 
-        (await Channel.Ask(X())).Should().Be(0);
+        await Assert.ThrowsAsync<UnsupportedCorrectionException>(() => Channel.Ask(X()));
+        seat.Asked.Should().Be(9);
+        _decided.Should().BeEmpty();
+    }
 
-        var allowed = DecisionPolicy.Default.Remote.MaxRefusals;
-        seat.Asked.Should().Be(allowed + 1);
-        Channel.IllegalAnswers(SeatKind.Remote).Should().Be(allowed + 1);
-        _decided.Should().ContainSingle().Which.Origin.Should().Be(AnswerOrigin.FallbackIllegalAnswer);
+    [Fact]
+    public async Task ARemoteSeatAtTheRefusalLimit_MustExplicitlyAnswerTheCorrection()
+    {
+        var seat = new Reviewing();
+        Channel.Seat(Alice, seat, SeatKind.Remote);
+
+        var decision = X();
+        var pending = Channel.Ask(decision);
+
+        pending.IsCompleted.Should().BeFalse();
+        _decided.Should().BeEmpty();
+        seat.Attempts.Should().Be(9);
+        Channel.IllegalAnswers(SeatKind.Remote).Should().Be(9);
+        var review = Assert.IsType<DecisionCorrection<int>>(seat.Review);
+        seat.Refusals.Should().Equal(_refused.Take(8));
+        review.Decision.Should().BeSameAs(decision);
+        review.Reason.Should().Be(_refused.Last().Check.Problem);
+        review.Proposal!.Value.Answer.Should().Be(0);
+        review.Check(-2).Problem.Should().Be("-2 is less than 0");
+
+        seat.Answer.SetResult(3);
+        (await pending.WaitAsync(HangGuard.Bound)).Should().Be(3);
+        var accepted = _decided.Should().ContainSingle().Which;
+        accepted.Origin.Should().Be(AnswerOrigin.Decider);
+        accepted.Decision.Should().BeSameAs(decision);
+        accepted.Sequence.Should().Be(review.Sequence);
+        _refused.Should().OnlyContain(r => r.Sequence == accepted.Sequence);
+        Channel.FallbacksTaken.Should().Be(0);
     }
 
     [Fact]

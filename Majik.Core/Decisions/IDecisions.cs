@@ -32,6 +32,37 @@ public interface IDecider
     Task<TAnswer> Decide<TAnswer>(Decision<TAnswer> decision, CancellationToken ct = default);
 }
 
+/// <summary>A seat that can keep a correction pending until it receives a legal edit.</summary>
+public interface ICorrectionDecider
+{
+    /// <summary>Receives the reason before the channel asks the same decision again.</summary>
+    void NotifyRefusal(RefusedAnswer refusal);
+
+    /// <summary>Wait for a legal submission, or signal that the seat closed.</summary>
+    Task<TAnswer> Correct<TAnswer>(DecisionCorrection<TAnswer> correction, CancellationToken ct);
+}
+
+/// <summary>A correction keeps the original question and sequence. A proposal is supplied only
+/// when it passes the original decision's judge.</summary>
+public sealed record DecisionCorrection<TAnswer>(
+    int Sequence, Decision<TAnswer> Decision, string Reason, DecisionProposal<TAnswer>? Proposal)
+{
+    /// <summary>Check an edit before completing the pending answer.</summary>
+    public DecisionCheck Check(TAnswer answer) => Decision.Check(Decision.Read(answer));
+}
+
+public readonly record struct DecisionProposal<TAnswer>(TAnswer Answer);
+
+/// <summary>The answering seat permanently closed while the correction was pending.</summary>
+public sealed class CorrectionSeatClosedException : InvalidOperationException
+{
+    public CorrectionSeatClosedException() : base("The answering seat closed during the correction.") { }
+}
+
+/// <summary>The answering seat cannot present a pending correction for this decision.</summary>
+public sealed class UnsupportedCorrectionException(Decision decision)
+    : InvalidOperationException($"The answering seat does not support corrections for {decision.Context.Reason}.");
+
 /// <summary>Thrown by an <see cref="IDecider"/> that has no answer for a decision.</summary>
 public sealed class UnansweredDecisionException(Decision decision, string? why = null)
     : InvalidOperationException(
@@ -60,6 +91,9 @@ public enum AnswerOrigin
     /// (<see cref="Decision{TAnswer}.Check"/>) and its seat is not asked again
     /// (<see cref="SeatPolicy"/>); the fallback was taken.</summary>
     FallbackIllegalAnswer,
+
+    /// <summary>A seat permanently closed and the legal close answer was taken.</summary>
+    FallbackSeatClosed,
 }
 
 /// <summary>
@@ -89,19 +123,21 @@ public enum IllegalAnswerResponse
     ReportAndTakeFallback,
 
     /// <summary>The answer is refused and the same decision is put to the seat
-    /// again; after <see cref="SeatPolicy.MaxRefusals"/> refusals of one
-    /// decision the fallback is taken.</summary>
+    /// again. At the limit the seat must explicitly answer a correction.</summary>
     RefuseAndAskAgain,
 }
 
 /// <summary>How the channel treats the answers of one kind of seat.</summary>
 /// <param name="OnIllegal">What an answer the decision does not allow leads to.</param>
 /// <param name="MaxRefusals">With <see cref="IllegalAnswerResponse.RefuseAndAskAgain"/>,
-/// how often one decision is asked again before its fallback is taken.</param>
+/// how often one decision is asked again before its correction limit.</param>
 /// <param name="Timeout">How long the seat has for one answer before the
 /// decision's fallback is taken and recorded
 /// (<see cref="AnswerOrigin.FallbackTimedOut"/>); null waits as long as it takes.</param>
-public sealed record SeatPolicy(IllegalAnswerResponse OnIllegal, int MaxRefusals = 0, TimeSpan? Timeout = null);
+public sealed record SeatPolicy(IllegalAnswerResponse OnIllegal, int MaxRefusals = 0, TimeSpan? Timeout = null)
+{
+    internal bool RequiresCorrection => OnIllegal == IllegalAnswerResponse.RefuseAndAskAgain;
+}
 
 /// <summary>
 /// The one policy for an answer that is missing or not allowed, by kind of
@@ -132,6 +168,8 @@ public sealed record DecisionPolicy(SeatPolicy Bot, SeatPolicy Remote)
 /// <param name="Seat">The kind of seat that gave the answer.</param>
 public sealed record RefusedAnswer(int Sequence, Decision Decision, object? Answer, DecisionCheck Check, SeatKind Seat)
 {
+    internal string Notice => $"That answer is not allowed: {Check.Problem!.TrimEnd('.')}.";
+
     public string Describe() =>
         $"{Sequence}: {DecisionText.Of(Decision)} -> {DecisionText.Value(Answer)} refused ({Seat}): {Check.Problem}";
 

@@ -1,4 +1,5 @@
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 
@@ -201,7 +202,7 @@ public static class CombatDamageAssignment
         for (var i = 0; i < choices.Count; i++)
             amounts[i] = await AskDivisionAsync(choices, amounts, i, note: null, ct).ConfigureAwait(false);
 
-        // CR 510.1e — if the completed assignment falls short of lethal,
+        // CR 510.1e â€” if the completed assignment falls short of lethal,
         // reopen the choices of the player who made the invalid assignment.
         // Other seats' choices still count toward the blockers' damage.
         var retries = new Dictionary<Guid, int>();
@@ -241,17 +242,10 @@ public static class CombatDamageAssignment
             var choice = WithOtherDamage(choices, amounts, index, includePossible: false) with
             {
                 SuggestedDivision = suggested,
-                PromptNote = $"{note} Confirm or correct the suggested division.",
-                KeepsStepLegal = KeepsStepLegal,
+                PromptNote = note,
+                KeepsStepLegal = answer => InvalidTrample(choices, amounts, (index, answer)) is null,
             };
             amounts[index] = await DivideAsync(choice, choices[index].Chooser, ct).ConfigureAwait(false);
-
-            bool KeepsStepLegal(IReadOnlyList<int> answer)
-            {
-                amounts[index] = answer;
-                try { return InvalidTrample(choices, amounts) is null; }
-                finally { amounts[index] = suggested; }
-            }
         }
 
         static Guid AssigningSeat(CombatDamageChoice choice) =>
@@ -295,20 +289,23 @@ public static class CombatDamageAssignment
     }
 
     private static (int Index, string Note)? InvalidTrample(
-        IReadOnlyList<PendingDivision> choices, IReadOnlyList<int>?[] amounts)
+        IReadOnlyList<PendingDivision> choices, IReadOnlyList<int>?[] amounts,
+        (int Index, IReadOnlyList<int> Division)? edit = null)
     {
         for (var i = 0; i < choices.Count; i++)
         {
             var choice = choices[i].Choice;
             if (!choice.Trample || choice.Recipients.Count < 2) continue;
-            var exact = WithOtherDamage(choices, amounts, i, includePossible: false);
-            if (!IsLegal(exact, amounts[i], out var reason)) return (i, $"Revise the combat damage assignments. {reason}");
+            var exact = WithOtherDamage(choices, amounts, i, includePossible: false, edit);
+            var check = CheckDivision(exact, edit is { } candidate && candidate.Index == i ? candidate.Division : amounts[i]);
+            if (!check.IsLegal) return (i, $"Revise the combat damage assignments. {check.Problem}");
         }
         return null;
     }
 
     private static CombatDamageChoice WithOtherDamage(
-        IReadOnlyList<PendingDivision> choices, IReadOnlyList<int>?[] amounts, int index, bool includePossible)
+        IReadOnlyList<PendingDivision> choices, IReadOnlyList<int>?[] amounts, int index, bool includePossible,
+        (int Index, IReadOnlyList<int> Division)? edit = null)
     {
         var choice = choices[index].Choice;
         return choice with
@@ -316,8 +313,8 @@ public static class CombatDamageAssignment
             Recipients = choice.Recipients.Select(r => r.Target is Permanent recipient && (r.Lethal is not null || r.Loyalty is not null)
                 ? r with
                 {
-                    Lethal = r.Lethal is null ? null : RemainingDamage(recipient, choices, amounts, index, includePossible, forLoyalty: false),
-                    Loyalty = r.Loyalty is null ? null : RemainingDamage(recipient, choices, amounts, index, includePossible, forLoyalty: true),
+                    Lethal = r.Lethal is null ? null : RemainingDamage(recipient, choices, amounts, index, includePossible, forLoyalty: false, edit),
+                    Loyalty = r.Loyalty is null ? null : RemainingDamage(recipient, choices, amounts, index, includePossible, forLoyalty: true, edit),
                 }
                 : r).ToArray(),
         };
@@ -325,7 +322,7 @@ public static class CombatDamageAssignment
 
     private static int RemainingDamage(
         Permanent recipient, IReadOnlyList<PendingDivision> choices, IReadOnlyList<int>?[] amounts, int index,
-        bool includePossible, bool forLoyalty)
+        bool includePossible, bool forLoyalty, (int Index, IReadOnlyList<int> Division)? edit)
     {
         var remaining = forLoyalty ? recipient.GetEffectiveLoyalty()!.Value
             : Math.Max(0, recipient.GetEffectiveToughness() - recipient.MarkedDamage);
@@ -336,7 +333,8 @@ public static class CombatDamageAssignment
             for (var target = 0; target < other.Recipients.Count; target++)
             {
                 if (!ReferenceEquals(other.Recipients[target].Target, recipient)) continue;
-                var damage = amounts[i]?[target] ?? (includePossible || other.Recipients.Count == 1 ? other.Total : 0);
+                var assigned = edit is { } candidate && candidate.Index == i ? candidate.Division : amounts[i];
+                var damage = assigned?[target] ?? (includePossible || other.Recipients.Count == 1 ? other.Total : 0);
                 if (damage == 0) continue;
                 if (!forLoyalty && CombatAbilities.HasDeathtouch(other.Source)) return 0;
                 remaining = Math.Max(0, remaining - damage);
@@ -420,19 +418,19 @@ public static class CombatDamageAssignment
     /// <summary>CR 510.1c-e, 702.19b-c: combat damage must meet the blocker
     /// and loyalty requirements before it can be assigned past them.</summary>
     public static bool IsLegal(CombatDamageChoice choice, IReadOnlyList<int>? division) =>
-        IsLegal(choice, division, out _);
+        CheckDivision(choice, division).IsLegal;
 
-    private static bool IsLegal(CombatDamageChoice choice, IReadOnlyList<int>? division, out string? reason)
+    internal static DecisionCheck CheckDivision(CombatDamageChoice choice, IReadOnlyList<int>? division)
     {
-        reason = null;
-        if (division is null || division.Count != choice.Recipients.Count) return false;
+        if (division is null || division.Count != choice.Recipients.Count)
+            return DecisionCheck.Illegal($"Provide one amount for each of the {choice.Recipients.Count} recipients.");
         long total = 0;
         var blockersLethal = true;
         var loyaltyCovered = true;
         for (var i = 0; i < division.Count; i++)
         {
             var amount = division[i];
-            if (amount < 0) return false;
+            if (amount < 0) return DecisionCheck.Illegal("Damage amounts cannot be negative.");
             total += amount;
             if (!choice.Trample) continue;
 
@@ -441,13 +439,15 @@ public static class CombatDamageAssignment
                 blockersLethal &= amount >= lethal;
             else if (amount > 0 && (!blockersLethal || !loyaltyCovered))
             {
-                reason = !blockersLethal ? "A blocker is short of lethal damage."
-                    : "The attacked planeswalker was assigned less damage than its loyalty.";
-                return false;
+                return DecisionCheck.Illegal(!blockersLethal ? "A blocker is short of lethal damage."
+                    : "The attacked planeswalker was assigned less damage than its loyalty.");
             }
             if (recipient.Loyalty is { } loyalty) loyaltyCovered = amount >= loyalty;
         }
-        return total == choice.Total && (choice.KeepsStepLegal?.Invoke(division) ?? true);
+        if (total != choice.Total) return DecisionCheck.Illegal($"The amounts total {total}. Assign exactly {choice.Total} damage.");
+        return choice.KeepsStepLegal?.Invoke(division) == false
+            ? DecisionCheck.Illegal("This edit leaves another assignment in the combat damage step illegal.")
+            : DecisionCheck.Legal;
     }
 
     /// <summary>
@@ -506,7 +506,12 @@ public static class CombatDamageAssignment
             || previous is not null && !previous.SequenceEqual(DefaultDivision(choice))))
         {
             var answer = await chooser(choice, ct).ConfigureAwait(false);
-            if (choice.KeepsStepLegal is null || IsLegal(choice, answer)) return answer;
+            if (choice.KeepsStepLegal is not null)
+            {
+                var check = CheckDivision(choice, answer);
+                if (!check.IsLegal) throw new InvalidOperationException(check.Problem);
+            }
+            return answer;
         }
         return DefaultDivision(choice);
     }
