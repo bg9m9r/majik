@@ -14,4 +14,16 @@ public abstract partial record Affected
                 ? [source]
                 : [];
     }
+
+    /// <summary>The permanent named by this trigger, provided it is still the same object (CR 400.7).</summary>
+    internal sealed record TriggeringPermanent : Affected
+    {
+        internal override bool OnlyWhileACreature => false;
+
+        internal override IReadOnlyList<object> Resolve(EffectContext context) =>
+            context.Resolution.TriggeringObject is { Card: Cards.Permanent { Zone: Zones.ZoneType.Battlefield } permanent } named
+                && permanent.Ref == named.Object
+                ? [permanent]
+                : [];
+    }
 }

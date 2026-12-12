@@ -98,7 +98,7 @@ public static class OracleOfMulDayaFactory
         // CR 601.3e / 305.1 / 401.5 — "you may play lands from the top of your library",
         // revealed, while Oracle is on the battlefield.
         ZonePlayPermissions.WhileOnBattlefield(
-            card, LibraryTopPlayPermissions.Permission(TopPlayFilter.Lands));
+            card, LibraryTopPlayPermissions.Permission(TopPlayFilter.Lands, LibraryTopVisibility.Public));
 
         return card;
     }

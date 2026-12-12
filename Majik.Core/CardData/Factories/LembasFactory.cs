@@ -50,10 +50,7 @@ namespace Majik.Core.CardData.Factories;
 ///   matching this specific card via <see cref="Triggers.OnDies"/> (the
 ///   underlying "put into a graveyard from the battlefield" zone-move
 ///   predicate; CR 700.4's "dies" is the creature wording but the trigger
-///   condition is the same B → G move). <c>activeZones</c> includes both
-///   Battlefield and Graveyard so the trigger still matches after
-///   <see cref="ZoneService"/> stamps the card's Zone = Graveyard before
-///   publishing the event (Rancor / Mosswood Dreadknight posture). On
+///   condition is the same B → G move). The ability triggers from the battlefield immediately before the move (CR 603.10a). On
 ///   resolution the card is moved from its owner's graveyard into its owner's
 ///   library and the library is shuffled (CR 701.20) via
 ///   <see cref="LibraryShuffle.ShuffleLibrary"/>. CR 400.7 — "owner": the
@@ -143,10 +140,7 @@ public static class LembasFactory
         //   "When this artifact is put into a graveyard from the battlefield,
         //    its owner shuffles it into their library."
         // Fires on the Battlefield → Graveyard move (Triggers.OnDies is the
-        // B → G zone-move predicate). ActiveZones = {Battlefield, Graveyard}
-        // so the zone-guard still matches after ZoneService stamps the card's
-        // Zone = Graveyard before publishing the CardMovedEvent (Rancor
-        // posture). CR 400.7 — "owner": the destination is card.Owner's
+        // B → G zone-move predicate). The ability triggers from the battlefield immediately before the move (CR 603.10a). CR 400.7 — "owner": the destination is card.Owner's
         // library, not the controller's.
         // ----------------------------------------------------------------
         var capturedZones = zones;
@@ -185,7 +179,7 @@ public static class LembasFactory
             controller: owner,
             condition: Triggers.OnDies(card),
             effects: new IEffect[] { ltbEffect },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
 
         card.AddAbility(ltbTrigger);
         triggers?.RegisterTriggeredAbility(ltbTrigger);

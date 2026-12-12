@@ -108,7 +108,7 @@ public static class DeadshotMinotaurFactory
         // damage after the CR 608.2b legality re-check.
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
-        var etbCondition = new EventTriggerCondition<CardMovedEvent>(
+        var etbCondition = Triggers.AfterZoneChange(
             (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = new Effect(

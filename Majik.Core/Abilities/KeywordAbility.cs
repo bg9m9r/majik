@@ -13,6 +13,13 @@ namespace Majik.Core.Abilities;
 /// </summary>
 public sealed class KeywordAbility : IStaticAbility
 {
+    internal static string? NameOf(IAbility ability) => ability switch
+    {
+        KeywordAbility marker => marker.Keyword,
+        Effects.ConditionalSelfGrant grant => grant.Keyword,
+        _ => null,
+    };
+
     public string Keyword { get; }
     public object Source { get; }
     public Player? Controller { get; }

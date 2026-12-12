@@ -141,7 +141,7 @@ public static class BloodghastFactory
         var landfallTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
+            condition: Triggers.AfterZoneChange((e, _) =>
             {
                 if (e.ToZone != ZoneType.Battlefield) return false;
                 if (!e.Card.HasType(CardType.Land)) return false;

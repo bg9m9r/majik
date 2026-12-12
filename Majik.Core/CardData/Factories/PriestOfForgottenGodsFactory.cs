@@ -25,9 +25,8 @@ namespace Majik.Core.CardData.Factories;
 /// - 1/2 Human Cleric, mana cost {1}{B}.
 /// - One activated ability (CR 602.1) whose cost is:
 ///     - {T} (CR 602.5e, <see cref="AdditionalCost.Tap"/>); and
-///     - Sacrifice two other creatures (CR 118.4) — two
-///       <see cref="SacrificeAnotherCreatureCost"/> instances, each requiring
-///       a creature other than the Priest itself.
+///     - Sacrifice two other creatures (CR 118.4) as one
+///       <see cref="SacrificeFilteredCost"/> payment.
 /// - Resolution, in oracle order:
 ///     1. Each affected player loses 2 life (CR 119.3).
 ///     2. Each affected player sacrifices a creature of their choice
@@ -44,8 +43,8 @@ namespace Majik.Core.CardData.Factories;
 /// ## Re-source-safe (Agatha's Soul Cauldron group-grant)
 /// Every effect reads "you" off the live <see cref="ResolutionContext"/>
 /// (<c>ctx.Controller ?? ctx.Source?.Controller ?? owner</c>) and the affected
-/// players off its chosen targets, and both
-/// <see cref="SacrificeAnotherCreatureCost"/> costs re-home their captured self
+/// players off its chosen targets. The
+/// <see cref="SacrificeFilteredCost"/> rebinds its source
 /// via <see cref="Majik.Core.Costs.IRebindableCost"/> (the {T} cost re-homes via
 /// <c>AdditionalCost.RebindSource</c>). The ability is therefore marked
 /// <see cref="ActivatedAbility.RebindSafe"/>: Agatha's Soul Cauldron can
@@ -72,9 +71,6 @@ namespace Majik.Core.CardData.Factories;
 ///   Festival Crasher / Kiln Fiend fix).
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>Sacrifice-cost target prompt</b>: <see cref="SacrificeAnotherCreatureCost.Target"/>
-///   must be set by the agent before payment; v1 falls back to the first
-///   eligible creature on the battlefield (deterministic).
 /// - <b>Forced sacrifice prompt UI</b>: the affected player's agent receives
 ///   the full creature list; surfacing the choice to the portal decision
 ///   panel is deferred (same queue as Diabolic Edict).
@@ -156,14 +152,9 @@ public static class PriestOfForgottenGodsFactory
             {
                 // {T} (CR 602.5e).
                 AdditionalCost.Tap(card),
-                // "Sacrifice two other creatures" (CR 118.4) — two distinct
-                // sacrifice-another-creature costs. Each excludes the Priest
-                // itself; CostPayment pays them in sequence, so the second
-                // cannot re-pick the creature the first already sacrificed.
-                // CR 701.16a — thread the bus so each of the two sacrifices
-                // fires PermanentSacrificedEvent for "whenever you sacrifice …".
-                new SacrificeAnotherCreatureCost(card, eventBus),
-                new SacrificeAnotherCreatureCost(card, eventBus),
+                // CR 601.2h, 701.21a: sacrifice both creatures as one event.
+                new SacrificeFilteredCost(ObjectFilter.Is(CardType.Creature) & ObjectFilter.Other, 2,
+                    $"sacrifice two creatures other than {card.Name}", card),
             },
             effects: new IEffect[]
             {
@@ -241,8 +232,8 @@ public static class PriestOfForgottenGodsFactory
             // RE-SOURCE-SAFE (agatha bespoke-factory migration): every effect
             // reads the resolving controller / targets off the live
             // ResolutionContext (Controller/Source/ChosenTargets) rather than
-            // capturing the original Priest's controller, and both
-            // SacrificeAnotherCreatureCost costs re-home their captured self via
+            // capturing the original Priest's controller. The sacrifice
+            // cost rebinds its source via
             // IRebindableCost (the {T} cost re-homes via AdditionalCost.RebindSource).
             // So Agatha's Soul Cauldron's group-grant can soundly RebindTo the REAL
             // ability onto a counter-bearing bearer (CR 707.2 / 613.1f): the BEARER

@@ -142,7 +142,7 @@ public static class TrespassersCurseFactory
                 if (!abilitySource.Controller.HasLost) Fx.GainLife(abilitySource.Controller, LifeSwing);
             });
 
-        var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var condition = Triggers.AfterZoneChange((e, _) =>
         {
             if (e.ToZone != ZoneType.Battlefield) return false;
             if (!e.Card.HasType(CardType.Creature)) return false;

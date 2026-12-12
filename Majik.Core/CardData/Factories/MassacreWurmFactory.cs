@@ -150,7 +150,7 @@ public static class MassacreWurmFactory
         // player" = the dying creature's controller (the opponent), so the
         // life-loss victim is read off e.LkiController.
         // ----------------------------------------------------------------
-        var oppDiesCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
+        var oppDiesCondition = Triggers.OnLeavesBattlefield((e, ability) =>
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;

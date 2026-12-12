@@ -167,7 +167,7 @@ public static class ElvishWarmasterFactory
         //   * AND the once-per-turn lock is still open.
         // The predicate flips the lock on the first match of the turn, so a
         // same-turn batch of Elves collapses to a single trigger (CR 603.2c).
-        var condition = BatchedTriggerCondition.On<CardMovedEvent>((e, _) =>
+        var condition = new BatchedTriggerCondition(Triggers.AfterZoneChange((e, _) =>
         {
             if (e.ToZone != ZoneType.Battlefield) return false;
             if (ReferenceEquals(e.Card, card)) return false; // "other"
@@ -180,7 +180,7 @@ public static class ElvishWarmasterFactory
             if (firedThisTurn[0] != 0) return false; // once-per-turn lock closed.
             firedThisTurn[0] = 1;                     // CR 603.2c — close it.
             return true;
-        });
+        }));
 
         var tokenEffect = Effect.WithContext(
             $"{CardName}: create a 1/1 green Elf Warrior creature token (once each turn)",

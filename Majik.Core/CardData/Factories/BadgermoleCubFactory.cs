@@ -89,7 +89,7 @@ public static class BadgermoleCubFactory
 
         TriggeredAbility? etbTrigger = null;
 
-        var etbCondition = new EventTriggerCondition<CardMovedEvent>(
+        var etbCondition = Triggers.AfterZoneChange(
             (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(

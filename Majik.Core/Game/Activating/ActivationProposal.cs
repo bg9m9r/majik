@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
 using Majik.Core.Game.Proposals;
@@ -49,6 +50,8 @@ internal sealed record ActivationProposal : IPayingProposal
     public PaymentPlan Plan { get; init; } = PaymentPlan.Empty;
 
     public ProducedMana? Mana { get; init; }
+
+    public ImmutableArray<PaidObjectCost> PaidObjects { get; init; } = [];
 
     /// <summary>The chosen objects as stack-object targets.</summary>
     public static IReadOnlyList<ITarget> Wrapped(IReadOnlyList<IReadOnlyList<object>> chosen) =>

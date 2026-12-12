@@ -69,13 +69,13 @@ public class VeteranExplorerTests
     }
 
     [Fact]
-    public void VeteranExplorer_DiesTrigger_ActiveZonesIncludeBattlefieldAndGraveyard()
+    public void VeteranExplorer_DiesTrigger_FunctionsOnTheBattlefield()
     {
         var card = VeteranExplorerFactory.Create(_alice);
         var trigger = card.Abilities.OfType<TriggeredAbility>().Single();
 
         trigger.ActiveZones.Should().Contain(ZoneType.Battlefield);
-        trigger.ActiveZones.Should().Contain(ZoneType.Graveyard);
+        trigger.ActiveZones.Should().NotContain(ZoneType.Graveyard);
     }
 
     // ───────────────────────────────────────────────────────────────────

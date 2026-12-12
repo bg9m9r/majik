@@ -115,7 +115,7 @@ public static class DaringWaveriderFactory
         // (= "cast without paying its mana cost" + exile on resolve) on the
         // chosen card.
         TriggeredAbility? etb = null;
-        var condition = new EventTriggerCondition<CardMovedEvent>(
+        var condition = Triggers.AfterZoneChange(
             (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(

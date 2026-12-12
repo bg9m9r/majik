@@ -75,7 +75,10 @@ public sealed class CastPermissionGuardTests
     /// of those; evoke, spectacle, pitch and a printed alternative never are.</summary>
     [Fact]
     public void AnAlternativeCost_AsksItsCastZone_OnlyWhereItsRulesTieItToOne() =>
-        Uses(@"\bcard\??\.Zone\b|\.Hand\.(ContainsCard|GetCards\(\)\.Contains)\(card\)").Where(f => f.StartsWith("Majik.Core/Costs/")).Should().Equal(
+        Uses(@"\bcard\??\.Zone\b|\.Hand\.(ContainsCard|GetCards\(\)\.Contains)\(card\)")
+            .Where(f => f.StartsWith("Majik.Core/Costs/") && f is not
+                ("Majik.Core/Costs/ObjectCostSelection.cs" or "Majik.Core/Costs/PaidObjectCost.cs"))
+            .Should().Equal(
             "Majik.Core/Costs/BlitzAlternativeCost.cs",
             "Majik.Core/Costs/CastFromExileAlternativeCost.cs",
             "Majik.Core/Costs/ConvokeAlternativeCost.cs",

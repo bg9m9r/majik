@@ -115,7 +115,7 @@ public static class AugurOfAutumnFactory
         // asked each time.
         ZonePlayPermissions.WhileOnBattlefield(
             card, LibraryTopPlayPermissions.Permission(
-                TopPlayFilter.Creatures, revealsTop: false,
+                TopPlayFilter.Creatures, LibraryTopVisibility.Hidden,
                 activeWhile: static player => HasCoven(player)));
 
         return card;

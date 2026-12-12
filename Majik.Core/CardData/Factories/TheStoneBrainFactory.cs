@@ -140,12 +140,9 @@ public static class TheStoneBrainFactory
         AddMatches(sweep, targetOpponent.Zones.Hand.GetCards(), chosenName);
         AddMatches(sweep, targetOpponent.Zones.Library.GetCards(), chosenName);
         var toExile = sweep.Take(ExileCap).ToList();
-        var handExiled = 0;
-        foreach (var card in toExile)
-        {
-            if (card.Zone == ZoneType.Hand) handExiled++;
-            MoveToExile(targetOpponent, card);
-        }
+        var fromHand = toExile.Where(card => card.Zone == ZoneType.Hand).ToArray();
+        Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(toExile, ZoneType.Exile);
+        var handExiled = fromHand.Count(card => card.Zone == ZoneType.Exile);
         LibraryShuffle.ShuffleLibrary(targetOpponent, Slug);
         if (handExiled > 0) Fx.DrawCards(targetOpponent, handExiled);
     }
@@ -154,29 +151,6 @@ public static class TheStoneBrainFactory
     {
         sweep.AddRange(source.Where(
             c => CardNames.Has(c, name)));
-    }
-
-    /// <summary>
-    /// Move <paramref name="card"/> from its current zone (owned by
-    /// <paramref name="owner"/>) to that owner's exile. Mirrors Extirpate's
-    /// per-card exile move.
-    /// </summary>
-    private static void MoveToExile(Player owner, ICard card)
-    {
-        switch (card.Zone)
-        {
-            case ZoneType.Graveyard:
-                owner.Zones.Graveyard.RemoveCard(card);
-                break;
-            case ZoneType.Hand:
-                owner.Zones.Hand.RemoveCard(card);
-                break;
-            case ZoneType.Library:
-                owner.Zones.Library.RemoveCard(card);
-                break;
-        }
-        owner.Zones.Exile.AddCard(card);
-        card.SetZone(ZoneType.Exile);
     }
 
     /// <summary>

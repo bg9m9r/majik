@@ -13,7 +13,7 @@ namespace Majik.Core.Cards;
 /// being carried out, so the caller disposes the grant when the effect
 /// finishes, unless the card says it stays revealed (<see cref="KeepRevealed"/>).
 /// It always ends when the card leaves the hand: the card becomes a new
-/// object (CR 400.7), which a <see cref="TrackedObject"/> of the card in hand no longer names.
+/// object (CR 400.7) with its own grants.
 /// </para>
 /// <para>
 /// The state sent to each client reads <see cref="IsVisibleTo"/> and
@@ -23,33 +23,12 @@ namespace Majik.Core.Cards;
 /// </summary>
 public static class HandReveals
 {
-    private sealed class Grant
-    {
-        public required IReadOnlyCollection<Player>? Viewers { get; init; } // null: every player
-        // The card in hand that was revealed; null for a card that is no Card.
-        public required TrackedObject? Revealed { get; init; }
-        public bool Ended { get; set; }
-    }
-
-    private sealed class Scope : IDisposable
-    {
-        private readonly List<(ICard Card, Grant Grant)> _grants;
-        public Scope(List<(ICard, Grant)> grants) => _grants = grants;
-
-        public void Dispose()
-        {
-            foreach (var (card, grant) in _grants)
-            {
-                lock (Lists.GetOrCreateValue(card)) grant.Ended = true;
-            }
-        }
-    }
-
-    private static readonly ConditionalWeakTable<ICard, List<Grant>> Lists = new();
+    // External ICard implementations have no engine object state or simulated copy.
+    internal static readonly ConditionalWeakTable<ICard, List<HiddenZoneReveals.Grant>> Lists = new();
 
     /// <summary>Reveal <paramref name="cards"/> to every player until the
     /// returned scope is disposed (or each card leaves its hand).</summary>
-    public static IDisposable RevealToAll(IEnumerable<ICard> cards) => Add(cards, viewers: null);
+    public static IDisposable RevealToAll(IEnumerable<ICard> cards) => HiddenZoneReveals.Show(cards, ZoneType.Hand);
 
     /// <summary>Let <paramref name="viewer"/> look at <paramref name="cards"/>
     /// until the returned scope is disposed (or each card leaves
@@ -57,12 +36,12 @@ public static class HandReveals
     public static IDisposable ShowTo(Player viewer, IEnumerable<ICard> cards)
     {
         ArgumentNullException.ThrowIfNull(viewer);
-        return Add(cards, new[] { viewer });
+        return HiddenZoneReveals.Show(cards, ZoneType.Hand, [viewer]);
     }
 
     /// <summary>A card whose text keeps it revealed: revealed to every player
     /// until it leaves the hand.</summary>
-    public static void KeepRevealed(ICard card) => Add(new[] { card }, viewers: null);
+    public static void KeepRevealed(ICard card) => HiddenZoneReveals.Show([card], ZoneType.Hand);
 
     /// <summary>True when <paramref name="viewer"/> may see <paramref name="card"/>
     /// in its owner's hand: the owner always may; another player only under a
@@ -72,7 +51,7 @@ public static class HandReveals
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(viewer);
         if (ReferenceEquals(card.Owner, viewer)) return true;
-        return LiveGrants(card).Any(g => g.Viewers is null || g.Viewers.Contains(viewer));
+        return card.Zone == ZoneType.Hand && HiddenZoneReveals.GrantsSight(card, viewer);
     }
 
     /// <summary>True when a player other than the owner can currently see
@@ -80,31 +59,77 @@ public static class HandReveals
     public static bool IsSeenByAnotherPlayer(ICard card)
     {
         ArgumentNullException.ThrowIfNull(card);
-        return LiveGrants(card).Any(g => g.Viewers is null || g.Viewers.Any(v => !ReferenceEquals(v, card.Owner)));
+        return card.Zone == ZoneType.Hand && HiddenZoneReveals.SeenByAnother(card);
+    }
+}
+
+/// <summary>CR 701.20. A scoped reveal or private look follows the object in its original zone.</summary>
+internal static class HiddenZoneReveals
+{
+    internal sealed class Grant(ZoneType zone, IReadOnlyCollection<Player>? viewers, Guid? resolving)
+    {
+        public IReadOnlyCollection<Player>? Viewers => viewers; // null shows the card to every player
+        public bool Live(ICard card) => card.Zone == zone
+            && (resolving is null || card.Owner?.Game?.Services.Stack.CurrentlyResolvingEntryId == resolving);
+        public Grant ForCopy(IReadOnlyDictionary<Player, Player> players) =>
+            new(zone, viewers?.Where(players.ContainsKey).Select(p => players[p]).ToArray(), resolving);
     }
 
-    private static IDisposable Add(IEnumerable<ICard> cards, IReadOnlyCollection<Player>? viewers)
+    private sealed class Scope(List<(List<Grant> List, Grant Grant)> added) : IDisposable
+    {
+        public void Dispose()
+        {
+            foreach (var (list, grant) in added)
+                lock (list) list.Remove(grant);
+        }
+    }
+
+    private static List<Grant>? Read(ICard card) => card is Card concrete ? concrete.Reveals
+        : HandReveals.Lists.TryGetValue(card, out var grants) ? grants : null;
+
+    internal static IDisposable Show(IEnumerable<ICard> cards, ZoneType zone, IReadOnlyCollection<Player>? viewers = null, Guid? resolving = null)
     {
         ArgumentNullException.ThrowIfNull(cards);
-        var added = new List<(ICard, Grant)>();
+        var added = new List<(List<Grant>, Grant)>();
         foreach (var card in cards)
         {
-            if (card.Zone != ZoneType.Hand) continue;
-            var grant = new Grant { Viewers = viewers, Revealed = TrackedObject.Of(card) };
-            var list = Lists.GetOrCreateValue(card);
+            if (card.Zone != zone) continue;
+            var grant = new Grant(zone, viewers, resolving);
+            var list = card is Card concrete ? concrete.RevealsToWrite : HandReveals.Lists.GetOrCreateValue(card);
             lock (list)
             {
-                list.RemoveAll(g => g.Ended || g.Revealed is { Current: null });
+                list.RemoveAll(g => !g.Live(card));
                 list.Add(grant);
             }
-            added.Add((card, grant));
+            added.Add((list, grant));
         }
         return new Scope(added);
     }
 
-    private static List<Grant> LiveGrants(ICard card)
+    // A search or look may return the cards to its caller before the caller moves
+    // them. The same stack entry owns the rest of that instruction.
+    internal static void DuringInstruction(ICard card, ZoneType zone, Player owner, IReadOnlyList<Player>? viewers = null)
     {
-        if (card.Zone != ZoneType.Hand || !Lists.TryGetValue(card, out var list)) return new List<Grant>();
-        lock (list) return list.Where(g => !g.Ended && g.Revealed is not { Current: null }).ToList();
+        if (owner.Game?.Services.Stack.CurrentlyResolvingEntryId is { } entry)
+            Show([card], zone, viewers, resolving: entry);
+    }
+
+    internal static bool HasGrants(ICard card) => Read(card) is { Count: > 0 };
+
+    internal static bool GrantsSight(ICard card, Player viewer)
+    {
+        if (Read(card) is not { } grants) return false;
+        lock (grants)
+            foreach (var grant in grants)
+                if (grant.Live(card)
+                    && (grant.Viewers is null || grant.Viewers.Contains(viewer))) return true;
+        return false;
+    }
+
+    internal static bool SeenByAnother(ICard card)
+    {
+        if (Read(card) is not { } grants) return false;
+        lock (grants)
+            return grants.Any(g => g.Live(card) && (g.Viewers is null || g.Viewers.Any(v => v != card.Owner)));
     }
 }

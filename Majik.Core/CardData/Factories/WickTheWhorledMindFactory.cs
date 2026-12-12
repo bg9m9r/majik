@@ -157,7 +157,7 @@ public static class WickTheWhorledMindFactory
         // Predicate: a Rat the same player controls entering the battlefield.
         // Wick itself is a Rat, so its own ETB satisfies the "Wick or another
         // Rat" clause (CR 603.6e) without a separate self branch.
-        var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var condition = Triggers.AfterZoneChange((e, _) =>
             e.ToZone == ZoneType.Battlefield
             && e.Card is Creature entering
             && entering.HasSubtype(CardSubtype.Rat)
@@ -216,8 +216,8 @@ public static class WickTheWhorledMindFactory
 
                 // CR 608.2g — the sacrificed Snail's power, captured when the
                 // cost was paid. Null Target / no game context → nothing to do.
-                var paid = rc.CostSacrifice ?? sacrificeCost.Record;
-                int power = paid is not null ? paid.View.Power
+                var paid = rc.FirstSacrificed ?? sacrificeCost.LastPaid;
+                int power = paid is not null ? paid.Power
                     : sacrificeCost.Target is { } named ? ObjectViews.Of(named, null).Power
                     : 0;
 

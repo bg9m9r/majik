@@ -115,7 +115,7 @@ public static class AkroanCrusaderFactory
         var condition = new EventTriggerCondition<SpellCastEvent>((e, ability) =>
         {
             if (!ReferenceEquals(e.Spell.Controller, Triggers.You(ability, owner))) return false;
-            return FavoredHopliteFactory.SpellTargetsCreature(e.Spell.Targets, abilitySource);
+            return FavoredHopliteFactory.SpellTargetsCreature(e.Spell, abilitySource);
         });
 
         var tokenEffect = Effect.WithContext(

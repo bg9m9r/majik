@@ -70,10 +70,10 @@ public class ThopterFoundryTests
 
         ability.Costs.OfType<ManaCostCost>().Should().HaveCount(1,
             "the activation cost includes {1}");
-        ability.Costs.OfType<SacrificeAnArtifactCost>().Should().HaveCount(1,
+        ability.Costs.OfType<SacrificeFilteredCost>().Should().HaveCount(1,
             "the activation cost includes a Sacrifice an artifact cost");
 
-        ability.Costs.OfType<SacrificeAnArtifactCost>().Single()
+        ability.Costs.OfType<SacrificeFilteredCost>().Single()
             .Description.Should().Contain("nontoken",
                 "the printed cost is 'Sacrifice a nontoken artifact' (CR 111.8)");
     }
@@ -94,7 +94,7 @@ public class ThopterFoundryTests
         tokenArtifact.SetZone(ZoneType.Battlefield);
 
         var sacCost = foundry.Abilities.OfType<ActivatedAbility>().Single()
-            .Costs.OfType<SacrificeAnArtifactCost>().Single();
+            .Costs.OfType<SacrificeFilteredCost>().Single();
 
         sacCost.CanPay(_alice).Should().BeFalse(
             "CR 111.8 — a token artifact does not satisfy 'Sacrifice a nontoken artifact'");
@@ -114,7 +114,7 @@ public class ThopterFoundryTests
         nontoken.SetZone(ZoneType.Battlefield);
 
         var sacCost = foundry.Abilities.OfType<ActivatedAbility>().Single()
-            .Costs.OfType<SacrificeAnArtifactCost>().Single();
+            .Costs.OfType<SacrificeFilteredCost>().Single();
 
         sacCost.CanPay(_alice).Should().BeTrue(
             "a nontoken artifact on the battlefield satisfies the cost");

@@ -144,7 +144,7 @@ public static class GildedGooseFactory
         //   "When this creature enters, create a Food token."
         // No targets — pure token-creation. Same wiring as Twin-Silk Spider.
         // ----------------------------------------------------------------
-        var etbCondition = new EventTriggerCondition<CardMovedEvent>(
+        var etbCondition = Triggers.AfterZoneChange(
             (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(
@@ -198,7 +198,7 @@ public static class GildedGooseFactory
         // chosen colour). Same "one ability per colour" shape as Phyrexian
         // Altar / Springleaf Drum.
         // ----------------------------------------------------------------
-        var sacFoodCost = new SacrificeAFoodCost();
+        var sacFoodCost = new SacrificeAFoodCost(card);
         foreach (var color in new[] { "W", "U", "B", "R", "G" })
         {
             card.AddAbility(new GildedGooseManaAbility(
@@ -216,61 +216,14 @@ public static class GildedGooseFactory
     /// Picks a Food-subtype artifact (CR 111.10) the controller controls,
     /// removes it from the battlefield, and puts it into its owner's
     /// graveyard. Sister shape to
-    /// <see cref="SacrificeAnotherCreatureOrBloodTokenCost"/> (a subtype-aware
+    /// <see cref="SacrificeFilteredCost"/> (a subtype-aware
     /// sacrifice picker), narrowed to the Food subtype. A Food token is a
     /// colourless artifact with subtype Food, so the picker matches both
     /// Food tokens and any nontoken Food permanent (e.g. Gingerbrute).
     /// </summary>
-    public sealed class SacrificeAFoodCost : IChoosePermanentToSacrificeCost
+    public sealed class SacrificeAFoodCost(Permanent? source = null) : SacrificeFilteredCost(
+        Majik.Core.Targeting.ObjectFilter.Is(CardSubtype.Food), 1, "sacrifice a Food", source)
     {
-        /// <summary>Every Food the player controls, whoever owns it (CR 701.21a).</summary>
-        public IReadOnlyList<Permanent> EligiblePermanents(Player player) =>
-            player == null
-                ? Array.Empty<Permanent>()
-                : Majik.Core.Primitives.SacrificeChoice.Eligible(player, p => IsEligible(p, player));
-
-        public void ChoosePermanent(Permanent? permanent) => Target = permanent;
-
-        /// <summary>
-        /// Optionally set by the agent to nominate which Food to sacrifice.
-        /// When null the first eligible Food on the controller's battlefield
-        /// is chosen deterministically (v1 picker policy). Must be a
-        /// Food-subtype permanent the paying player controls.
-        /// </summary>
-        public Permanent? Target { get; set; }
-
-        /// <inheritdoc/>
-        public string Description => "sacrifice a Food";
-
-        /// <inheritdoc/>
-        public bool CanPay(Player player)
-        {
-            if (player == null) return false;
-            if (Target != null) return IsEligible(Target, player);
-            return EligiblePermanents(player).Count > 0;
-        }
-
-        /// <inheritdoc/>
-        public void Pay(Player player)
-        {
-            if (player == null) throw new ArgumentNullException(nameof(player));
-
-            var pick = Target is { } t && IsEligible(t, player)
-                ? t
-                : EligiblePermanents(player).FirstOrDefault();
-
-            if (pick == null)
-                throw new InvalidOperationException(
-                    $"Cannot pay {Description}: no eligible Food to sacrifice.");
-
-            SacrificeCostHelper.Sacrifice(player, pick);
-        }
-
-        private static bool IsEligible(Permanent p, Player player) =>
-            p != null
-            && ReferenceEquals(p.Controller, player)
-            && p.Zone == ZoneType.Battlefield
-            && p.HasSubtype(CardSubtype.Food);
     }
 }
 

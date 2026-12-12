@@ -147,12 +147,15 @@ public static class EarthbendAction
             // CR 603.7d — its controller is the player the earthbend resolved for.
             controller,
             about: earthbent,
-            condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
+            condition: Triggers.OnLeavesBattlefield((e, _) =>
                 earthbent.IsAbout(e)
                 && e.FromZone == ZoneType.Battlefield
                 && (e.ToZone == ZoneType.Graveyard || e.ToZone == ZoneType.Exile)),
             effects: new IEffect[] { returnEffect });
 
         land.AddAbility(returnTrigger);
+        // The delayed ability exists as soon as earthbend resolves (CR 603.7a).
+        // Waiting for zone registration would miss the pre-departure snapshot.
+        (controller.Game?.Services.Triggers ?? TriggerManagerRegistry.Get())?.RegisterDelayed(returnTrigger);
     }
 }

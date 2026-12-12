@@ -265,4 +265,10 @@ public enum DecisionReason
 
     /// <summary>CR 601.2b — which way to cast a card an effect casts while it resolves.</summary>
     CastWay,
+
+    /// <summary>CR 115.7b — an existing target position to change.</summary>
+    TargetPosition,
+
+    /// <summary>CR 603.7b — the occurrence that caused a one-shot delayed trigger.</summary>
+    TriggerOccurrence,
 }

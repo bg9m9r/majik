@@ -145,6 +145,7 @@ public static class GoblinRingleaderFactory
                 if (revealed.Count == 0)
                     return; // empty library — no-op (CR 701.16, nothing to reveal)
 
+                using var showing = HiddenZoneReveals.Show(revealed, ZoneType.Library);
                 foreach (var seen in revealed)
                 {
                     // CR 701.16 — public reveal. Publish when a bus is wired so

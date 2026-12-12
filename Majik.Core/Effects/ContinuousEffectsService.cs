@@ -475,6 +475,7 @@ public sealed partial class ContinuousEffectsService
         effect.NoteSourceObject();
         _effects.Add(effect);
         NoteAbilityTaker(effect);
+        TrackSelfAbilityGrant(effect);
         if (effect.Layer == Layer.Copy) HasRegisteredCopyEffect = true;
         effect.OnRegistered(this);
         // CR 613 — an effect's existence/applicability frequently gates on its
@@ -530,6 +531,7 @@ public sealed partial class ContinuousEffectsService
         {
             _abilityTakers.Remove(effect);
             if (effect is DefinedEffect { Condition: { } duration }) CountDuration(duration, -1);
+            UntrackSelfAbilityGrant(effect);
             effect.OnExpired();
             // Log-only removal surface — only when an effect was actually
             // dropped (no spurious line for unregistering an unknown effect).
@@ -609,6 +611,21 @@ public sealed partial class ContinuousEffectsService
         try { return ComputeCore(permanent); }
         finally { ExitPass(permanent, PassKind.Full); }
     }
+
+    // The cached layer result has the current keywords. Only P/T counters are
+    // added by Compute's postlude, so keyword queries do not need its defensive clone.
+    internal bool ContainsKeyword(Permanent permanent, string keyword, string? alternate)
+    {
+        var keywords = KeywordsForRead(permanent);
+        return keywords.Contains(keyword) || alternate is not null && keywords.Contains(alternate);
+    }
+
+    internal int CountKeywordInstances(Permanent permanent, string keyword) =>
+        KeywordsForRead(permanent).InstancesOf(keyword);
+
+    private KeywordSet KeywordsForRead(Permanent permanent) =>
+        _cache.TryGetValue(permanent, out var cached) && cached.gen == _generation
+            ? cached.chars.Keywords : Compute(permanent).Keywords;
 
     private enum PassKind { Full, Keywords, Colors, Types }
 
@@ -690,7 +707,7 @@ public sealed partial class ContinuousEffectsService
             return result;
         }
 
-        var chars = SeedPrintedCharacteristics(permanent);
+        var chars = SeedPrintedCharacteristics(permanent, SelfGrantedKeywords(permanent));
 
         // CR 613.1f / 613.6e — reconcile every Layer-6 ability-grant before
         // we walk the layer pipeline. If the grant's source has lost its abilities
@@ -897,14 +914,12 @@ public sealed partial class ContinuousEffectsService
         // CR 205.4 / 613.1d — seed printed supertypes; layer 4 effects
         // add and remove on top. Mirrors the colour-set seed below.
         foreach (var sup in permanent.Supertypes) chars.Supertypes.Add(sup);
-        // Bake in keywords already attached as KeywordAbility markers
-        // (printed evergreens like Flying on Air Elemental).
         // Every keyword of the face that is up, lost or not: layer 6 takes them in its turn.
-        foreach (var kw in permanent.AbilitiesOnUpFace.OfType<KeywordAbility>())
+        foreach (var ability in permanent.AbilitiesOnUpFace)
         {
-            if (granted?.Contains(kw) == true) continue;
-            chars.Keywords.Add(kw.Keyword);
-            if (kw.Arg is { } value) chars.KeywordValues.Add((kw.Keyword, value));
+            if (KeywordAbility.NameOf(ability) is not { } keyword || granted?.Contains(ability) == true) continue;
+            chars.Keywords.AddInstance(keyword);
+            if (ability is KeywordAbility { Arg: { } value }) chars.KeywordValues.Add((keyword, value));
         }
         // A back face's keywords, also when its card has no controller yet to
         // attach their markers to.
@@ -939,7 +954,7 @@ public sealed partial class ContinuousEffectsService
         foreach (var kw in permanent.AbilitiesOnUpFace.OfType<KeywordAbility>())
         {
             if (own?.Contains(kw) != true || granted?.Contains(kw) == true) continue;
-            chars.Keywords.Add(kw.Keyword);
+            chars.Keywords.AddInstance(kw.Keyword);
             if (kw.Arg is { } value) chars.KeywordValues.Add((kw.Keyword, value));
         }
         return chars;
@@ -1238,6 +1253,7 @@ public sealed partial class ContinuousEffectsService
             duration.Resume();
             CountDuration(duration, 1);
         }
+        TrackSelfAbilityGrant(effect);
         if (effect is DefinedEffect { Control: { } control } defined) control.Resume(defined);
         BumpGeneration();
     }
@@ -1258,6 +1274,7 @@ public sealed partial class ContinuousEffectsService
             dropped.Add(e);
             _abilityTakers.Remove(e);
             if (e is DefinedEffect { Condition: { } duration }) CountDuration(duration, -1);
+            UntrackSelfAbilityGrant(e);
             return true;
         });
         EndedSince?.AddRange(dropped);
@@ -1333,11 +1350,14 @@ public sealed partial class ContinuousEffectsService
     /// </summary>
     public void SyncAbilityGrants()
     {
-        if (_observing) return; // it changes the bearers: not from a watcher
-        foreach (var effect in _effects)
+        if (_observing || _syncingAbilityGrants) return;
+        _syncingAbilityGrants = true;
+        try
         {
-            if (DefinedEffects.GrantOf(effect) is { } grant) Sync(effect, grant);
+            foreach (var effect in _effects)
+                if (DefinedEffects.GrantOf(effect) is { } grant) Sync(effect, grant);
         }
+        finally { _syncingAbilityGrants = false; }
     }
 
     internal void SyncAbilityGrant(ContinuousEffect effect)
@@ -1376,26 +1396,14 @@ public sealed partial class ContinuousEffectsService
 
         void Consider(Permanent? permanent)
         {
-            if (permanent is not { Zone: Majik.Core.Zones.ZoneType.Battlefield } || !effect.AppliesTo(permanent)) return;
+            if (permanent is null) return;
+            if (permanent.Zone != Majik.Core.Zones.ZoneType.Battlefield && effect is not DefinedStaticEffect { SelfGrant: not null }) return;
+            if (!effect.AppliesTo(permanent)) return;
             // CR 613.7 — "loses all abilities" takes what is earlier; a later grant stays.
             if (LatestRemovalOf(permanent) is { } removed
                 && (grant.IsCopiedValue || removed.CompareTo(effect.Timestamp) > 0)) return;
             desired.Add(permanent);
         }
-    }
-
-    /// <summary>CR 603.10a — the triggered abilities grants have on
-    /// <paramref name="permanent"/> now, for its last known information as it
-    /// leaves the battlefield.</summary>
-    internal IReadOnlyList<GrantedTrigger> GrantedTriggersOf(Permanent permanent)
-    {
-        List<GrantedTrigger>? triggers = null;
-        foreach (var effect in _effects)
-        {
-            if (DefinedEffects.GrantOf(effect) is not { } grant) continue;
-            foreach (var trigger in grant.TriggersOn(permanent)) (triggers ??= []).Add(trigger);
-        }
-        return triggers ?? (IReadOnlyList<GrantedTrigger>)[];
     }
 
     /// <summary>
@@ -1686,7 +1694,7 @@ public sealed partial class ContinuousEffectsService
 
     private IReadOnlySet<string> EffectiveKeywordsCore(Permanent creature)
     {
-        var chars = SeedPrintedCharacteristics(creature);
+        var chars = SeedPrintedCharacteristics(creature, SelfGrantedKeywords(creature));
         var counters = KeywordCounters.On(creature);
 
         if (_effects.Count == 0)

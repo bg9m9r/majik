@@ -39,16 +39,12 @@ public class MoggWarMarshalTests
 
     private static TriggeredAbility GetEtbTrigger(Creature c) =>
         c.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.ActiveZones.Count == 1
-                && t.ActiveZones.Contains(ZoneType.Battlefield)
-                // The ETB trigger fires on CardMovedEvent (the echo trigger,
-                // which is the other single-Battlefield-zone trigger, fires on
-                // StepStartedEvent).
-                && t.Condition is EventTriggerCondition<CardMovedEvent>);
+            .Single(t => t.Condition.ZoneTiming == ZoneTriggerTiming.Ordinary
+                    && t.Condition.EventType == typeof(CardMovedEvent));
 
     private static TriggeredAbility GetDiesTrigger(Creature c) =>
         c.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.ActiveZones.Contains(ZoneType.Graveyard));
+            .Single(t => t.Condition.ZoneTiming == ZoneTriggerTiming.LookBack);
 
     private static TriggeredAbility GetEchoTrigger(Creature c) =>
         c.Abilities.OfType<TriggeredAbility>()
@@ -208,7 +204,7 @@ public class MoggWarMarshalTests
         // Zone = Graveyard pre-publish).
         var dies = GetDiesTrigger(mwm);
         dies.ActiveZones.Should().BeEquivalentTo(
-            new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            new[] { ZoneType.Battlefield });
     }
 
     [Fact]

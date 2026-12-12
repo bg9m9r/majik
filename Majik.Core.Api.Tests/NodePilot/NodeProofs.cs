@@ -1,5 +1,6 @@
 using Majik.Core.CardText.Families;
 using Majik.Core.Cards.Types;
+using Majik.Core.Costs;
 using Majik.Core.Definitions;
 using Majik.Core.Layers;
 using Majik.Core.Targeting;
@@ -18,14 +19,21 @@ public sealed class ActivatedFrameProof : TreeProof<ActivatedAbilityDef>
     public override IEnumerable<ActivatedAbilityDef> Mutations(ActivatedAbilityDef node)
     {
         // What is not paid is what is left over: a cost that is the same unpaid ({0}) is added to instead.
-        yield return new(new Seq<CostDef>([.. node.Costs, new CostDef.Mana("{1}")]), node.Targets, node.Effect, node.Timing, node.FlavorWord);
+        yield return new(new Seq<CostDef>([.. node.Costs, new CostDef.Mana("{1}")]), node.Targets, node.Effect, node.Timing, node.FlavorWord) { Boast = node.Boast, MaxSpeed = node.MaxSpeed };
         // A tap is unseen on a source that is sacrificed with it: the cost dropped is one that shows.
         var dropped = node.Costs.Where(c => c is not CostDef.TapSelf && !Equals(c, new CostDef.Mana("{0}"))).Concat(node.Costs.Where(c => c is CostDef.TapSelf)).Cast<CostDef?>().FirstOrDefault();
-        if (dropped is not null) yield return new(new Seq<CostDef>(node.Costs.Where(c => !ReferenceEquals(c, dropped))), node.Targets, node.Effect, node.Timing, node.FlavorWord);
-        yield return new(node.Costs, node.Targets.Count > 0 ? default : new Seq<TargetSpec>([TargetSpec.Target("target creature")]), node.Effect, node.Timing, node.FlavorWord);
-        foreach (var effect in MutantsOf(node.Effect).Take(1)) yield return new(node.Costs, node.Targets, effect, node.Timing, node.FlavorWord);
-        yield return new(node.Costs, node.Targets, node.Effect, TimingDef.Sorcery, node.FlavorWord);
-        yield return new(node.Costs, node.Targets, node.Effect, node.Timing, node.FlavorWord is null ? "Ability word" : null);
+        if (dropped is not null) yield return new(new Seq<CostDef>(node.Costs.Where(c => !ReferenceEquals(c, dropped))), node.Targets, node.Effect, node.Timing, node.FlavorWord) { Boast = node.Boast, MaxSpeed = node.MaxSpeed };
+        yield return new(node.Costs, node.Targets.Count > 0 ? default : new Seq<TargetSpec>([TargetSpec.Target("target creature")]), node.Effect, node.Timing, node.FlavorWord) { Boast = node.Boast, MaxSpeed = node.MaxSpeed };
+        foreach (var effect in MutantsOf(node.Effect).Take(1)) yield return new(node.Costs, node.Targets, effect, node.Timing, node.FlavorWord) { Boast = node.Boast, MaxSpeed = node.MaxSpeed };
+        yield return new(node.Costs, node.Targets, node.Effect, TimingDef.Sorcery, node.FlavorWord) { Boast = node.Boast, MaxSpeed = node.MaxSpeed };
+        if (!node.Boast && !node.MaxSpeed)
+            yield return new(node.Costs, node.Targets, node.Effect, node.Timing, node.FlavorWord is null ? "Ability word" : null);
+        if (node.Boast) yield return node with { Boast = false };
+        if (node.MaxSpeed)
+        {
+            yield return node with { MaxSpeed = false };
+            yield return node with { ActivatedFrom = Majik.Core.Zones.ZoneType.Graveyard };
+        }
     }
 }
 
@@ -90,6 +98,7 @@ public sealed class SacrificeCostProof : TreeProof<CostDef.Sacrifice>
         foreach (var filter in WithoutAWord(node.Filter)) yield return new(filter, node.Count, node.Noun);
         yield return new(node.Filter, node.Count + 1, node.Noun);
         yield return new(node.Filter, node.Count, "a thing");
+        yield return new(node.Filter, node.Count, node.Noun, new ObjectCostGroup(MinimumTotalPower: int.MaxValue));
     }
 }
 
@@ -103,6 +112,7 @@ public sealed class DiscardCostProof : TreeProof<CostDef.Discard>
     {
         yield return new(node.Count + 1, node.Filter);
         yield return new(node.Count, ObjectFilter.Is(CardType.Land));
+        yield return new(node.Count, node.Filter, new ObjectCostGroup(MinimumTotalPower: int.MaxValue));
     }
 }
 
@@ -149,7 +159,7 @@ public sealed class TargetPhraseProof : TreeProof<TargetSpec>
     ];
 
     public override ActivatedAbilityDef Wrap(TargetSpec node) =>
-        Ability([Pay], [node], PumpOf(new Affected.Target(0), new QuantityDef.Fixed(1), new QuantityDef.Fixed(1)));
+        Ability([Pay], [node], PumpOf(new Affected.Target(0, node.Max > 1), new QuantityDef.Fixed(1), new QuantityDef.Fixed(1)));
 
     protected override void ArrangeMain(TargetSpec node, Majik.Core.Api.Tests.Families.Scene scene)
     {
@@ -165,10 +175,11 @@ public sealed class TargetPhraseProof : TreeProof<TargetSpec>
     {
         var player = TargetSpec.Target("target player");
         var filter = ((ZoneSelector)node.Filter).Filter;
-        yield return node with { Min = 0 };
+        yield return node with { Min = node.Min == 0 ? node.Max : 0 };
         // CR 506.5 allows only one creature to be attacking alone. The
         // printed maximum is checked by the round trip for this shape.
-        if (!HasTerm(filter, f => f is ObjectFilter.IsAttackingAlone)) yield return node with { Max = 2 };
+        if (!HasTerm(filter, f => f is ObjectFilter.IsAttackingAlone))
+            yield return node with { Max = node.Max == 1 ? 2 : node.Max - 1, Min = Math.Min(node.Min, node.Max == 1 ? 2 : node.Max - 1) };
         yield return node with { Filter = Selector.Permanents(ObjectFilter.Is(CardType.Land)) };
         foreach (var mutant in WithoutAWord(filter)) yield return node with { Filter = Selector.Permanents(mutant) };
         // CR 509.1g: a creature cannot block its own attack. In this shape,
@@ -203,9 +214,27 @@ public sealed class AffectedTargetProof : TreeProof<Affected.Target>
 {
     public override string FamilyId => "affected.target";
 
-    public override ActivatedAbilityDef Wrap(Affected.Target node) => Around(PumpOf(node, new QuantityDef.Fixed(1), new QuantityDef.Fixed(1)));
+    public override ActivatedAbilityDef Wrap(Affected.Target node) =>
+        Ability([Pay], [TargetSpec.Target("another target creature").Exactly(node.Distributive ? 2 : 1)],
+            PumpOf(node, new QuantityDef.Fixed(1), new QuantityDef.Fixed(1)));
 
-    public override IEnumerable<Affected.Target> Mutations(Affected.Target node) => [new(node.Slot + 1)];
+    public override IEnumerable<Affected.Target> Mutations(Affected.Target node)
+    {
+        yield return node with { Slot = node.Slot + 1 };
+        if (node.Distributive) yield return node with { Distributive = false };
+        if (node.JoinedSource is not null) yield return node with { JoinedSource = null };
+    }
+}
+
+public sealed class AffectedLinkedProof : TreeProof<Affected.Linked>
+{
+    public override string FamilyId => "affected.linked";
+
+    public override ActivatedAbilityDef Wrap(Affected.Linked node) =>
+        Ability([new CostDef.SacrificeSelf()], [], PumpOf(node, new QuantityDef.Fixed(1), new QuantityDef.Fixed(1)));
+
+    public override IEnumerable<Affected.Linked> Mutations(Affected.Linked node) =>
+        [new(new LinkDef.Chosen(ChoiceSlot.Player))];
 }
 
 public sealed class AffectedGroupProof : TreeProof<Affected.Each>

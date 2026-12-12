@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///       (Undying-shape — bag survives the zone move).
 /// - <b>Activated ability — sacrifice an artifact: +1/+1 counter</b>:
 ///   Ravager-specific, stays here. Wired via <see cref="ActivatedAbility"/>
-///   with a <see cref="SacrificeAnArtifactCost"/>. The activation is mana-
+///   with a <see cref="SacrificeFilteredCost"/>. The activation is mana-
 ///   free; only the sacrifice is required. The counter add is routed via
 ///   <see cref="CountersService.Add"/> so Hardened Scales bumps it too.
 ///
@@ -150,7 +150,7 @@ public static class ArcboundRavagerFactory
         var activatedAbility = new ActivatedAbility(
             source: card,
             controller: owner,
-            costs: new ICost[] { new SacrificeAnArtifactCost() },
+            costs: new ICost[] { SacrificeFilteredCost.Artifact() },
             effects: new IEffect[] { activatedEffect },
             rebindSafe: true);
 

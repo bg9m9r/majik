@@ -27,6 +27,7 @@ public sealed record ManaAbilityUse(ObjectRef Source, int Ability)
 
     internal IReadOnlyList<ManaUnit>? ActivationPayment { get; init; }
     internal IReadOnlyList<ICard>? CostObjects { get; init; }
+    internal IReadOnlyList<ICard>? CostObjectPrefix { get; init; }
 
     /// <summary>The use of mana ability number <paramref name="ability"/> of
     /// <paramref name="source"/>.</summary>

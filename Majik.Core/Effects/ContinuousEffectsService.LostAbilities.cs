@@ -110,5 +110,6 @@ public sealed partial class ContinuousEffectsService
         CanTakeAbilities
         && effect.Layer >= Layer.Abilities
         && effect.StaticAbilityOf is Permanent bearer
-        && (DefinedEffects.RemovesAllAbilities(effect) ? IsStopped(effect) : LatestRemovalOf(bearer) is not null);
+        && (DefinedEffects.RemovesAllAbilities(effect) ? IsStopped(effect) : LatestRemovalOf(bearer) is not null
+            || effect is DefinedStaticEffect { SelfGrant: not null } && LosesRulesTextAbilities(bearer));
 }

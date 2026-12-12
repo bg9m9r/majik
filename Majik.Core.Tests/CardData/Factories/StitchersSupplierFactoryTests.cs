@@ -84,10 +84,10 @@ public class StitchersSupplierFactoryTests
         // should include Graveyard (dies).
         triggers.Any(t =>
             t.ActiveZones.Contains(ZoneType.Battlefield)
-            && !t.ActiveZones.Contains(ZoneType.Graveyard))
+            && t.Condition.ZoneTiming == ZoneTriggerTiming.Ordinary)
             .Should().BeTrue("the ETB trigger is Battlefield-only");
-        triggers.Any(t => t.ActiveZones.Contains(ZoneType.Graveyard))
-            .Should().BeTrue("the dies trigger must include Graveyard");
+        triggers.Any(t => t.Condition.ZoneTiming == ZoneTriggerTiming.LookBack)
+            .Should().BeTrue("the dies trigger looks back before the move");
     }
 
     // ------------------------------------------------------------------

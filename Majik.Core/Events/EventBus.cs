@@ -23,6 +23,10 @@ namespace Majik.Core.Events;
 /// </summary>
 public class EventBus : IEventBus
 {
+    // A zone service and trigger manager constructed separately on the same bus
+    // still share the before-event matching phase.
+    internal Abilities.TriggerManager? ZoneTriggers { get; set; }
+
     // Copy-on-write handler stores. Each value/field below holds an
     // IMMUTABLE list reference. Subscribe/Unsubscribe replace the reference
     // with a fresh list (never mutate in place); Publish/PublishAsync read

@@ -161,7 +161,7 @@ public static class CuriousCadaverFactory
                 }
             });
 
-        var sacrificeClueCondition = new EventTriggerCondition<PermanentSacrificedEvent>(
+        var sacrificeClueCondition = Triggers.OnSacrifice(
             (e, _) =>
                 // "you sacrifice" — the sacrificing player must be the owner
                 // (CR 109.5). Fires on the controller's own sacrifice only.

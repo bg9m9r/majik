@@ -51,11 +51,6 @@ public sealed class RevealUntilNonlandToHandTemplate : ISpellTemplate
                 if (!card.HasType(CardType.Land)) break;
             }
 
-            foreach (var card in revealed)
-            {
-                you.Zones.Library.RemoveCard(card);
-                you.Zones.Hand.AddCard(card);
-                card.SetZone(ZoneType.Hand);
-            }
+            Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(revealed, Majik.Core.Zones.ZoneType.Hand);
         }) });
 }

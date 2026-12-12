@@ -23,9 +23,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="EnterBattlefieldSelfTriggerDef"/> over the source's own
 ///   battlefield entry (CR 603.6 — "when this creature enters").
 /// - <b>dies_self → surveil_self 1</b> — the <see cref="DiesSelfTriggerDef"/>
-///   over the source's own Battlefield → Graveyard move (CR 700.4 — "dies"),
-///   whose ActiveZones reach the Graveyard so the ability is still observed
-///   after the death is stamped.
+///   over the source's own Battlefield → Graveyard move (CR 700.4, 603.10a).
 ///
 /// Both resolve via the shared <see cref="CardDefRuntime"/> surveil builder,
 /// which consults the controller's agent (CR 701.42 — look at the top card, may

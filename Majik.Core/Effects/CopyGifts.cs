@@ -16,6 +16,8 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
     private readonly List<IAbility> _abilities = [];
     private List<IReplacementEffect>? _replacements;
     private bool _active;
+    private bool _ownsTokenBuild;
+    private bool _tokenLeftBattlefield;
 
     internal IReadOnlyList<IAbility> Abilities => _abilities;
     internal IReadOnlyList<ContinuousEffect> Effects => _effects;
@@ -43,12 +45,31 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
     // entry sees them, including its own enters triggers. Cover and restore those same objects.
     internal void OwnTokenBuild()
     {
+        _ownsTokenBuild = true;
         _active = true;
         _abilities.AddRange(target.AbilitiesOfEveryFace);
         if (_abilities.Count == 0) return;
         var triggers = (target.Controller ?? target.Owner)?.Game?.Services.Triggers;
         Add(() => AbilityGrant.Attach(target, _abilities, triggers),
-            () => AbilityGrant.Detach(target, _abilities, triggers));
+            () =>
+            {
+                if (!_tokenLeftBattlefield) AbilityGrant.Detach(target, _abilities, triggers);
+            });
+    }
+
+    // Rules 111.3, 111.7, 707.2. The token's creation text is intrinsic until
+    // it ceases to exist. An overlay can hide it only on the battlefield.
+    internal static void RestoreTokenText(Permanent token)
+    {
+        if (token.ActiveEffects is not { HasRegisteredCopyEffect: true } service) return;
+        foreach (var effect in On(service, token))
+        {
+            if (effect.Copy is not { _ownsTokenBuild: true } intrinsic) continue;
+            intrinsic._tokenLeftBattlefield = true;
+            if (!intrinsic._active)
+                foreach (var ability in intrinsic._abilities) token.AddAbility(ability);
+            return;
+        }
     }
 
     internal void Stamp(Timestamp since)
@@ -58,6 +79,7 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
         {
             if (ability is TriggeredAbility trigger) trigger.CopyEffect = since;
             if (ability is ActivatedAbility activated) activated.CopyEffect = since;
+            if (ability is ConditionalSelfGrant grant) grant.GainedAt = since;
         }
         foreach (var effect in _effects) StampStaticAbility(effect);
     }
@@ -74,7 +96,11 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
     internal void Add(IAbility ability)
     {
         _abilities.Add(ability);
-        Add(AbilityEffects.Copied(target, GrantedAbility.Of(ability, "a copied ability"), false, tracking));
+        // This is itself a static ability in the copy's copiable values. Adding it also
+        // registers its separate layer-six effect, which grants its child conditionally.
+        if (ability is ConditionalSelfGrant)
+            Add(() => target.AddAbility(ability), () => target.RemoveAbility(ability));
+        else Add(AbilityEffects.Copied(target, GrantedAbility.Of(ability, "a copied ability"), false, tracking));
     }
 
     internal static DefinedEffect? Latest(ContinuousEffectsService service, Permanent permanent, bool asEntering = false) =>
@@ -89,11 +115,25 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
         service.RegisteredEffects.OfType<DefinedEffect>()
             .Where(e => e.Layer == Layer.Copy && ReferenceEquals(e.Anchor, permanent));
 
-    internal static void AbandonEntry(Permanent permanent)
+    // An earlier enter-as-copy replacement may already have taken effect before a
+    // one-shot replacement. The copy is the snapshot chosen then (CR 707.2).
+    internal static Action? RestoreEntryOnRetry(Permanent entrant)
+    {
+        if (entrant.ActiveEffects is not { HasRegisteredCopyEffect: true } service) return null;
+        var copies = On(service, entrant).Where(effect => effect.Copy?.AwaitsEntry == true).ToArray();
+        if (copies.Length == 0) return null;
+        return () =>
+        {
+            foreach (var effect in copies)
+                if (!service.RegisteredEffects.Contains(effect)) service.Register(effect);
+        };
+    }
+
+    internal static void AbandonEntry(Permanent permanent, bool keepTokenBuild = false)
     {
         if (permanent.ActiveEffects is not { } service) return;
         using var change = Majik.Core.Primitives.Fx.ChangeTogether(service);
-        foreach (var effect in On(service, permanent).Where(e => e.Copy?.AwaitsEntry == true).ToArray())
+        foreach (var effect in On(service, permanent).Where(e => e.Copy is { AwaitsEntry: true } copy && !(keepTokenBuild && copy._ownsTokenBuild)).ToArray())
             service.Unregister(effect);
     }
 
@@ -127,6 +167,7 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
         // Rule 603.2: a restored trigger must see the next event, even before a characteristic read.
         foreach (var effect in _effects)
             if (DefinedEffects.GrantOf(effect) is not null) service.SyncAbilityGrant(effect);
+        service.SyncSelfAbilityGrants(target);
     }
 
     private void Withdraw(ContinuousEffectsService service)

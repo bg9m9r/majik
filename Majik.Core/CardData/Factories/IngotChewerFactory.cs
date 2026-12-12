@@ -126,7 +126,7 @@ public static class IngotChewerFactory
             $"{CardName}: destroy target artifact",
             async rc => await ResolveDestroyAsync(rc.You(abilitySource), etb, rc).ConfigureAwait(false));
 
-        var etbCondition = new EventTriggerCondition<CardMovedEvent>(
+        var etbCondition = Triggers.AfterZoneChange(
             (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         etb = new TriggeredAbility(

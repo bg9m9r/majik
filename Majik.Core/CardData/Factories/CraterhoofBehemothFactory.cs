@@ -105,7 +105,7 @@ public static class CraterhoofBehemothFactory
         //    creatures you control."
         // Fires on Stack → Battlefield for this card.
         // ----------------------------------------------------------------
-        var condition = new EventTriggerCondition<CardMovedEvent>(
+        var condition = Triggers.AfterZoneChange(
             (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var effect = Effect.WithContext(

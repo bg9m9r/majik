@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards.Types;
+using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
@@ -49,6 +50,9 @@ public partial class Card : ICard
     /// <summary>CR 614.12 — where a choice made as this object enters is
     /// written.</summary>
     internal ChoiceSlots ChoicesToWrite => CurrentObject.Choices ??= new ChoiceSlots();
+
+    internal List<HiddenZoneReveals.Grant>? Reveals => _object?.Reveals;
+    internal List<HiddenZoneReveals.Grant> RevealsToWrite => CurrentObject.Reveals ??= [];
 
     /// <summary>CR 602.5b — how often this object's ability printed as
     /// <paramref name="ability"/> was activated on turn
@@ -379,10 +383,14 @@ public partial class Card : ICard
         }
         // CR 613 — control-scoped lords/anthems ("creatures you control")
         // re-evaluate when control changes; invalidate the shared cache.
-        if (this is Permanent p && p.ActiveEffects is { } effects)
+        if (this is Permanent { ActiveEffects: { } effects } p)
         {
             effects.BumpGeneration();
-            if (!ReferenceEquals(previous, controller)) effects.EndFailedDurations();
+            if (!ReferenceEquals(previous, controller))
+            {
+                effects.SyncSelfAbilityGrants(p);
+                effects.EndFailedDurations();
+            }
         }
     }
 
@@ -448,6 +456,12 @@ public partial class Card : ICard
             Owner = co;
         if (src.Controller is { } c && players.TryGetValue(c, out var cc))
             Controller = cc;   // internal setter — ActiveEffects is null on clones, so no cache bump
+
+        // CR 701.20. A fork has its own grants naming its own seats.
+        if (src.Reveals is { Count: > 0 } grants)
+            lock (grants)
+                foreach (var grant in grants)
+                    if (grant.Live(src)) RevealsToWrite.Add(grant.ForCopy(players));
 
         // CR 406.3 — who may look at a face-down exiled card, as cloned players.
         if (src.Lookers.Length > 0)
@@ -604,8 +618,6 @@ public partial class Card : ICard
         var copiable = asItLeaves?.Copiable ?? (previousZone == ZoneType.Graveyard && value == ZoneType.Exile
             && this is Permanent cardInGraveyard ? Effects.CopyEffects.CopiableValuesOf(cardInGraveyard) : null);
         var body = asItLeaves?.Body ?? default;
-        var granted = asItLeaves?.Granted ?? [];
-        var lost = asItLeaves?.Lost;
         _zone = value;
         // CR 400.7 — an object that changes zones is a new object. This is
         // the one place that ends the old one: every move funnels through
@@ -627,7 +639,7 @@ public partial class Card : ICard
                 var cast = _object?.Cast;
                 var choices = _object?.Choices;
                 BecomeNewObject(previousZone, value);
-                var gone = (this as Permanent)?.OnBecameNewObject(previousZone, value, was, body.Power, body.Toughness, granted, lost);
+                var gone = (this as Permanent)?.OnBecameNewObject(previousZone, value, was, body.Power, body.Toughness);
                 Remember(departed, previousZone, value, gone, cast, choices, copiable);
             }
             // A new object's first zone (a token): it may have been created attached.
@@ -638,6 +650,7 @@ public partial class Card : ICard
                 (this as Permanent)?.NameAgainOnItsHost();
             }
         }
+        if (leaving is { IsToken: true }) Effects.CopyGifts.RestoreTokenText(leaving);
         // CR 400.7 / 120.6 — a permanent that enters the battlefield is a
         // new object with no damage marked on it, including a card set up
         // with damage before its first placement.
@@ -669,6 +682,11 @@ public partial class Card : ICard
 
     internal void NotifyZoneChange(ZoneType from, ZoneType to)
     {
+        if (_selfGrants is { Count: > 0 } && this is Permanent permanent && SelfGrantService(permanent) is { } effects)
+        {
+            foreach (var grant in _selfGrants) effects.UpdateSelfGrant(permanent, grant);
+            effects.SyncSelfAbilityGrants(permanent);
+        }
         _battlefieldRegistrations?.OnZoneChanged(from, to, BattlefieldFaceOrdinal);
         ZoneChanged?.Invoke(from, to);
     }
@@ -2807,8 +2825,13 @@ public partial class Card : ICard
         get
         {
             if (_pendingBehaviour is not null) MaterializeBehaviour();
-            var loss = (this as Permanent)?.CurrentAbilityLoss();
-            return loss is null ? AbilitiesOnUpFace : AbilitiesLeftBy(loss);
+            var permanent = this as Permanent;
+            if (permanent?.ActiveEffects is { } effects) effects.SyncSelfAbilityGrants(permanent);
+            var loss = permanent?.CurrentAbilityLoss();
+            var abilities = loss is null ? AbilitiesOnUpFace : AbilitiesLeftBy(loss);
+            return permanent?.ActiveEffects is { } layers
+                ? layers.ApplySelfGrantedKeywordChanges(permanent, abilities)
+                : abilities;
         }
     }
 
@@ -2832,6 +2855,11 @@ public partial class Card : ICard
 
         if (_pendingBehaviour is not null) MaterializeBehaviour();
         _abilities.Add(ability);
+        if (ability is ConditionalSelfGrant grant && this is Permanent bearer)
+        {
+            (_selfGrants ??= []).Add(grant);
+            SelfGrantService(bearer)?.UpdateSelfGrant(bearer, grant);
+        }
         // CR 613 — the layer pipeline seeds chars.Keywords from this card's
         // KeywordAbility markers, and Layer-6 ability grants attach markers
         // here as a side effect of Compute. Invalidate so the next Compute
@@ -2854,6 +2882,11 @@ public partial class Card : ICard
 
         if (_pendingBehaviour is not null) MaterializeBehaviour();
         var removed = _abilities.Remove(ability);
+        if (removed && ability is ConditionalSelfGrant grant && this is Permanent bearer)
+        {
+            _selfGrants?.Remove(grant);
+            SelfGrantService(bearer)?.UpdateSelfGrant(bearer, grant, removing: true);
+        }
         // CR 613 — see AddAbility: revoking a granted marker must re-seed.
         if (removed && this is Permanent p) p.ActiveEffects?.BumpGeneration();
         return removed;

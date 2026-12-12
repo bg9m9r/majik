@@ -52,7 +52,8 @@ public class TargetSpecGuardTests(ITestOutputHelper output)
         ["Majik.Core/Rules/ActionValidator.cs"] = 1,
         // A slot with no requirement recorded, and the retarget pool shown before
         // the evaluator filters a pick.
-        ["Majik.Core/Spells/Spell.cs"] = 3,
+        ["Majik.Core/Spells/Spell.cs"] = 1,
+        ["Majik.Core/Targeting/TargetChange.cs"] = 1,
         // TargetableOnly (public, for the factory above), the pool read
         // (ResolveLivePool) and the "synthesized" mark on the prompt.
         ["Majik.Core/Targeting/TargetCollection.cs"] = 4,
@@ -69,7 +70,7 @@ public class TargetSpecGuardTests(ITestOutputHelper output)
         "Majik.Core/Abilities/ActivatedAbility.cs",   // CR 608.2b for activated and loyalty abilities
         "Majik.Core/Abilities/ReflexiveTrigger.cs",
         "Majik.Core/Abilities/TargetedLoyalty.cs",
-        "Majik.Core/Services/SpellCopier.cs",         // CR 707.10c new targets for a copy
+        "Majik.Core/Targeting/TargetChange.cs",       // CR 115.7 and 707.10c final target set
         "Majik.Core/Decisions/TargetDecision.cs",     // the judge of a chosen target
     };
 

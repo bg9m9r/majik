@@ -16,6 +16,8 @@ public class ManaAbility : IManaAbility
     private readonly Action<Player>? _additionalCostPayer;
     private readonly bool _tapsAsCost;
 
+    internal bool RequiresAttachment { get; set; }
+
     public object Source { get; }
 
     private readonly Player _controller;
@@ -384,6 +386,10 @@ public class ManaAbility : IManaAbility
         {
             return false;
         }
+        if (CostSacrificesOnlyItsSource && Source is Cards.Permanent sacrifice
+            && !Primitives.SacrificeChoice.CanSacrifice(Controller, sacrifice, new(sacrifice, IsCost: true)))
+            return false;
+
         if (ExtraCost?.Energy > Controller.EnergyCounters)
         {
             return false;
@@ -454,7 +460,10 @@ public class ManaAbility : IManaAbility
         // …). Runs after tapping so the failure mode (no-op for legal
         // activations) matches the rules-engine assumption that
         // CanActivate gated legality up front.
-        _additionalCostPayer?.Invoke(Controller);
+        if (ExtraCost?.Component is { } component)
+            ManaAbilityCosts.PayComponent(component, Controller, ManaSpendContext.ForAbilityCost(Source as Cards.ICard));
+        else
+            _additionalCostPayer?.Invoke(Controller);
 
         // CR 120.3 / 605.3 — "this land deals N damage to you" is damage from
         // the ability's source, dealt through the funnel.

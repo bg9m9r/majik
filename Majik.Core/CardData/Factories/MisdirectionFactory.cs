@@ -91,10 +91,10 @@ public static class MisdirectionFactory
                 var newTarget = targetResolver(raw);
                 return new IEffect[]
                 {
-                    new Effect("Misdirection — change the target of target spell with a single target", () =>
+                    Effect.WithContext("Misdirection — change the target of target spell with a single target", rc =>
                     {
                         if (stack == null) return;
-                        SpellRedirector.RedirectTopSpellSingleTarget(stack, newTarget);
+                        SpellRedirector.RedirectTopSpellSingleTarget(ResolvingGame.Stack(rc, stack) ?? stack, newTarget, rc.Game);
                     }),
                 };
             });

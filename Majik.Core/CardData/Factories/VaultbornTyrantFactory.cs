@@ -49,7 +49,7 @@ public static class VaultbornTyrantFactory
         // power read is the entering creature's effective power at ETB
         // (CR 603.6d look-back state) via Creature.Power.
         // ----------------------------------------------------------------
-        var etbCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var etbCondition = Triggers.AfterZoneChange((e, _) =>
         {
             if (e.ToZone != ZoneType.Battlefield) return false;
             if (!e.Card.HasType(CardType.Creature)) return false;
@@ -88,7 +88,7 @@ public static class VaultbornTyrantFactory
         var diesTrigger = new TriggeredAbility(
             source: card, controller: owner, condition: Triggers.OnDies(card),
             effects: [diesEffect], interveningIfFor: static firing => firing.Source is Permanent { IsToken: false },
-            activeZones: [ZoneType.Battlefield, ZoneType.Graveyard]);
+            activeZones: [ZoneType.Battlefield]);
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);
 

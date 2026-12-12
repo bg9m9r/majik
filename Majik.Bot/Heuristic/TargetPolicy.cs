@@ -112,6 +112,17 @@ public static class TargetPolicy
             .Select(c => (candidate: c, score: Score(c, self, effect, threat)))
             .OrderByDescending(s => s.score)
             .ToList();
+        if (copy.SinglePosition)
+        {
+            var current = copy.CurrentTargets.FirstOrDefault();
+            var retainedScore = current is null ? 0 : Score(current, self, effect, threat);
+            if (effect.UnreadDamage && current is Player && retainedScore > 0) retainedScore = double.MaxValue;
+            if (scored.Count == 0 || scored[0].score <= retainedScore) return Array.Empty<object>();
+            IReadOnlyList<object> replacement = [scored[0].candidate];
+            EmitDecision(ctx, self, request, replacement, scored, sink);
+            return replacement;
+        }
+
         var picks = copy.CurrentTargets.ToList();
         var changed = false;
         foreach (var (candidate, score) in scored)

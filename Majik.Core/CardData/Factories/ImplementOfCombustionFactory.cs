@@ -45,10 +45,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Dies → draw a card</b> — <see cref="TriggeredAbility"/> over
 ///   <see cref="Triggers.OnDies"/> (CR 700.4 / 603.6 — Battlefield →
 ///   Graveyard self-move; <c>OnDies</c> is permanent-agnostic despite the
-///   creature-flavoured name). <c>activeZones = {Battlefield, Graveyard}</c>
-///   so the gate matches whether the engine evaluates the zone just-before
-///   or just-after the move (CR 603.10c last-known-information) — mirrors
-///   Ichor Wellspring / Chromatic Star's LTB wiring. Resolves to
+///   creature-flavoured name). The ability triggers from the battlefield immediately before the move (CR 603.10a). Resolves to
 ///   <see cref="Fx.DrawCards"/>(controller, 1). Empty library is a silent
 ///   no-op (SBAs handle the loss condition).
 ///
@@ -161,9 +158,7 @@ public static class ImplementOfCombustionFactory
         // draw a card. CR 700.4 / 603.6 — Battlefield → Graveyard self-move.
         // Triggers.OnDies is shape-generic over CardMovedEvent
         // (FromZone=Battlefield → ToZone=Graveyard for the source).
-        // activeZones={Battlefield, Graveyard} so the gate matches whether
-        // the engine evaluates pre- or post-move (mirrors Ichor Wellspring's
-        // LTB trigger).
+        // The ability triggers from the battlefield immediately before the move (CR 603.10a).
         // ----------------------------------------------------------------
         var drawEffect = Effect.WithContext(
             "Implement of Combustion: draw a card on LTB battlefield->graveyard",
@@ -174,7 +169,7 @@ public static class ImplementOfCombustionFactory
             controller: owner,
             condition: Triggers.OnDies(impl),
             effects: new IEffect[] { drawEffect },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
 
         impl.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);

@@ -149,7 +149,7 @@ public static class WeaponsManufacturingFactory
         // Active only while Weapons Manufacturing is on the battlefield
         // (CR 603.10c — loses watchers when it leaves play).
         // ----------------------------------------------------------------
-        var etbCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var etbCondition = Triggers.AfterZoneChange((e, _) =>
             e.ToZone == ZoneType.Battlefield
             && e.Card.HasType(CardType.Artifact)
             && !(e.Card is Permanent perm && perm.IsToken)
@@ -236,7 +236,7 @@ public static class WeaponsManufacturingFactory
                 Fx.DealDamageAny(target, MunitionsDamageAmount);
             });
 
-        var ltbCondition = new EventTriggerCondition<CardMovedEvent>(
+        var ltbCondition = Triggers.OnLeavesBattlefield(
             (e, _) => ReferenceEquals(e.Card, abilitySource)
                       && e.FromZone == ZoneType.Battlefield);
 

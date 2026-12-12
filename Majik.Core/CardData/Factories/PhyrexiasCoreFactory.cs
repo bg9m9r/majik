@@ -21,7 +21,7 @@ namespace Majik.Core.CardData.Factories;
 ///   - the {C} mana ability (loaded from JSON, same as Buried Ruin), and
 ///   - an <see cref="ActivatedAbility"/> whose cost list is
 ///     {1} (<see cref="ManaCostCost"/>) + {T} (<see cref="AdditionalCost.Tap"/>)
-///     + sacrifice an artifact (<see cref="SacrificeAnArtifactCost"/>), with a
+///     + sacrifice an artifact (<see cref="SacrificeFilteredCost"/>), with a
 ///     resolve effect that gains the controller 1 life
 ///     (<see cref="Fx.GainLife"/>).
 ///
@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///   before the colon):
 ///     - {1} via <see cref="ManaCostCost"/>,
 ///     - {T} via <see cref="AdditionalCost.Tap"/>, and
-///     - sacrifice an artifact via <see cref="SacrificeAnArtifactCost"/>
+///     - sacrifice an artifact via <see cref="SacrificeFilteredCost"/>
 ///       (CR 701.16 — move an artifact the controller controls to its owner's
 ///       graveyard). The land itself is NOT an artifact, so it is never an
 ///       eligible sacrifice (no <c>excludeSource</c> needed).
@@ -106,7 +106,7 @@ public static class PhyrexiasCoreFactory
             {
                 new ManaCostCost(LifeGainManaCost),
                 AdditionalCost.Tap(land),
-                new SacrificeAnArtifactCost(),
+                SacrificeFilteredCost.Artifact(),
             },
             effects: new IEffect[] { lifeGainEffect }));
 

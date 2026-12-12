@@ -189,7 +189,7 @@ public static class OrcishBowmastersFactory
         // is "the firing player" of an ETB; the controller is the
         // default any-target).
         // ----------------------------------------------------------------
-        var etbCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var etbCondition = Triggers.AfterZoneChange((e, _) =>
         {
             if (!ReferenceEquals(e.Card, abilitySource)) return false;
             if (e.ToZone != ZoneType.Battlefield) return false;

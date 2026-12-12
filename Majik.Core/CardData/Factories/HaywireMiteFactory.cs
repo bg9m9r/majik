@@ -25,8 +25,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - <b>Dies trigger (CR 603.6c / 700.4)</b> — "When this creature dies, you
 ///   gain 2 life." The JSON <c>dies_self</c> trigger variant builds a
-///   <see cref="TriggeredAbility"/> over the Battlefield → Graveyard move with
-///   active zones {Battlefield, Graveyard}; the <c>gain_life_self</c> effect
+///   <see cref="TriggeredAbility"/> over the Battlefield → Graveyard move while the source is on the battlefield; the <c>gain_life_self</c> effect
 ///   gains the controller 2 life on resolution (CR 119.3).
 /// - <b>{G}, Sacrifice this creature: Exile target noncreature artifact or
 ///   noncreature enchantment (CR 602)</b> — now a declarative

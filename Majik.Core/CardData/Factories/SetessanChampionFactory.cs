@@ -97,7 +97,7 @@ public static class SetessanChampionFactory
         // enchantment enters under your control, you may pay 1 life. If
         // you do, draw a card." (CR 702.144, 603.6a, 117.11)
         // ----------------------------------------------------------------
-        var constellationCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var constellationCondition = Triggers.AfterZoneChange((e, _) =>
         {
             if (e.ToZone != ZoneType.Battlefield) return false;
             if (!ReferenceEquals(e.Card.Controller, owner)) return false;

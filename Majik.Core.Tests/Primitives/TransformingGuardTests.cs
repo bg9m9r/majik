@@ -91,8 +91,10 @@ public sealed class TransformingGuardTests
                 if (target.DeclaringType == typeof(FrameBuildContext)
                     && target.Name is nameof(FrameBuildContext.Add) or nameof(FrameBuildContext.Replace)
                         or nameof(FrameBuildContext.WhileOnBattlefield) or nameof(FrameBuildContext.AddPrintedActivation)) continue;
-                // Looking up flying computes layers and can synchronize already-registered grants.
-                // The read cannot install a registration on behalf of the calling frame.
+                // These queries can reconcile the ability objects of an already-registered
+                // layer-six grant. They cannot register a frame's continuous effect.
+                if (target.DeclaringType == typeof(ContinuousEffectsService)
+                    && target.Name == nameof(ContinuousEffectsService.SyncSelfAbilityGrants)) continue;
                 if (target.DeclaringType == typeof(Majik.Core.Combat.CombatAbilities)
                     && target.Name == nameof(Majik.Core.Combat.CombatAbilities.HasFlying)) continue;
                 // A duration compares power within the observer path, which

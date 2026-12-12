@@ -1515,12 +1515,16 @@ public static class OracleActivatedAbilityBinder
             // CR 721.2: a station symbol starts a conditional block, including subsequent paragraphs.
             if (Regex.IsMatch(line, @"^(STATION \d|\d+\+ \|)")) break;
             if (printed.Section.Kind != CardText.SectionKind.None || printed.IsModal || !line.Contains(':')) continue;
-            var frame = useFrames && line.EndsWith(" until end of turn.", StringComparison.Ordinal)
+            var restricted = line.StartsWith(Keywords.BoastAbility.Keyword + " — ", StringComparison.Ordinal)
+                || line.StartsWith(Keywords.SpeedRules.MaxSpeedPrefix, StringComparison.Ordinal);
+            var frame = (useFrames || restricted) && line.EndsWith(" until end of turn.", StringComparison.Ordinal)
                 ? CardText.Grammar.Engine.ReadLine<Majik.Core.Definitions.ActivatedAbilityDef>(line, entity, out _)
                 : null;
             // Restricted timing, additional costs and calculated X may use the older self-pump reading.
-            var ability = frame?.Bind(permanent, controller, line) ?? TryBuildSelfPump(line, entity.Name, permanent, controller);
-            if (ability is not null) permanent.AddAbility(ability);
+            var ability = frame?.Bind(permanent, controller, line)
+                ?? (restricted ? null : TryBuildSelfPump(line, entity.Name, permanent, controller));
+            if (ability is not null)
+                permanent.AddAbility(frame?.MaxSpeed == true ? Keywords.SpeedRules.Grant(ability, line) : ability);
         }
     }
 
@@ -1616,7 +1620,7 @@ public static class OracleActivatedAbilityBinder
             "your life total" => Definitions.PumpSelfX.YourLife,
             "the number of cards in your hand" => Definitions.PumpSelfX.CardsInYourHand,
             "the number of creature cards in your graveyard" => Definitions.PumpSelfX.CreatureCardsInYourGraveyard,
-            "the sacrificed creature's power" when costs.OfType<IRecordsSacrifice>().Any() =>
+            "the sacrificed creature's power" when costs.OfType<SacrificeFilteredCost>().Any() =>
                 Definitions.PumpSelfX.SacrificedCreaturesPower,
             _ => null,
         };

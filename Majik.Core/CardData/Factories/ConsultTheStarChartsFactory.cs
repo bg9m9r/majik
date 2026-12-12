@@ -140,12 +140,7 @@ public static class ConsultTheStarChartsFactory
                 var taken = await SelectForHandAsync(caster, peeked, take, ctx).ConfigureAwait(false);
 
                 // Move each chosen card Library → Hand.
-                foreach (var pick in taken)
-                {
-                    caster.Zones.Library.RemoveCard(pick);
-                    caster.Zones.Hand.AddCard(pick);
-                    pick.SetZone(ZoneType.Hand);
-                }
+                Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(taken, Majik.Core.Zones.ZoneType.Hand);
 
                 // Put the REST on the bottom of the library "in a random
                 // order". The order is hidden information — v1 bottoms them in

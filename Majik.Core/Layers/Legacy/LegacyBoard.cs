@@ -432,6 +432,7 @@ internal static class LegacyBoard
                     : permanent.Counters.All.Where(c => c.Value > 0)
                         .Select(c => new CounterOnObject(c.Key, c.Value, permanent.Counters.Since(c.Key))).ToImmutableArray(),
                 AttachedTo = onBattlefield && Entry is null ? permanent!.AttachedTo?.Ref : null,
+                ChosenCreatureType = CreatureTypes.ChosenSubtypeFor(Card),
                 Tapped = Entry?.EntersTapped ?? (onBattlefield && permanent!.IsTapped),
                 IsToken = permanent is { IsToken: true },
                 Attacking = attacking,

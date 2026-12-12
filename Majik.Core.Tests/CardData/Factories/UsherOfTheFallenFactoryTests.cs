@@ -15,7 +15,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 
 /// <summary>
 /// Tests for Usher of the Fallen (Kaldheim, {W}, 2/1 Spirit Warrior) — the
-/// Boast-keyword (CR 702.135) cluster card this deferral unblocks. Verifies the
+/// Boast-keyword (CR 702.142) cluster card this deferral unblocks. Verifies the
 /// printed shape, the Boast activated ability and the white Human Warrior token.
 /// The "attacked this turn / only once each turn" gate and Birgi's "boast twice"
 /// are proved in games (OnceEachTurnCardsInAGameTests).
@@ -50,13 +50,13 @@ public class UsherOfTheFallenFactoryTests
     }
 
     [Fact]
-    public void Usher_CarriesBoastKeyword_AndActivatedAbilityWithCost()
+    public void Usher_ActivationCarriesBoastIdentityAndManaCost()
     {
         var u = UsherOfTheFallenFactory.Create(_alice);
 
-        u.Abilities.OfType<KeywordAbility>().Select(k => k.Keyword)
-            .Should().Contain("Boast");
-        BoastOf(u).Costs.Should().ContainSingle().Which.Should().BeOfType<ManaCostCost>();
+        var boast = BoastOf(u);
+        boast.IsBoast.Should().BeTrue();
+        boast.Costs.Should().ContainSingle().Which.Should().BeOfType<ManaCostCost>();
     }
 
     [Fact]

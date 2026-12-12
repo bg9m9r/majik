@@ -16,10 +16,8 @@ namespace Majik.Core.Tests.Zones;
 
 /// <summary>
 /// #5344, #5315 — the abilities of cards that moved in one simultaneous event
-/// look back at the game before it (CR 603.10a) for a permanent leaving the
-/// battlefield and for a sacrifice, and judge every other move after it
-/// (CR 603.6a; the other kinds of look-back are #5364's). And a sacrifice
-/// announces itself whoever makes it (CR 701.21a).
+/// read the game state named by their condition (CR 603.6a, 603.10a).
+/// A sacrifice announces itself whoever makes it (CR 701.21a).
 /// </summary>
 public sealed class ZoneServiceLookBackTests
 {
@@ -29,12 +27,12 @@ public sealed class ZoneServiceLookBackTests
 
     /// <summary>A watcher (on the battlefield unless told): it triggers on a move that matches
     /// <paramref name="watches"/>.</summary>
-    private TriggeredAbility Watcher(Card source, Func<CardMovedEvent, bool> watches, ZoneType activeIn = ZoneType.Battlefield)
+    private TriggeredAbility Watcher(Card source, ITriggerCondition watches, ZoneType activeIn = ZoneType.Battlefield)
     {
         var ability = new TriggeredAbility(
             source: source,
             controller: Alice,
-            condition: new EventTriggerCondition<CardMovedEvent>((e, _) => watches(e)),
+            condition: watches,
             effects: new IEffect[] { new Effect("watch", () => { }) },
             activeZones: new[] { activeIn });
         source.AddAbility(ability);
@@ -51,7 +49,7 @@ public sealed class ZoneServiceLookBackTests
         // left the battlefield with it did not see it (CR 603.6a).
         var watcher = _game.Place(Alice, "Grizzly Bears", ZoneType.Battlefield);
         var exiled = _game.Place(Alice, "Memnite", ZoneType.Exile);
-        Watcher(watcher, e => e.FromZone == ZoneType.Exile && e.ToZone == ZoneType.Graveyard);
+        Watcher(watcher, Triggers.OnPutIntoGraveyardFromAnywhere((e, _) => e.FromZone == ZoneType.Exile));
 
         using (_game.Services.Zones.Simultaneously())
         {
@@ -71,8 +69,8 @@ public sealed class ZoneServiceLookBackTests
         var leaver = _game.Place(Alice, "Memnite", ZoneType.Graveyard);
         var stayer = _game.Place(Alice, "Ornithopter", ZoneType.Graveyard);
         var entering = _game.Place(Alice, "Grizzly Bears", ZoneType.Graveyard);
-        Func<CardMovedEvent, bool> entersFromAGraveyard = e =>
-            e.FromZone == ZoneType.Graveyard && e.ToZone == ZoneType.Battlefield && ReferenceEquals(e.Card, entering);
+        var entersFromAGraveyard = Triggers.AfterZoneChange((e, _) =>
+            e.FromZone == ZoneType.Graveyard && e.ToZone == ZoneType.Battlefield && ReferenceEquals(e.Card, entering));
         var leaverSees = Watcher(leaver, entersFromAGraveyard, ZoneType.Graveyard);
         var stayerSees = Watcher(stayer, entersFromAGraveyard, ZoneType.Graveyard);
         var fired = new List<ITriggeredAbility>();
@@ -87,6 +85,86 @@ public sealed class ZoneServiceLookBackTests
         Pending.Should().Be(1, "only the card still in the graveyard sees the entry");
         fired.Should().ContainSingle().Which.Should().BeSameAs(stayerSees);
         fired.Should().NotContain(leaverSees);
+    }
+
+    [Fact]
+    public async Task InsidiousRootsSeesACardLeaveTheGraveyardInTheSameEventAndAnEntersWatcherDoesNot()
+    {
+        var leaving = (Permanent)_game.Place(Alice, "Insidious Roots", ZoneType.Battlefield);
+        leaving.ChangeController(_game.Bob);
+        var entering = _game.Place(_game.Bob, "Memnite", ZoneType.Graveyard);
+        Watcher(leaving, Triggers.OnAnyCreatureEntersBattlefield());
+        var firings = _game.Record<TriggeredAbilityTriggeredEvent>();
+
+        using (_game.Services.Zones.Simultaneously())
+        {
+            _game.Services.Zones.MoveCardTo(leaving, ZoneType.Graveyard);
+            _game.Services.Zones.MoveCardTo(entering, ZoneType.Battlefield);
+        }
+
+        var fired = (TriggeredAbility)firings.Should().ContainSingle().Subject.Ability;
+        fired.Source.Should().BeSameAs(leaving);
+        fired.Condition.ZoneTiming.Should().Be(ZoneTriggerTiming.LookBack);
+        fired.Controller.Should().BeSameAs(_game.Bob);
+        await fired.ResolveAsync(null, _game.Context(_game.Bob));
+        _game.Bob.Zones.Battlefield.GetCards().Should().ContainSingle(c => c.Name == "Plant");
+        Alice.Zones.Battlefield.GetCards().Should().NotContain(c => c.Name == "Plant");
+    }
+
+    [Theory]
+    [InlineData(ZoneType.Command, ZoneType.Hand, 1)]
+    [InlineData(ZoneType.Command, ZoneType.Library, 1)]
+    [InlineData(ZoneType.Hand, ZoneType.Library, 0)]
+    public void AVisibleObjectEnteringAHiddenZone_IsSeenByTheWatcherThatLeft(
+        ZoneType from, ZoneType to, int expected)
+    {
+        var watcher = _game.Place(Alice, "Grizzly Bears", ZoneType.Battlefield);
+        var moving = _game.Place(Alice, "Memnite", from);
+        Watcher(watcher, Triggers.OnVisibleObjectPutIntoHandOrLibrary((e, _) => ReferenceEquals(e.Card, moving)));
+
+        using (_game.Services.Zones.Simultaneously())
+        {
+            _game.Services.Zones.MoveCardTo(watcher, ZoneType.Exile);
+            _game.Services.Zones.MoveCardTo(moving, to);
+        }
+
+        Pending.Should().Be(expected);
+        moving.Zone.Should().Be(to);
+    }
+
+    [Theory]
+    [InlineData(ZoneType.Battlefield)]
+    [InlineData(ZoneType.Library)]
+    [InlineData(ZoneType.Hand)]
+    public async Task PlanarVoidExilesAnotherCardThatArrivedInAGraveyard(ZoneType from)
+    {
+        // Planar Void is used here as a fixture for the shared watcher wording.
+        var planarVoid = _game.Place(Alice, "Planar Void", ZoneType.Battlefield);
+        var other = _game.Place(_game.Bob, "Memnite", from);
+        var ability = new TriggeredAbility(
+            source: planarVoid,
+            controller: Alice,
+            condition: Triggers.OnPutIntoGraveyardFromAnywhere((e, a) =>
+            {
+                if (ReferenceEquals(e.ArrivedCard, a.Source) || e.ArrivedCard is not Card arrived
+                    || arrived is Permanent { IsToken: true }) return false;
+                ((TriggeredAbility)a).SetTriggeringObject(arrived, arrived.Ref);
+                return true;
+            }),
+            effects: [Effect.WithContext("Exile that card", ctx =>
+            {
+                if (ctx.TriggeringCardIsStillThatCard(other, ZoneType.Graveyard))
+                    _game.Services.Zones.MoveCardTo(other, ZoneType.Exile);
+            })]);
+        planarVoid.AddAbility(ability);
+        _game.Services.Triggers.RegisterTriggeredAbility(ability);
+        var firings = _game.Record<TriggeredAbilityTriggeredEvent>();
+
+        _game.Services.Zones.MoveCardTo(other, ZoneType.Graveyard);
+
+        firings.Should().ContainSingle().Which.Ability.Should().BeSameAs(ability);
+        await ability.ResolveAsync(null, _game.Context());
+        other.Zone.Should().Be(ZoneType.Exile);
     }
 
     // -----------------------------------------------------------------------
@@ -152,7 +230,7 @@ public sealed class ZoneServiceLookBackTests
         var ability = new TriggeredAbility(
             source: watcher,
             controller: Alice,
-            condition: new EventTriggerCondition<PermanentSacrificedEvent>((e, _) => ReferenceEquals(e.SacrificedCard, wrapper)),
+            condition: Triggers.OnSacrifice((e, _) => ReferenceEquals(e.SacrificedCard, wrapper)),
             effects: new IEffect[] { new Effect("watch", () => { }) },
             activeZones: new[] { ZoneType.Battlefield });
         watcher.AddAbility(ability);

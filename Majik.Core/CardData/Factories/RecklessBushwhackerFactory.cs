@@ -124,7 +124,7 @@ public static class RecklessBushwhackerFactory
         // by SpellCastFlow so the flag is live on the card by the time
         // the ETB trigger evaluates).
         // ----------------------------------------------------------------
-        var condition = new EventTriggerCondition<CardMovedEvent>(
+        var condition = Triggers.AfterZoneChange(
             (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var effect = Effect.WithContext(

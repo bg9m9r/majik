@@ -168,25 +168,8 @@ public static class RestInPeaceFactory
     {
         if (players == null) return;
 
-        foreach (var player in ApnapOrdering.PlayersThisTurn(players))
-        {
-            if (player == null) continue;
-            // Snapshot to a list — moving cards mutates the underlying
-            // collection while we iterate.
-            var graveyardCards = player.Zones.Graveyard.GetCards().ToList();
-            foreach (var graveCard in graveyardCards)
-            {
-                if (zoneService != null)
-                {
-                    zoneService.MoveCard(graveCard, ZoneType.Graveyard, ZoneType.Exile);
-                }
-                else
-                {
-                    player.Zones.Graveyard.RemoveCard(graveCard);
-                    player.Zones.Exile.AddCard(graveCard);
-                    graveCard.SetZone(ZoneType.Exile);
-                }
-            }
-        }
+        var cards = ApnapOrdering.PlayersThisTurn(players)
+            .SelectMany(player => player.Zones.Graveyard.GetCards());
+        Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(cards, ZoneType.Exile, zoneService);
     }
 }

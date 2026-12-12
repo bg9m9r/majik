@@ -71,6 +71,26 @@ public partial class FactorySpellsInAGameTests
         t.Bob.LifeTotal.Should().Be(18, "the copy and the original each still deal 1 damage to Bob");
     }
 
+    [Theory]
+    [InlineData("none", 18)]
+    [InlineData("Grizzly Bears", 17)]
+    public async Task Reverberate_ArcTrailChecksTheFinalTargetSet(string secondChoice, int life)
+    {
+        var alice = new Seat { Hand = ["Arc Trail", "Reverberate"], Lands = Lands(CardSubtype.Mountain, 4) };
+        var bob = new Seat { Battlefield = ["Grizzly Bears"] };
+        var t = Build(alice, bob);
+        var arc = t.Find(t.Alice, "Arc Trail", ZoneType.Hand)!;
+        var hits = DamageTo(t);
+
+        await Play(t, alice, bob, 1, 0,
+            new Step(true, "Arc Trail", () => true) { Targets = ["Grizzly Bears", "Bob"] },
+            new Step(true, "Reverberate", () => arc.Zone == ZoneType.Stack)
+                { Targets = ["Arc Trail", "Bob", secondChoice] });
+
+        t.Bob.LifeTotal.Should().Be(life);
+        hits.Should().Contain("Grizzly Bears");
+    }
+
     // Storm's copies (CR 702.40a) are proved in Majik.Core.Tests
     // SpellCopyEffectsTests: in a real game storm counts no spells yet (#3593).
 }

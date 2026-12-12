@@ -41,35 +41,22 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
     internal static ISacrificeChoiceCost? SacrificeOf(IManaAbility ability) =>
         (BaseAbility(ability) as ManaAbility)?.SacrificeChoiceCost ?? ability.ExtraCost?.Component as ISacrificeChoiceCost;
 
-    internal static (IReadOnlyList<ICard> Eligible, int Count, string Text, BotIntent Intent)? CardChoiceOf(
-        IManaAbility ability, Player payer)
+    internal static ObjectPayment.Part? CardChoiceOf(IManaAbility ability, Player payer)
     {
-        if (SacrificeOf(ability) is { } sacrifice)
-            return (sacrifice.EligiblePermanents(payer), sacrifice.SacrificeCount,
-                (sacrifice as ICost)?.Description ?? "add mana", BotIntent.Sacrifice);
-        return ability.ExtraCost?.Component switch
-        {
-            IChooseCardToDiscardCost discard => (discard.EligibleDiscards(payer), 1, discard.Description, BotIntent.DiscardCost),
-            IChooseCardsCost cards => (cards.EligibleCards(payer), cards.CardCount, cards.Description, cards.ChoiceIntent),
-            _ => null,
-        };
+        var component = SacrificeOf(ability) ?? (object?)ability.ExtraCost?.Component;
+        CostWithSource.Bind(component, ability.Source as ICard);
+        if (component is IObjectSelectionCost selected) selected.Selection.Bind(payer, ability.Source as ICard);
+        return ObjectPayment.Describe(component, payer);
     }
 
     internal static void ApplyChoice(IManaAbility ability, IReadOnlyList<ICard>? objects)
     {
-        switch (ability.ExtraCost?.Component)
+        if (ability.ExtraCost?.Component is ITapChoiceCost tap)
         {
-            case ITapChoiceCost tap:
-                tap.ChooseTapped(objects?.Cast<Permanent>().ToList());
-                return;
-            case IChooseCardToDiscardCost discard:
-                discard.Target = objects?.Single();
-                return;
-            case IChooseCardsCost cards:
-                cards.ChooseCards(objects);
-                return;
+            tap.ChooseTapped(objects?.Cast<Permanent>().ToList());
+            return;
         }
-        SacrificeOf(ability)?.ChoosePermanents(objects?.Cast<Permanent>().ToList() ?? []);
+        CardChoiceOf(ability, ability.Controller)?.Choose(objects);
     }
 
     internal static bool IsOpaque(IManaAbility ability) =>
@@ -108,31 +95,18 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
 
     public bool CanFinish(ManaSpendContext? spend, int reservedLife = 0, bool keepLastLife = false)
     {
+        if (spend?.ReusesFixedObject == true) return false;
         var life = reservedLife + (spend?.ReservedLife ?? 0);
         if (!CanPayLife(life, keepLastLife && life > 0)) return false;
-        if (spend?.Sacrifices is not { Count: > 0 } costs) return true;
-        var used = new HashSet<ICard>(Unavailable);
-        used.UnionWith(ReservedByOpaqueCost);
-        return Reserve(0);
-
-        bool Reserve(int index)
-        {
-            if (index == costs.Count) return true;
-            var current = costs[index];
-            var eligible = current.EligiblePermanents(Payer).Where(p => !used.Contains(p) && !Reserved(spend?.Taken, p));
-            foreach (var choices in Select(eligible, current.SacrificeCount, null, null))
-            {
-                used.UnionWith(choices);
-                if (Reserve(index + 1)) return true;
-                used.ExceptWith(choices);
-            }
-            return false;
-        }
+        return spend?.ObjectCosts is not { Count: > 0 } costs || ObjectPayment.CanFinish(Payer, costs,
+            card => IsUnavailable(card) || Reserved(spend?.Taken, card),
+            card => IsUnavailable(card) || Tapped.Contains(card) || Reserved(spend?.Tapped, card), spend.Value.ObjectNominations);
     }
 
     public IEnumerable<(IManaAbility Step, ManaPaymentState After)> Advance(IManaAbility ability,
         ManaSpendContext? spend, IReadOnlyList<ManaUnit>? mana = null, IReadOnlyList<ICard>? objects = null,
-        bool keepLastLife = false, int reservedLife = 0, Func<ICard, object>? equivalent = null, int demand = 1)
+        bool keepLastLife = false, int reservedLife = 0, Func<ICard, object>? equivalent = null, int demand = 1,
+        IReadOnlyList<ICard>? objectPrefix = null)
     {
         if (ability.Source is not ICard source || IsUnavailable(source)) yield break;
         var price = ability.ExtraCost;
@@ -188,7 +162,7 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
             ? ProjectedManaAbility.WithProduction(ability, output.In(this), spend, demand)
                 .SelectMany(projected => Payment.ActivateFrom(Pool, projected, mana))
             : Payment.ActivateFrom(Pool, ability, mana);
-        foreach (var (selected, tap) in next.Choices(ability, spend, objects, equivalent))
+        foreach (var (selected, tap) in next.Choices(ability, spend, objects, equivalent, objectPrefix))
         {
             foreach (var (step, pool) in production)
             {
@@ -208,31 +182,29 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
     }
 
     private IEnumerable<(IReadOnlyList<ICard> Selected, bool Tap)> Choices(IManaAbility ability,
-        ManaSpendContext? spend, IReadOnlyList<ICard>? named, Func<ICard, object>? equivalent)
+        ManaSpendContext? spend, IReadOnlyList<ICard>? named, Func<ICard, object>? equivalent, IReadOnlyList<ICard>? prefix)
     {
-        var component = ability.ExtraCost?.Component;
         if (CardChoiceOf(ability, Payer) is { } choice)
         {
-            foreach (var group in Select(choice.Eligible.Where(c => CanTake(c, spend)), choice.Count, named, equivalent))
-                yield return (group, false);
-        }
-        else if (component is ITapChoiceCost tap)
-        {
-            var eligible = tap.EligibleToTap(Payer)
-                .Where(p => !IsUnavailable(p) && !Tapped.Contains(p) && !Reserved(spend?.Tapped, p) && !Reserved(spend?.Attacking, p))
-                .ToList();
-            if (tap.Requirement.TotalPower != null)
+            bool tap = choice.Cost is ITapChoiceCost;
+            var eligible = choice.Eligible.Where(card => tap
+                ? !IsUnavailable(card) && !Tapped.Contains(card) && !Reserved(spend?.Tapped, card) && !Reserved(spend?.Attacking, card)
+                : CanTake(card, spend)).ToArray();
+            prefix ??= [];
+            if (prefix.Distinct().Count() != prefix.Count || !prefix.All(eligible.Contains)) yield break;
+            if (named is not null)
             {
-                var chosen = named == null ? tap.Requirement.Fewest(eligible) : named.OfType<Permanent>().ToList();
-                if (chosen != null && (named == null || chosen.Count == named.Count)
-                    && chosen.All(eligible.Contains) && tap.Requirement.Refusal(chosen) is null)
-                    yield return (chosen, true);
+                if (choice.Allows(Payer, named) && named.Distinct().Count() == named.Count && named.All(eligible.Contains))
+                    yield return (named, tap);
+                yield break;
             }
-            else
-            {
-                foreach (var group in Select(eligible, tap.Requirement.Count, named, equivalent))
-                    yield return (group, true);
-            }
+
+            var selection = choice.GroupSelection;
+            var groups = selection is { HasGroupConditions: true }
+                ? selection.Groups(Payer, eligible.Cast<Card>().ToArray(), prefix.Cast<Card>().ToArray())
+                : Select(eligible.Where(card => !prefix.Contains(card)), choice.Count - prefix.Count, null, equivalent)
+                    .Select(rest => (IReadOnlyList<ICard>)[.. prefix, .. rest]);
+            foreach (var group in groups) yield return (group, tap);
         }
         else if (named is null or { Count: 0 }) yield return ([], false);
     }
@@ -247,6 +219,7 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
         IReadOnlyList<ICard>? named, Func<ICard, object>? equivalent)
     {
         var eligible = cards.ToArray();
+        if (count < 0 || count > eligible.Length) yield break;
         if (named != null)
         {
             if (named.Count == count && named.Distinct(ReferenceEqualityComparer.Instance).Count() == count

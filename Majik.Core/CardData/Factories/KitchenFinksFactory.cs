@@ -76,7 +76,7 @@ public static class KitchenFinksFactory
         // zone-move does NOT republish CardMovedEvent, so this trigger
         // does not auto-fire on the in-effect return).
         // ----------------------------------------------------------------
-        var etbCondition = new EventTriggerCondition<CardMovedEvent>(
+        var etbCondition = Triggers.AfterZoneChange(
             (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(

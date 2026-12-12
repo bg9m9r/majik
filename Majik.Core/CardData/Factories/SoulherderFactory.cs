@@ -145,7 +145,7 @@ public static class SoulherderFactory
         var exileTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
+            condition: Triggers.OnLeavesBattlefield((e, _) =>
                 e.FromZone == ZoneType.Battlefield
                 && e.ToZone == ZoneType.Exile
                 && e.LkiHasType(CardType.Creature)),

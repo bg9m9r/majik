@@ -46,10 +46,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Services.ZoneService"/> places the counter on landing and
 ///   Hardened Scales / Doubling Season can rewrite the amount (CR 614).
 /// - <b>Dies trigger (CR 603.6c / CR 700.4)</b> — when Star Pupil dies, move all
-///   of its counters onto one target creature you control. The dies condition +
-///   activeZones posture mirrors Servant of the Scale (Battlefield + Graveyard so
-///   the trigger still matches after the ZoneService stamps the card into the
-///   graveyard, CR 603.6d "looks back"). The counters are read off the dying
+///   of its counters onto one target creature you control. The ability triggers from the battlefield immediately before the move (CR 603.10a). The counters are read off the dying
 ///   card's <see cref="Card.Counters"/> bag at resolution time
 ///   (last-known-information, CR 608.2g — the counters persist on the card object
 ///   until the next cleanup step per CR 514.2). Each counter type is placed on
@@ -164,9 +161,8 @@ public static class StarPupilFactory
             condition: Triggers.OnDies(card),
             effects: new IEffect[] { diesEffect },
             interveningIf: null,
-            // ActiveZones = {Battlefield, Graveyard} — Servant / Quirion posture
-            // so the trigger still matches after the ZoneService stamp.
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard },
+            // The ability triggers from the battlefield immediately before the move (CR 603.10a).
+            activeZones: [ZoneType.Battlefield],
             targetRequests: new[]
             {
                 TargetRequest.For(TargetSpec.Target("target creature you control"), BotIntent.Buff, bringsItsPool: true),

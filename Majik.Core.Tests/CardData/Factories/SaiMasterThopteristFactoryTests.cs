@@ -24,7 +24,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///   - Artifact-cast trigger fires on the controller's artifact spells
 ///     (creates a 1/1 colourless Thopter token with Flying + Artifact),
 ///     and ignores noncreature non-artifact spells / opponent casts.
-///   - {2}, Sacrifice two artifacts: Draw a card — cost shape +
+///   - {1}{U}, Sacrifice two artifacts: Draw a card — cost shape +
 ///     resolution.
 /// </summary>
 [Trait("Color", "U")]
@@ -85,7 +85,7 @@ public class SaiMasterThopteristFactoryTests
         sai.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1,
             "the artifact-cast → Thopter trigger");
         sai.Abilities.OfType<ActivatedAbility>().Should().HaveCount(1,
-            "the {2}, Sacrifice two artifacts: Draw a card activation");
+            "the {1}{U}, Sacrifice two artifacts: Draw a card activation");
     }
 
     [Fact]
@@ -94,11 +94,11 @@ public class SaiMasterThopteristFactoryTests
         var sai = SaiMasterThopteristFactory.Create(_alice);
         var activated = sai.Abilities.OfType<ActivatedAbility>().Single();
 
-        // {2} mana cost
-        activated.Costs.OfType<ManaCostCost>().Should().HaveCount(1);
+        activated.Costs.OfType<ManaCostCost>().Should().ContainSingle()
+            .Which.Cost.ToBraceString().Should().Be("{1}{U}");
 
         // Sacrifice two artifacts
-        var sac = activated.Costs.OfType<SacrificeTwoArtifactsCost>().Single();
+        var sac = activated.Costs.OfType<SacrificeFilteredCost>().Single();
         sac.Description.Should().Contain("two artifacts");
     }
 
@@ -208,7 +208,7 @@ public class SaiMasterThopteristFactoryTests
         alice.Zones.Battlefield.AddCard(a1);
         alice.Zones.Battlefield.AddCard(a2);
 
-        var cost = new SacrificeTwoArtifactsCost();
+        var cost = SacrificeFilteredCost.TwoArtifacts();
         cost.CanPay(alice).Should().BeTrue();
 
         cost.Pay(alice);
@@ -229,7 +229,7 @@ public class SaiMasterThopteristFactoryTests
         a1.SetZone(ZoneType.Battlefield);
         alice.Zones.Battlefield.AddCard(a1);
 
-        var cost = new SacrificeTwoArtifactsCost();
+        var cost = SacrificeFilteredCost.TwoArtifacts();
         cost.CanPay(alice).Should().BeFalse(
             "CR 117.3 — costs must be paid in full; one artifact is not enough");
     }
@@ -250,7 +250,7 @@ public class SaiMasterThopteristFactoryTests
         game.Place(alice, "Sol Ring");
 
         var sac = sai.Abilities.OfType<ActivatedAbility>().Single()
-            .Costs.OfType<SacrificeTwoArtifactsCost>().Single();
+            .Costs.OfType<SacrificeFilteredCost>().Single();
         sac.Pay(alice);
 
         seen.Should().HaveCount(2);

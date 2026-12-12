@@ -153,7 +153,7 @@ public class ArcboundRavagerTests
         var ravager = (Creature)_game.Game.CreateCard(_alice, "Arcbound Ravager");
 
         var activated = ravager.Abilities.OfType<ActivatedAbility>().Single();
-        activated.Costs.Should().ContainSingle(c => c is SacrificeAnArtifactCost,
+        activated.Costs.Should().ContainSingle(c => c is SacrificeFilteredCost,
             "the only printed cost on the activated ability is 'sacrifice an artifact'");
     }
 
@@ -169,7 +169,7 @@ public class ArcboundRavagerTests
         PutOnBattlefield(_alice, spare);
 
         var activated = ravager.Abilities.OfType<ActivatedAbility>().Single();
-        var sacCost = activated.Costs.OfType<SacrificeAnArtifactCost>().Single();
+        var sacCost = activated.Costs.OfType<SacrificeFilteredCost>().Single();
 
         sacCost.CanPay(_alice).Should().BeTrue(
             "Alice controls two artifacts — the cost can be paid");
@@ -192,7 +192,7 @@ public class ArcboundRavagerTests
         ArcboundRavagerFactory.MarkEntersWithCounter(ravager);
 
         var activated = ravager.Abilities.OfType<ActivatedAbility>().Single();
-        var sacCost = activated.Costs.OfType<SacrificeAnArtifactCost>().Single();
+        var sacCost = activated.Costs.OfType<SacrificeFilteredCost>().Single();
 
         // Pay (sacrifice the spare) then resolve the effect.
         sacCost.Pay(_alice);
@@ -286,7 +286,7 @@ public class ArcboundRavagerTests
     }
 
     [Fact]
-    public void ModularDeathTrigger_ActiveZones_IncludeBattlefieldAndGraveyard()
+    public void ModularDeathTrigger_FunctionsOnTheBattlefield()
     {
         // The trigger source is Arcbound Ravager itself, and its zone at
         // resolution time is Graveyard (it just died). The active-zones
@@ -296,6 +296,6 @@ public class ArcboundRavagerTests
         var modular = ravager.Abilities.OfType<TriggeredAbility>().Single();
 
         modular.ActiveZones.Should().Contain(ZoneType.Battlefield);
-        modular.ActiveZones.Should().Contain(ZoneType.Graveyard);
+        modular.ActiveZones.Should().NotContain(ZoneType.Graveyard);
     }
 }

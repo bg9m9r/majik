@@ -90,16 +90,9 @@ public static class WheelOfFortuneFactory
                 // graveyard. Snapshot the hand list first so the iteration
                 // is not disturbed by RemoveCard mutations.
                 // ----------------------------------------------------------
-                foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
-                {
-                    var hand = pl.Zones.Hand.GetCards().ToList();
-                    foreach (var c in hand)
-                    {
-                        pl.Zones.Hand.RemoveCard(c);
-                        pl.Zones.Graveyard.AddCard(c);
-                        c.SetZone(ZoneType.Graveyard);
-                    }
-                }
+                var cards = ApnapOrdering.PlayersThisTurn(allPlayers)
+                    .SelectMany(player => player.Zones.Hand.GetCards());
+                Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(cards, ZoneType.Graveyard);
 
                 // ----------------------------------------------------------
                 // CR 121.1 — "...then draws seven cards." All discards

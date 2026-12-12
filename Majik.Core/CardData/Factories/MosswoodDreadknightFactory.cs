@@ -35,11 +35,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="AmpedRaptorFactory"/>.
 /// - <b>Dies trigger (CR 603.6c / CR 700.4)</b> — Battlefield → Graveyard
 ///   <see cref="CardMovedEvent"/> filtered to this card via
-///   <see cref="Abilities.Triggers.OnDies"/>. Active zones =
-///   {Battlefield, Graveyard} so the trigger still matches once the card
-///   has been moved to the graveyard by <see cref="ZoneService"/> prior
-///   to the <see cref="CardMovedEvent"/> publish (Wurmcoil Engine /
-///   Matter Reshaper posture; CR 603.6d "looks back").
+///   <see cref="Abilities.Triggers.OnDies"/>. The ability triggers from the battlefield immediately before the move (CR 603.10a).
 /// - On resolution: route the dying card from its current graveyard back
 ///   to its <see cref="Card.Owner"/>'s hand via
 ///   <see cref="ZoneService.MoveCard"/> when supplied (so a downstream
@@ -154,10 +150,7 @@ public static class MosswoodDreadknightFactory
         // Dies trigger — CR 603.6c / CR 700.4.
         //   "When this creature dies, return it to its owner's hand."
         //
-        // ActiveZones = {Battlefield, Graveyard} — the trigger's
-        // zone-guard must still match after ZoneService has stamped the
-        // card's Zone = Graveyard before publishing the CardMovedEvent
-        // (Wurmcoil / Matter Reshaper posture).
+        // The ability triggers from the battlefield immediately before the move (CR 603.10a).
         //
         // CR 400.7 — "owner". The return target is card.Owner's hand, not
         // the dying controller's hand, so a Threaten-stolen Dreadknight
@@ -181,7 +174,7 @@ public static class MosswoodDreadknightFactory
             controller: owner,
             condition: Triggers.OnDies(card),
             effects: new IEffect[] { diesEffect },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
 
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);

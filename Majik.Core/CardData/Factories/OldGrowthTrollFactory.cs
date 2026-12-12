@@ -130,10 +130,7 @@ public static class OldGrowthTrollFactory
         // return it to the battlefield as an Aura enchantment with enchant
         // Forest you control."
         //
-        // ActiveZones = {Battlefield, Graveyard} — ZoneService stamps
-        // card.Zone = Graveyard BEFORE publishing the CardMovedEvent, so the
-        // trigger must stay observable in both zones (Rancor / Doomed
-        // Traveler / Wurmcoil posture).
+        // The ability triggers from the battlefield immediately before the move (CR 603.10a).
         // ----------------------------------------------------------------
         var diesEffect = Effect.WithContext(
             $"{CardName}: return to the battlefield as an Aura enchanting a Forest you control",
@@ -162,7 +159,7 @@ public static class OldGrowthTrollFactory
             controller: owner,
             condition: Triggers.OnDies(card),
             effects: new IEffect[] { diesEffect },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
 
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);

@@ -188,7 +188,7 @@ public static class GarruksUprisingFactory
         // whose live power (CR 208.3) is >= 4. No self-exclusion is needed —
         // Garruk's Uprising is an Enchantment, never a power-4 creature.
         // ----------------------------------------------------------------
-        var power4EntersCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var power4EntersCondition = Triggers.AfterZoneChange((e, _) =>
         {
             if (e.ToZone != ZoneType.Battlefield) return false;
             if (e.Card is not Creature entering) return false;

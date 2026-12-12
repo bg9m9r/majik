@@ -66,15 +66,14 @@ public class PersistTests
     }
 
     [Fact]
-    public void Build_AttachesDeathTrigger_WithBothActiveZones()
+    public void Build_AttachesDeathTrigger_FunctionsOnTheBattlefield()
     {
         var beast = MakePersistBeast("Persist Test", _alice);
 
         var trig = beast.Abilities.OfType<TriggeredAbility>().SingleOrDefault();
         trig.Should().NotBeNull("Persist primitive attaches one death trigger at construction");
         trig!.ActiveZones.Should().Contain(ZoneType.Battlefield);
-        trig.ActiveZones.Should().Contain(ZoneType.Graveyard,
-            "Graveyard must be in ActiveZones — the trigger evaluates after the death zone-move");
+        trig.ActiveZones.Should().NotContain(ZoneType.Graveyard);
     }
 
     [Fact]

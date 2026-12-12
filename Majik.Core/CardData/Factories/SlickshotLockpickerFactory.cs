@@ -100,7 +100,7 @@ public static class SlickshotLockpickerFactory
         // on resolution grants flashback (CR 702.34) until end of turn with cost
         // equal to the chosen card's printed mana cost.
         TriggeredAbility? etb = null;
-        var condition = new EventTriggerCondition<CardMovedEvent>(
+        var condition = Triggers.AfterZoneChange(
             (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(

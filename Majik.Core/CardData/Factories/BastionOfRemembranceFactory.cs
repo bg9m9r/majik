@@ -139,7 +139,7 @@ public static class BastionOfRemembranceFactory
         // Plain "a creature you control" — creatures only (no planeswalker
         // clause, unlike Cruel Celebrant).
         // ----------------------------------------------------------------
-        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
+        var diesCondition = Triggers.OnLeavesBattlefield((e, ability) =>
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;

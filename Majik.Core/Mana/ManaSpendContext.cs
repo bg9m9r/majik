@@ -1,5 +1,6 @@
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Payments;
 using Majik.Core.Spells;
 
 namespace Majik.Core.Mana;
@@ -83,31 +84,69 @@ public readonly struct ManaSpendContext
     /// (<see cref="Tapped"/> has the rule).</summary>
     public IReadOnlyCollection<ICard>? Taken { get; private init; }
 
-    internal IReadOnlyList<Costs.ISacrificeChoiceCost>? Sacrifices { get; private init; }
-    internal int ReservedLife { get; private init; }
+    internal IReadOnlyList<ObjectPayment.Entry>? ObjectCosts { get; private init; }
+    internal IReadOnlyDictionary<int, ObjectPayment.Nomination>? ObjectNominations { get; init; }
+    internal bool HasTapChoices { get; private init; }
 
-    internal ManaSpendContext Reserving(IEnumerable<object> costs, int alternativeLife = 0)
+    internal ManaSpendContext ReadEligibility(Players.Player payer) =>
+        ObjectCosts is { } entries && entries.Any(entry => entry.Part is null)
+            && !(entries.Count == 1 && entries[0].Cost is Costs.IObjectSelectionCost && ObjectNominations is null)
+            ? this with { ObjectCosts = entries.Select(entry => entry.Read(payer)).ToArray() } : this;
+
+    internal bool ReusesFixedObject { get; private init; }
+    internal int ReservedLife { get; private init; }
+    internal bool HasReservations => ObjectCosts is not null || ReservedLife > 0 || ReusesFixedObject;
+
+    internal ManaSpendContext Reserving(IEnumerable<object> costs, Players.Player payer, int alternativeLife = 0,
+        ICard? source = null)
     {
-        var parts = costs.ToArray();
-        var sacrifices = parts.OfType<Costs.ISacrificeChoiceCost>().Where(c => c.SacrificeCount > 0).ToArray();
-        var life = alternativeLife + parts.Sum(c => c switch
+        List<ObjectPayment.Entry>? objects = null;
+        var life = alternativeLife;
+        var reserved = this;
+        var repeated = false;
+        var hasTapChoices = false;
+        var index = -1;
+        foreach (var cost in costs)
         {
-            Costs.PayLifeCost part => part.Amount,
-            Costs.AdditionalCost part => part.LifeAmount,
-            Costs.PayLifeAdditionalCost extra => extra.Amount,
-            Costs.PayXLifeAdditionalCost variable => variable.X,
-            _ => 0,
-        });
-        var reserved = this with { Sacrifices = sacrifices.Length == 0 ? null : sacrifices, ReservedLife = life };
-        // The source may tap and then be sacrificed to this same total cost.
-        // Only a sacrifice removes it from the other sacrifice choices (CR 601.2h).
-        foreach (var part in parts.OfType<Costs.AdditionalCost>())
-        {
-            if (part.Permanent is not { } permanent) continue;
-            if (part.CostType == Costs.AdditionalCostType.Tap) reserved = reserved.Withholding([permanent]);
-            if (part.CostType == Costs.AdditionalCostType.Sacrifice) reserved = reserved.Taking([permanent]);
+            index++;
+            var part = cost is Costs.OneOfAdditionalCost { ChosenCost: { } chosen } ? chosen : cost;
+            Costs.CostWithSource.Bind(part, source ?? Spell?.Card ?? AbilitySource);
+            hasTapChoices |= part is Costs.ITapChoiceCost;
+            if (ObjectPayment.ConsumesObjects(part))
+            {
+                (objects ??= []).Add(new(index, part, source ?? Spell?.Card ?? AbilitySource));
+                if (part is Costs.IObjectSelectionCost selected)
+                    selected.Selection.Bind(payer, source ?? Spell?.Card ?? AbilitySource);
+            }
+
+            life += part switch
+            {
+                Costs.PayLifeCost payment => payment.Amount,
+                Costs.AdditionalCost additional => additional.LifeAmount,
+                Costs.PayLifeAdditionalCost extra => extra.Amount,
+                Costs.PayXLifeAdditionalCost variable => variable.X,
+                _ => 0,
+            };
+            ICard? taken = part switch
+            {
+                Costs.SacrificeSelfCost sacrifice => sacrifice.Self,
+                Costs.DiscardSelfCost discard => discard.Self,
+                Costs.AdditionalCost { CostType: Costs.AdditionalCostType.Sacrifice } additional => additional.Permanent,
+                _ => null,
+            };
+            if (taken is not null)
+            {
+                repeated |= reserved.Taken?.Contains(taken, ReferenceEqualityComparer.Instance) == true;
+                reserved = reserved.Taking([taken]);
+            }
+            if (part is Costs.AdditionalCost { CostType: Costs.AdditionalCostType.Tap, Permanent: { } tapped })
+            {
+                repeated |= reserved.Tapped?.Contains(tapped) == true;
+                reserved = reserved.Withholding([tapped]);
+            }
         }
-        return reserved;
+        if (objects is not null && Spell is { } spell) reserved = reserved.Taking([spell.Card]);
+        return reserved with { ObjectCosts = objects, HasTapChoices = hasTapChoices, ReservedLife = life, ReusesFixedObject = repeated };
     }
 
     /// <summary>CR 508.1f, 508.1i — the creatures that tap to attack: they are
@@ -169,7 +208,13 @@ public readonly struct ManaSpendContext
         if (!ability.CostSacrificesOrDiscards) return false;
         if (ability.CostSacrificesOnlyItsSource)
             return source is not null && Taken is { } taken && taken.Contains(source, ReferenceEqualityComparer.Instance);
-        if (Payments.ManaPaymentState.CardChoiceOf(ability, ability.Controller) is not { } choice) return true;
+        if (Payments.ManaPaymentState.CardChoiceOf(ability, ability.Controller) is not { } choice)
+        {
+            // CR 601.2a, g: the spell is already on the stack when mana abilities
+            // are activated. Its exclusion from hand choices reserves no mana resource.
+            var castingCard = Spell?.Card;
+            return Tapped is { Count: > 0 } || Taken?.Any(card => !ReferenceEquals(card, castingCard)) == true;
+        }
         var reservedTapped = Tapped;
         var reservedTaken = Taken;
         return choice.Eligible.Count(c =>

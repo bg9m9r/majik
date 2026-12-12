@@ -30,7 +30,7 @@ public static class EvokeFactory
     {
         if (source == null) throw new ArgumentNullException(nameof(source));
 
-        var condition = new EventTriggerCondition<CardMovedEvent>(
+        var condition = Triggers.AfterZoneChange(
             (e, _) => ReferenceEquals(e.Card, source) && e.ToZone == ZoneType.Battlefield);
 
         var effect = new Effect("Evoke — sacrifice (CR 702.74b)", async ctx =>
@@ -56,6 +56,6 @@ public static class EvokeFactory
             // Active on Battlefield (where ETB fires); also on Graveyard so the
             // TriggerManager's zone-guard (IsTriggered) doesn't drop the trigger
             // after the sacrifice has moved the card to the graveyard.
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard }) { KeywordName = "Evoke" };
+            activeZones: [ZoneType.Battlefield]) { KeywordName = "Evoke" };
     }
 }

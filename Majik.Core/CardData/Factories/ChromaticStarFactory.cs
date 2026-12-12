@@ -33,10 +33,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>LTB draw trigger</b> — <see cref="TriggeredAbility"/> over
 ///   <see cref="Triggers.OnDies"/> (CR 700.4 / 603.6 — Battlefield →
 ///   Graveyard self-move; <c>OnDies</c> is permanent-agnostic despite the
-///   creature-flavoured name). <c>activeZones = {Battlefield, Graveyard}</c>
-///   so the trigger still matches whether the engine evaluates the zone
-///   gate just-before-the-move (source still on battlefield, CR 603.10c
-///   last-known-information) or just-after (source already in graveyard).
+///   creature-flavoured name). The ability triggers from the battlefield immediately before the move (CR 603.10a).
 ///   Mirrors <see cref="WurmcoilEngineFactory"/>'s dies-trigger wiring.
 ///   Resolves to <see cref="Fx.DrawCards"/>(controller, 1) — controller
 ///   resolved at trigger creation time (no later control-change vector
@@ -114,9 +111,7 @@ public static class ChromaticStarFactory
         // battlefield, draw a card. CR 700.4 / 603.6 — battlefield →
         // graveyard self-move. Triggers.OnDies despite the name is shape-
         // generic over CardMovedEvent (FromZone=Battlefield → ToZone=
-        // Graveyard for the source card). activeZones={Battlefield,
-        // Graveyard} so the gate matches whether the engine evaluates
-        // pre- or post-move (mirrors Wurmcoil Engine's dies-trigger).
+        // Graveyard for the source card). The ability triggers from the battlefield immediately before the move (CR 603.10a).
         // ----------------------------------------------------------------
         // CR 603.10a, 109.5 — "you" is the controller it had as it left.
         var drawEffect = Effect.WithContext(
@@ -128,7 +123,7 @@ public static class ChromaticStarFactory
             controller: owner,
             condition: Triggers.OnDies(star),
             effects: new IEffect[] { drawEffect },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
 
         star.AddAbility(ltbTrigger);
         triggers?.RegisterTriggeredAbility(ltbTrigger);

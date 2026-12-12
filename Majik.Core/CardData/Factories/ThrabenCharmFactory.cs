@@ -232,11 +232,6 @@ public static class ThrabenCharmFactory
             // an empty graveyard is a clean no-op (the ability still
             // resolves, no cards move). Mirrors TormodsCryptFactory.
             var graveyardCards = targetPlayer.Zones.Graveyard.GetCards().ToList();
-            foreach (var card in graveyardCards)
-            {
-                targetPlayer.Zones.Graveyard.RemoveCard(card);
-                targetPlayer.Zones.Exile.AddCard(card);
-                card.SetZone(ZoneType.Exile);
-            }
+            Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(graveyardCards, Majik.Core.Zones.ZoneType.Exile);
         });
 }

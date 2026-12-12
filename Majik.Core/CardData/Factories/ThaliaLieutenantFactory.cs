@@ -147,7 +147,7 @@ public static class ThaliaLieutenantFactory
         var humanEtbTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
+            condition: Triggers.AfterZoneChange((e, _) =>
                 e.ToZone == ZoneType.Battlefield
                 && e.Card.HasType(CardType.Creature)
                 && e.Card.HasSubtype(CardSubtype.Human)

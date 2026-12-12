@@ -59,8 +59,17 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
         output.WriteLine($"Target family: {WholeReadings(targeted)} exact keys, {targeted.Count} exact occurrences");
         foreach (var o in read.Where(o => o.Rendered != o.Line.Printed).DistinctBy(o => o.Line.Normalised))
             output.WriteLine($"ROUND TRIP: {o.Line.Printed}  =>  {o.Rendered}");
-        foreach (var o in outcomes.Where(o => o.Tree is null).DistinctBy(o => o.Line.Normalised).OrderBy(o => o.Line.Normalised, StringComparer.Ordinal))
+        var unread = outcomes.Where(o => o.Tree is null).ToList();
+        var refused = unread.Where(o => UnreadInventory.IsOwnerRefusal(o.Line)).ToList();
+        var otherUnread = unread.Except(refused).ToList();
+        output.WriteLine($"{name} unread: {Count(otherUnread)}");
+        output.WriteLine($"{name} {UnreadInventory.OwnerDecision}: {Count(refused)}");
+        foreach (var o in unread.DistinctBy(o => o.Line.Normalised).OrderBy(o => o.Line.Normalised, StringComparer.Ordinal))
             output.WriteLine($"UNREAD {name}: {o.Line.Normalised}  [{o.Line.Card.Name}]");
+
+        static string Count(IReadOnlyList<Outcome> rows) =>
+            $"{rows.Select(o => o.Line.Normalised).Distinct(StringComparer.Ordinal).Count()} distinct lines, " +
+            $"{rows.Select(o => o.Line.Printed).Distinct(StringComparer.Ordinal).Count()} printed strings, {rows.Count} occurrences";
     }
 
     [Fact]
@@ -103,6 +112,33 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
         var path = UnreadInventory.PathOfTable();
         if (Environment.GetEnvironmentVariable("MAJIK_UPDATE_PILOT_UNREAD") == "1") File.WriteAllText(path, table);
         File.ReadAllText(path).ReplaceLineEndings("\n").Should().Be(table, Majik.TestSupport.GeneratedTables.HowToRegenerate("pilot-unread"));
+    }
+
+    [Fact]
+    public void OnlyTheBandingRowsAreRefusedByTheOwnerDecision()
+    {
+        var outcomes = Read(Engine);
+        var refused = outcomes.Where(o => UnreadInventory.IsOwnerRefusal(o.Line)).ToArray();
+        var banding = outcomes.Where(o => UnreadInventory.RefersToBanding(o.Line.Printed)).ToArray();
+
+        refused.Should().BeEquivalentTo(banding);
+        refused.Where(o => o.Line.Frozen).Should().HaveCount(7);
+        refused.Should().OnlyContain(o => o.Tree == null);
+        outcomes.Where(o => o.Line.Printed.Contains("gains flanking", StringComparison.OrdinalIgnoreCase))
+            .Should().NotBeEmpty().And.OnlyContain(o => o.Tree != null && o.Line.Printed == o.Rendered);
+    }
+
+    [Fact]
+    public void CardsCoveredByTheBandingDecisionAreRefused()
+    {
+        var cards = AbilityCatalog.Pool().Where(card =>
+            card.ScryfallKeywords.Any(UnreadInventory.RefersToBanding)
+            || PrintedLines.Of(card).Any(line => UnreadInventory.RefersToBanding(line.Text))).ToArray();
+
+        cards.Should().HaveCount(47);
+        cards.Where(card => card.IsImplemented
+            || Majik.Core.CardData.CardImplementation.RefusalOf(card.Name) is null)
+            .Select(card => card.Name).Should().BeEmpty();
     }
 
     [Fact]
@@ -173,7 +209,6 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
 
     [Theory]
     [InlineData("Visit")]    // CR 702.159: a keyword the first list of the frame did not have
-    [InlineData("Boast")]    // CR 702.142
     [InlineData("Threshold")]
     public void ALineWithARulesWord_IsNotRead(string word)
     {

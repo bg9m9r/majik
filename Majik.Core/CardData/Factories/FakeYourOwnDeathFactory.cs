@@ -47,9 +47,7 @@ namespace Majik.Core.CardData.Factories;
 ///         CR 613.1f) — a self-sourced <see cref="Majik.Core.Effects.AbilityEffects"/> grant that
 ///         adds a <see cref="TriggeredAbility"/> over
 ///         <see cref="Triggers.OnDies"/> (Battlefield → Graveyard self
-///         condition + <c>activeZones = {Battlefield, Graveyard}</c> so the
-///         trigger survives the death zone-move, the same validated shape
-///         <see cref="MalakirRebirthFactory"/> / Persist use). On the
+///         condition, CR 603.10a). On the
 ///         trigger's resolution the creature is returned from the graveyard
 ///         to the battlefield <b>tapped</b> under its <b>owner's</b> control
 ///         (CR 701.20) AND "you" (the controller of the granted ability, who
@@ -72,7 +70,7 @@ namespace Majik.Core.CardData.Factories;
 /// owner's control and you create a Treasure" trigger with no counter — so the
 /// grant uses <see cref="Majik.Core.Effects.AbilityEffects"/> grant (<c>expiresAtEndOfTurn</c>)
 /// rather than a keyword factory, but reuses the validated death-trigger
-/// wiring (OnDies + {Battlefield, Graveyard} active zones).
+/// wiring (OnDies).
 ///
 /// ## References
 ///
@@ -214,11 +212,7 @@ public static class FakeYourOwnDeathFactory
     /// trigger.
     ///
     /// Mirrors <see cref="MalakirRebirthFactory"/>'s validated death-trigger
-    /// shape: <see cref="Triggers.OnDies"/> (Battlefield → Graveyard self) with
-    /// <c>activeZones = {Battlefield, Graveyard}</c> so the trigger survives the
-    /// death zone-move (ZoneService stamps the card's Graveyard zone before
-    /// publishing the event, so a Battlefield-only active-zone set would not
-    /// match at evaluation time).
+    /// shape: <see cref="Triggers.OnDies"/> (Battlefield → Graveyard self), matched before the move (CR 603.10a).
     /// </summary>
     /// <param name="creature">The buffed creature; returns under its OWNER's
     /// control (CR 701.20 / the printed "its owner's control").</param>
@@ -258,6 +252,6 @@ public static class FakeYourOwnDeathFactory
             controller: creature.Controller ?? creature.Owner!,
             condition: Triggers.OnDies(creature),
             effects: new IEffect[] { effect },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
     }
 }

@@ -122,7 +122,7 @@ public static class MentorOfTheMeekFactory
         // — "another"), (e) BasePower ≤ 2 (printed P/T read; same posture
         // as GuideOfSoulsFactory's "power 2 or less" ETB predicate).
         // ----------------------------------------------------------------
-        var etbCondition = new EventTriggerCondition<CardMovedEvent>(
+        var etbCondition = Triggers.AfterZoneChange(
             (e, _) =>
             {
                 if (e.ToZone != ZoneType.Battlefield) return false;

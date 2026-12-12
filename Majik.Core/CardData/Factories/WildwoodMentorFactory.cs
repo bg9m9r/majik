@@ -125,7 +125,7 @@ public static class WildwoodMentorFactory
         // reading per CR 603.6d (ETB triggers see post-ETB state). On
         // resolution the +1/+1 counter is added to Wildwood Mentor itself.
         // ----------------------------------------------------------------
-        var counterCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var counterCondition = Triggers.AfterZoneChange((e, _) =>
             e.ToZone == ZoneType.Battlefield
             && e.Card is Permanent perm
             && perm.IsToken

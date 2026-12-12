@@ -38,8 +38,12 @@ public static class CardNames
 
     /// <summary>CR 201.2a, 201.3. Compare the active names of the two objects, including Oracle aliases.</summary>
     public static bool Has(ICard card, string name) =>
-        Of(card).Any(n => string.Equals(CardData.CardNameAliases.Resolve(n), CardData.CardNameAliases.Resolve(name),
-            StringComparison.OrdinalIgnoreCase));
+        Of(card).Any(n => Equal(n, name));
+
+    internal static bool Equal(string name, string other) =>
+        name.Length > 0 && other.Length > 0
+        && string.Equals(CardData.CardNameAliases.Resolve(name), CardData.CardNameAliases.Resolve(other),
+            StringComparison.OrdinalIgnoreCase);
 
     public static bool Shared(Permanent one, Permanent other) =>
         Of(one).Select(CardData.CardNameAliases.Resolve).Intersect(Of(other).Select(CardData.CardNameAliases.Resolve),

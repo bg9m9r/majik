@@ -63,7 +63,7 @@ public class VisceraSeerTests
     {
         var seer = VisceraSeerFactory.Create(_alice);
         var ability = seer.Abilities.OfType<ActivatedAbility>().Single();
-        ability.Costs.OfType<SacrificeAnotherCreatureCost>().Should().HaveCount(1);
+        ability.Costs.OfType<SacrificeFilteredCost>().Should().HaveCount(1);
     }
 
     [Fact]
@@ -74,7 +74,7 @@ public class VisceraSeerTests
         seer.SetZone(ZoneType.Battlefield);
 
         var ability = seer.Abilities.OfType<ActivatedAbility>().Single();
-        var sac = ability.Costs.OfType<SacrificeAnotherCreatureCost>().Single();
+        var sac = ability.Costs.OfType<SacrificeFilteredCost>().Single();
         sac.CanPay(_alice).Should().BeTrue("'Sacrifice a creature' includes the Seer itself (#4066)");
     }
 

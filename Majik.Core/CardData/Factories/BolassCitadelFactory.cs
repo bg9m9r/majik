@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>{T}, Sacrifice ten nonland permanents: Each opponent loses 10 life</b>
 ///   (CR 602.1): an <see cref="ActivatedAbility"/> with
 ///   <see cref="AdditionalCost.Tap"/> +
-///   <see cref="SacrificeNNonlandPermanentsCost"/>(10); on resolution every
+///   <see cref="SacrificeFilteredCost"/>(10); on resolution every
 ///   opponent loses 10 life (CR 119.3, routed through
 ///   <see cref="Player.LoseLife"/> so life-loss triggers fire).
 ///
@@ -146,7 +146,7 @@ public static class BolassCitadelFactory
             costs: new ICost[]
             {
                 AdditionalCost.Tap(citadel),
-                new SacrificeNNonlandPermanentsCost(SacrificeCount, bus),
+                SacrificeFilteredCost.Nonland(SacrificeCount, bus, source: citadel),
             },
             effects: new IEffect[] { drainEffect }));
 

@@ -133,15 +133,8 @@ internal static class LibrarySpellFactory
             var targets = p.Targets.Count == 0 ? new List<object>() : p.Targets[0].Select(resolver).ToList();
             return new IEffect[] { new Effect("return from gy", () =>
             {
-                foreach (var target in targets)
-                {
-                    if (target is not ICard card) continue;
-                    var owner = card.Owner;
-                    if (owner == null) continue;
-                    if (card.Zone == ZoneType.Graveyard) owner.Zones.Graveyard.RemoveCard(card);
-                    owner.Zones.Hand.AddCard(card);
-                    card.SetZone(ZoneType.Hand);
-                }
+                var legal = targets.OfType<ICard>().Where(card => card.Owner != null && card.Zone == ZoneType.Graveyard);
+                Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(legal, ZoneType.Hand);
             }) };
         });
 

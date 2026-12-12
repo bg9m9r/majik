@@ -154,7 +154,7 @@ public static class WrithingChrysalisFactory
         // 109.5) and another Eldrazi. "another" excludes Writhing Chrysalis
         // itself (CR 603.2 — the source does not count as "another").
         // ----------------------------------------------------------------
-        var sacCondition = new EventTriggerCondition<PermanentSacrificedEvent>((e, _) =>
+        var sacCondition = Triggers.OnSacrifice((e, _) =>
         {
             // "you sacrifice" — CR 109.5: the controller is the sacrificing
             // player. Re-read the live controller so a control change is

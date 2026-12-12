@@ -85,7 +85,7 @@ public class PrimeSpeakerVannifarTests
         // {T} + sacrifice-another-creature.
         ability.Costs.OfType<AdditionalCost>().Should().ContainSingle(
             "the {T} tap cost is present");
-        ability.Costs.OfType<SacrificeAnotherCreatureCost>().Should().ContainSingle(
+        ability.Costs.OfType<SacrificeFilteredCost>().Should().ContainSingle(
             "the 'sacrifice another creature' cost is present");
     }
 

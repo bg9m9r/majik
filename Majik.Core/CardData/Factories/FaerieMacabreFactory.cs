@@ -121,19 +121,8 @@ public static class FaerieMacabreFactory
                 // CR 115.1b — "up to two" tolerates 0/1/2 picks.
                 var picks = slot.Count > 2 ? slot.Take(2).ToList() : slot.ToList();
 
-                foreach (var raw in picks)
-                {
-                    if (raw is not ICard target) continue;
-
-                    // CR 608.2b — illegal-on-resolution recheck. Target
-                    // must still be in a graveyard.
-                    if (target.Zone != ZoneType.Graveyard) continue;
-                    if (target.Owner == null) continue;
-
-                    target.Owner.Zones.Graveyard.RemoveCard(target);
-                    target.Owner.Zones.Exile.AddCard(target);
-                    target.SetZone(ZoneType.Exile);
-                }
+                var legal = picks.OfType<ICard>().Where(card => card.Zone == ZoneType.Graveyard && card.Owner != null);
+                Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(legal, ZoneType.Exile);
             });
 
         exileAbility = new ActivatedAbility(

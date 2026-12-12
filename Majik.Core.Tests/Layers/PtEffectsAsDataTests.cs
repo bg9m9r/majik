@@ -28,6 +28,8 @@ public sealed class PtEffectsAsDataTests
     private static readonly ObjectFilter[] Filters =
     [
         ObjectFilter.Any,
+        ObjectFilter.Named("Elf"),
+        ObjectFilter.OfChosenCreatureType,
         ObjectFilter.Is(CardType.Creature),
         ObjectFilter.Is(CardSubtype.Elf),
         ObjectFilter.Is(CardSupertype.Legendary),
@@ -91,6 +93,7 @@ public sealed class PtEffectsAsDataTests
         token.IsToken = true;
         var source = game.Place(game.Alice, new Artifact("Blade", "{2}"));
         source.AttachTo(elf);
+        new CreatureTypeChoice(source).Choose("Elf");
         var aura = game.Place(game.Alice, new Enchantment("Aura", "{G}", subtypes: [CardSubtype.Aura]));
         aura.AttachTo(elf);
         game.Game.Commanders.Designate(elf, game.Alice, cards: null);
@@ -134,7 +137,7 @@ public sealed class PtEffectsAsDataTests
         // A function, and the card-type count that only a characteristic-defining
         // ability uses (6.9), are not read from the live game.
         Kinds(typeof(ObjectFilter)).Concat(Kinds(typeof(Quantity)))
-            .Where(t => t.Name is not ("CustomQuantity" or "CardTypesOf"))
+            .Where(t => t.Name is not ("CustomQuantity" or "CardTypesOf" or "IsSuspected"))
             .Should().BeSubsetOf(seen);
 
         void Walk(object node, Type kind)

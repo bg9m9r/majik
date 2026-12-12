@@ -19,7 +19,7 @@ public class EventTriggerConditionTests
     [Fact]
     public void EventType_ReturnsConstructedType()
     {
-        var condition = new EventTriggerCondition<CardMovedEvent>((_, _) => true);
+        var condition = Triggers.AfterZoneChange((_, _) => true);
 
         condition.EventType.Should().Be(typeof(CardMovedEvent));
     }
@@ -27,7 +27,7 @@ public class EventTriggerConditionTests
     [Fact]
     public void Matches_ReturnsFalse_ForUnrelatedEventType()
     {
-        var condition = new EventTriggerCondition<CardMovedEvent>((_, _) => true);
+        var condition = Triggers.AfterZoneChange((_, _) => true);
         var card = new Instant("Lightning Bolt", "R") { Owner = _player };
         var unrelated = new CardDrawnEvent(card, _player);
 
@@ -37,7 +37,7 @@ public class EventTriggerConditionTests
     [Fact]
     public void Matches_InvokesPredicate_ForCorrectEventType()
     {
-        var condition = new EventTriggerCondition<CardMovedEvent>(
+        var condition = Triggers.AfterZoneChange(
             (e, _) => e.ToZone == ZoneType.Battlefield);
         var card = new Creature("Grizzly Bears", "1G", 2, 2) { Owner = _player };
         var matching = new CardMovedEvent(card, ZoneType.Hand, ZoneType.Battlefield);
@@ -67,7 +67,7 @@ public class EventTriggerConditionTests
     [Fact]
     public void Constructor_NullPredicate_Throws()
     {
-        var act = () => new EventTriggerCondition<CardMovedEvent>(null!);
+        var act = () => new EventTriggerCondition<CardDrawnEvent>(null!);
 
         act.Should().Throw<ArgumentNullException>();
     }

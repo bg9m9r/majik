@@ -203,7 +203,7 @@ public sealed class GrantedLeavesTheBattlefieldTriggerGuardTests : IDisposable
         new TriggeredAbility(
             source: bearer,
             controller: bearer.Controller!,
-            condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
+            condition: Triggers.OnLeavesBattlefield((e, _) =>
                 ReferenceEquals(e.DepartedCard, bearer) && e.FromZone == ZoneType.Battlefield && e.ToZone != ZoneType.Battlefield),
             effects: [Effect.WithContext("leaves", rc => fired.Add(rc.You(bearer)))],
             activeZones: [ZoneType.Battlefield]));

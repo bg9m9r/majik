@@ -321,7 +321,7 @@ public static class OracleManaBinder
         return [];
     }
 
-    private static string StripLevelBands(string text) => LevelBands.Replace(text, string.Empty);
+    internal static string StripLevelBands(string text) => LevelBands.Replace(text, string.Empty);
 
     private static readonly Regex LevelBands = new(
         @"^LEVEL \d+(?:-\d+|\+)[ 	]*$[\s\S]*", RegexOptions.Multiline | RegexOptions.CultureInvariant);
@@ -345,6 +345,26 @@ public static class OracleManaBinder
     {
         if (string.IsNullOrWhiteSpace(entity.OracleText)) return;
         var text = StripLevelBands(StripQuotedGrants(entity.OracleText));
+
+        if (card is Card concrete && text.Contains(Keywords.SpeedRules.MaxSpeedPrefix, StringComparison.Ordinal))
+        {
+            var ordinary = new List<string>();
+            foreach (var line in text.Split('\n'))
+            {
+                if (!line.StartsWith(Keywords.SpeedRules.MaxSpeedPrefix, StringComparison.Ordinal))
+                {
+                    ordinary.Add(line);
+                    continue;
+                }
+
+                foreach (var output in ReadUnrestrictedTapManaLine(line[Keywords.SpeedRules.MaxSpeedPrefix.Length..].Trim()))
+                {
+                    var ability = new ManaAbility(card, controller, output);
+                    concrete.AddAbility(Keywords.SpeedRules.Grant(ability, line));
+                }
+            }
+            text = string.Join('\n', ordinary);
+        }
 
         text = BindRestrictedManaLines(card, text, controller);
         if (string.IsNullOrWhiteSpace(text)) return;

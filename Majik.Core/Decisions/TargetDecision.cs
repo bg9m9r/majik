@@ -148,7 +148,11 @@ public sealed record ChooseTargets(Player For, DecisionContext Context, TargetRe
     /// <summary><paramref name="targets"/> itself when the rider on the targets
     /// together allows them all.</summary>
     private IReadOnlyList<object> TogetherLegal(IReadOnlyList<object> targets) =>
-        TargetCandidateService.WithoutSetRiderRepeats(targets, Terms?.Spec.Description ?? Request.Description);
+        TogetherLegal(targets, Terms?.Spec.Description ?? Request.Description);
+
+    // The same group rider judges an answer (CR 601.2c) and a replacement (CR 115.7).
+    internal static IReadOnlyList<object> TogetherLegal(IReadOnlyList<object> targets, string description) =>
+        TargetCandidateService.WithoutSetRiderRepeats(targets, description);
 
     /// <summary><paramref name="kept"/>, then candidates in pool order until
     /// there are <paramref name="count"/> or no more can be taken.</summary>

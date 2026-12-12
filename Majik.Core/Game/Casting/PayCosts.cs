@@ -22,11 +22,12 @@ internal sealed class PayCosts : PayCostsStage<CastProposal, CastStageContext>, 
     /// <summary>The dry run: 601.2g's has shown the total can be paid.</summary>
     public DryStep<CastProposal> DryRun(CastProposal proposal, CastDryContext context) => proposal;
 
-    protected override void Paid(CastProposal proposal, PaymentReceipt receipt)
+    protected override CastProposal Paid(CastProposal proposal, PaymentReceipt receipt)
     {
-        if (proposal.Payment is not { } payment) return;
+        if (proposal.Payment is not { } payment) return proposal;
         StampWhatWasSpent(proposal, receipt);
         payment.WhenPaid?.Invoke(receipt);
+        return proposal;
     }
 
     /// <summary>What the spell, and the permanent it becomes, knows about its

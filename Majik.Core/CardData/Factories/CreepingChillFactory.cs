@@ -144,7 +144,7 @@ public static class CreepingChillFactory
                     ContextOpponents.Of(ctx, ctx.You(card)));
             });
 
-        var millCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var millCondition = Triggers.AfterZoneChange((e, _) =>
             ReferenceEquals(e.ArrivedCard, card)
             && e.FromZone == ZoneType.Library
             && e.ToZone == ZoneType.Graveyard);
