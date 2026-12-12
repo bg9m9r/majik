@@ -136,7 +136,7 @@ public static class PashalikMonsFactory
         // reads LKI just before leaving the battlefield).
         // ----------------------------------------------------------------
         TriggeredAbility? diesTrigger = null;
-        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var diesCondition = Triggers.OnLeavesBattlefield((e, _) =>
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
@@ -164,7 +164,7 @@ public static class PashalikMonsFactory
             effects: new IEffect[] { pingEffect },
             // CR 603.6c — keep active in the graveyard so Mons' OWN death
             // still resolves the ping.
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard },
+            activeZones: [ZoneType.Battlefield],
             targetRequests: new[]
             {
                 TargetRequest.For(TargetSpec.AnyTarget()),

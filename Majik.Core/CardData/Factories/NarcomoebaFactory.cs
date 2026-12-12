@@ -134,7 +134,7 @@ public static class NarcomoebaFactory
                 }
             });
 
-        var millCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var millCondition = Triggers.AfterZoneChange((e, _) =>
             ReferenceEquals(e.ArrivedCard, abilitySource)
             && e.FromZone == ZoneType.Library
             && e.ToZone == ZoneType.Graveyard);

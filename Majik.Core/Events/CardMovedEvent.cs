@@ -1,6 +1,7 @@
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
+using Majik.Core.Rules;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Events;
@@ -18,10 +19,10 @@ public class CardMovedEvent : GameEvent
     /// </summary>
     public ICard Card { get; }
 
+    internal DepartureVisibility VisibleBefore { get; }
+
     internal ICardObservation? Departure { get; init; }
-    // Rule 603.10a. Includes a surviving permanent whose grant ended when another permanent left.
-    internal Abilities.ITriggeredAbility[]? GrantsBefore { get; init; }
-    internal ICardObservation? Arrival { get; init; }
+    internal ICardObservation? Arrival { get; set; }
 
     /// <summary>
     /// The zone the card moved from.
@@ -102,7 +103,46 @@ public class CardMovedEvent : GameEvent
     /// existed on the battlefield or the stack: the record
     /// <see cref="Majik.Core.Game.Game.LastKnown"/> gives for its ref. Null when
     /// the move left neither through the zone service.</summary>
-    public ObjectSnapshot? Departed { get; init; }
+    public ObjectSnapshot? Departed { get => _departed; init => _departed = value; }
+    private ObjectSnapshot? _departed;
+
+    internal void CompleteDeparture()
+    {
+        if (DepartedCard is Card card && DepartingObject is { } ended)
+            _departed = card.Memory?.Of(ended);
+    }
+
+    /// <summary>#5293 — set when this move was one of several made at the same
+    /// time (CR 704.3, 603.10a): the event they share. Null for a move made
+    /// alone.</summary>
+    public SimultaneousMoves? Simultaneous { get; internal set; }
+
+    /// <summary>Whether the move took a permanent off the battlefield.</summary>
+    internal bool LeavesBattlefield => FromZone == ZoneType.Battlefield && ToZone != ZoneType.Battlefield;
+
+    // CR 603.10a. The same occurrence is matched before the move and published after it.
+    internal ObjectRef? DepartingObject { get; init; }
+    internal PermanentSacrificedEvent? Sacrifice { get; set; }
+    internal Abilities.TriggerManager? MatchedBy { get; set; }
+    internal List<Abilities.TriggerMatch>? Matches { get; set; }
+
+    // CR 603.7b, 400.2. Preserve hidden information when describing an occurrence.
+    internal string OccurrenceLabel(Player chooser)
+    {
+        var publicDestination = ToZone is ZoneType.Graveyard or ZoneType.Battlefield or ZoneType.Stack or ZoneType.Command
+            || ToZone == ZoneType.Exile && ArrivedCard is Card { IsExiledFaceDown: false };
+        var ownHand = ReferenceEquals(ArrivedCard.Owner, chooser) && (FromZone == ZoneType.Hand || ToZone == ZoneType.Hand);
+        var name = publicDestination ? ArrivedCard.Name :
+            (VisibleBefore.Includes(chooser) || ownHand) && LeftFaceDown is null ? DepartedCard.Name : "Card";
+        // The public destination's position distinguishes identically named cards.
+        var destination = ToZone.ToString();
+        if ((publicDestination || ownHand && ToZone == ZoneType.Hand) && ArrivedCard is Card { HeldBy: { } held })
+        {
+            var position = held.GetCards().TakeWhile(c => !ReferenceEquals(c, ArrivedCard)).Count() + 1;
+            destination += $" #{position}";
+        }
+        return $"{name} ({(LkiController ?? DepartedCard.Owner)?.Name}, {FromZone} to {destination})";
+    }
 
     /// <summary>CR 603.10a — the permanent as it last existed on the
     /// battlefield (counters, damage, status, attachments, power and
@@ -110,25 +150,14 @@ public class CardMovedEvent : GameEvent
     /// zone service. The card itself has none of this any more (CR 400.7), so a
     /// leaves / dies condition reads it here: "whenever equipped creature dies"
     /// finds its Equipment in <c>LastKnown.Attachments</c>.</summary>
-    /// <summary>#5293 — set when this move was one of several made at the same
-    /// time (CR 704.3, 603.10a): the event they share. Null for a move made
-    /// alone.</summary>
-    public SimultaneousMoves? Simultaneous { get; internal set; }
-
-    /// <summary>CR 603.10a — a move whose abilities look back in time: a
-    /// permanent leaving the battlefield. (A sacrifice is one too, by its own
-    /// event.) The other moves that look back (leaving a graveyard, a visible
-    /// object put into a hand or a library) are not built: which of them a
-    /// trigger sees depends on what it watches (#5364).</summary>
-    internal bool LooksBack => FromZone == ZoneType.Battlefield && ToZone != ZoneType.Battlefield;
-
     public PermanentState? LastKnown =>
-        Departed is { Zone: ZoneType.Battlefield } && ToZone != ZoneType.Battlefield ? Departed.Status : null;
+        Departed is { Zone: ZoneType.Battlefield } && ToZone != ZoneType.Battlefield ? Departed.Status :
+        LeavesBattlefield && DepartedCard is Permanent live && DepartingObject == live.Ref ? live.LiveState : null;
 
     /// <summary>CR 603.10a — for a move off the battlefield, the permanent that
     /// left (<see cref="Departed"/>; the card's last one for an event no zone
     /// service published). Null when the card has not left the battlefield.</summary>
-    internal ObjectRef? ObjectThatLeft => Departed?.Ref ?? LatestPermanentOfCard?.Ref;
+    internal ObjectRef? ObjectThatLeft => Departed?.Ref ?? (LeavesBattlefield ? DepartingObject : null) ?? LatestPermanentOfCard?.Ref;
 
     private ObjectSnapshot? LatestPermanentOfCard =>
         Card is Card moved ? moved.Memory?.LatestPermanent(moved.Ref.CardId) : null;
@@ -137,8 +166,10 @@ public class CardMovedEvent : GameEvent
     /// <paramref name="attachment"/> attached to the moved permanent as it left?
     /// By the time the move is announced the two are no longer linked.</summary>
     public bool LeftWithAttached(Permanent attachment) =>
-        (LastKnown ?? LatestPermanentOfCard?.Status)?.Attachments.Contains(attachment)
-        ?? ReferenceEquals(attachment.AttachedTo, Card);
+        DepartedCard is Permanent live && DepartingObject == live.Ref
+            ? ReferenceEquals(attachment.AttachedTo, live)
+            : (LastKnown ?? LatestPermanentOfCard?.Status)?.Attachments.Contains(attachment)
+                ?? ReferenceEquals(attachment.AttachedTo, DepartedCard);
 
     /// <summary>"Dies" and leaves-the-battlefield abilities (CR 603.6c, 700.4):
     /// was the object this type when it left the battlefield? Anything else, and a
@@ -162,6 +193,7 @@ public class CardMovedEvent : GameEvent
         : base()
     {
         Card = card;
+        VisibleBefore = DepartureVisibility.Capture(card, fromZone, leftFaceDownExile);
         FromZone = fromZone;
         ToZone = toZone;
         LkiController = lkiController;
@@ -172,3 +204,55 @@ public class CardMovedEvent : GameEvent
 /// <summary>CR 708.5 / 406.3 — a face-down object that moved: its
 /// <see cref="Card.FaceDownId"/> and the players who could look at it.</summary>
 internal sealed record FaceDownDeparture(Guid Id, IReadOnlyList<Player> Lookers);
+
+/// <summary>CR 603.10a. The players who could see the object just before the event.
+/// Public zones expose even a face-down permanent as an object (CR 708.2).</summary>
+internal readonly struct DepartureVisibility
+{
+    private readonly IReadOnlyList<Player>? _viewers;
+    private readonly Player? _onlyViewer;
+    internal bool Everyone { get; }
+    internal IReadOnlyList<Player> Viewers => _viewers ?? (_onlyViewer is null ? [] : [_onlyViewer]);
+    internal bool Includes(Player viewer) => _viewers?.Contains(viewer) ?? ReferenceEquals(viewer, _onlyViewer);
+
+    private DepartureVisibility(IReadOnlyList<Player>? viewers, Player? onlyViewer, bool everyone)
+        => (_viewers, _onlyViewer, Everyone) = (viewers, onlyViewer, everyone);
+
+    internal static DepartureVisibility Capture(ICard card, ZoneType from, bool faceDownExile)
+    {
+        var owner = card.Owner;
+        IReadOnlyList<Player> seats = owner?.Game?.Players ?? (owner is null ? [] : [owner]);
+        var top = from == ZoneType.Library && owner is not null
+            ? LibraryTopPlayPermissions.VisibilityOf(card, owner) : LibraryTopVisibility.Hidden;
+        if (from is ZoneType.Battlefield or ZoneType.Stack or ZoneType.Graveyard or ZoneType.Command
+            || from == ZoneType.Exile && !faceDownExile || top == LibraryTopVisibility.Public)
+        {
+            for (int i = 0; i < seats.Count; i++)
+                if (seats[i].HasLost) return new(seats.Where(p => p.IsInGame).ToArray(), null, true);
+            return new(seats, null, true);
+        }
+        var granted = from is ZoneType.Hand or ZoneType.Library && HiddenZoneReveals.HasGrants(card);
+        if (!granted && !faceDownExile && from != ZoneType.Hand && top == LibraryTopVisibility.Hidden)
+            return default;
+
+        // Most hidden cards have a single viewer. Keep that seat directly and
+        // allocate a collection only when a second player can see the object.
+        Player? first = null;
+        List<Player>? several = null;
+        int playing = 0;
+        for (int i = 0; i < seats.Count; i++)
+        {
+            var player = seats[i];
+            if (player.HasLost) continue;
+            playing++;
+            bool visible = faceDownExile ? card is Card exiled && exiled.FaceDownExileLookers.Contains(player)
+                : ReferenceEquals(player, owner) && (from == ZoneType.Hand || top == LibraryTopVisibility.Controller)
+                    || granted && HiddenZoneReveals.GrantsSight(card, player);
+            if (!visible) continue;
+            if (first is null) first = player;
+            else (several ??= [first]).Add(player);
+        }
+        int seen = several?.Count ?? (first is null ? 0 : 1);
+        return new(several, first, seen > 0 && seen == playing);
+    }
+}

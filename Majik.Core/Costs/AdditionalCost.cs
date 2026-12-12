@@ -12,7 +12,7 @@ namespace Majik.Core.Costs;
 /// Additional costs beyond mana (sacrifice, tap, pay life, remove counters).
 /// Discard-as-cost lives in <see cref="DiscardXCardsAdditionalCost"/>.
 /// </summary>
-public class AdditionalCost : ICost, IBusAwareCost
+public class AdditionalCost : CostWithSource, ICost, IBusAwareCost
 {
     private readonly AdditionalCostType _costType;
     private readonly object? _costParameter;
@@ -222,7 +222,7 @@ public class AdditionalCost : ICost, IBusAwareCost
             AdditionalCostType.Tap => _costParameter is Cards.Permanent permanent
                 && !permanent.IsTapped
                 && Abilities.SummoningSicknessTapGate.CanTapForAbility(permanent),
-            AdditionalCostType.Sacrifice => _costParameter is Cards.Permanent permanent && permanent.Controller == player,
+            AdditionalCostType.Sacrifice => _costParameter is Cards.Permanent permanent && Primitives.SacrificeChoice.CanSacrifice(player, permanent, new(CostSource ?? permanent, IsCost: true)),
             AdditionalCostType.PayLife => _costParameter is int amount && Rules.LifePayment.CanPay(player, amount),
 
             // CR 118.3 / CR 602.2 — the bearer must hold at least the required
@@ -308,7 +308,7 @@ public class AdditionalCost : ICost, IBusAwareCost
                     var zones = ZoneServiceRegistry.Get(holder);
                     if (zones != null)
                     {
-                        zones.Sacrifice(sac);
+                        zones.Sacrifice(sac, player, new(CostSource ?? sac, IsCost: true));
                         break;
                     }
 

@@ -38,6 +38,8 @@ namespace Majik.Core.Events;
 /// </summary>
 public class PermanentSacrificedEvent : GameEvent
 {
+    public Primitives.SacrificeCause Cause { get; init; }
+
     /// <summary>The permanent that was sacrificed. By the time the event is
     /// published it is already in its owner's graveyard (CR 701.16a — the
     /// permanent is put into its owner's graveyard); inspect

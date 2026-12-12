@@ -136,7 +136,7 @@ public static class SkullclampFactory
         var diesTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
+            condition: Triggers.OnLeavesBattlefield((e, _) =>
             {
                 if (e.FromZone != ZoneType.Battlefield) return false;
                 if (e.ToZone != ZoneType.Graveyard) return false;

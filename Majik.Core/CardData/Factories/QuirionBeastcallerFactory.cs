@@ -26,11 +26,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Dies trigger (CR 603.6c / CR 700.4)</b>: a
 ///   <see cref="TriggeredAbility"/> over <see cref="Events.CardMovedEvent"/>
 ///   filtered to <c>FromZone == Battlefield AND ToZone == Graveyard</c>
-///   for this card. Active zones = {Battlefield, Graveyard} so the
-///   condition still matches after <see cref="Services.ZoneService"/>
-///   has already stamped the card's <see cref="Card.Zone"/> = Graveyard
-///   before publishing the event (mirrors Matter Reshaper / Wurmcoil
-///   Engine — CR 603.6d "looks back").
+///   for this card. The ability triggers from the battlefield immediately before the move (CR 603.10a).
 /// - On resolve: read the live +1/+1 counter count off Quirion (last-known-
 ///   information per CR 608.2g — the card has already moved to the
 ///   graveyard but counters persist on <see cref="Card.Counters"/> until
@@ -147,10 +143,8 @@ public static class QuirionBeastcallerFactory
             condition: Triggers.OnDies(card),
             effects: new IEffect[] { diesEffect },
             interveningIf: null,
-            // ActiveZones = {Battlefield, Graveyard} — Wurmcoil / Matter
-            // Reshaper posture so the trigger still matches after the
-            // ZoneService stamp.
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard },
+            // The ability triggers from the battlefield immediately before the move (CR 603.10a).
+            activeZones: [ZoneType.Battlefield],
             targetRequests: new[]
             {
                 TargetRequest.For(

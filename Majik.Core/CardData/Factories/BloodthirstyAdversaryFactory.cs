@@ -165,7 +165,7 @@ public static class BloodthirstyAdversaryFactory
         // build with no captured services.
         // ----------------------------------------------------------------
         TriggeredAbility? etb = null;
-        var condition = new EventTriggerCondition<CardMovedEvent>(
+        var condition = Triggers.AfterZoneChange(
             (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = new Effect(

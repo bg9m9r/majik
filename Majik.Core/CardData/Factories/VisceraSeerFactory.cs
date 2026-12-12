@@ -20,7 +20,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1)
 /// - 1/1 Vampire Wizard at {B}, owner/controller assigned.
 /// - <b>Activated ability</b>: cost =
-///   <see cref="SacrificeAnotherCreatureCost"/> (see deferred), effect =
+///   <see cref="SacrificeFilteredCost"/> (see deferred), effect =
 ///   peek the top card of library and let the controller's
 ///   <see cref="IPlayerAgent"/> decide top/bottom via
 ///   <see cref="ScryAction"/>. When no agent is registered the decision
@@ -30,12 +30,12 @@ namespace Majik.Core.CardData.Factories;
 /// ## Deferred (v1 gaps)
 /// - <b>Sacrificing the Seer itself</b>: oracle text is "Sacrifice a
 ///   creature" (any creature including Viscera Seer), but the
-///   <see cref="SacrificeAnotherCreatureCost"/> primitive excludes the
+///   <see cref="SacrificeFilteredCost"/> primitive excludes the
 ///   source. V1 uses "another"; self-sac (a real-game line — last creature
 ///   before death to scry) is deferred until a "sacrifice this or any
 ///   creature" cost primitive exists.
 /// - <b>Sacrifice target prompt</b>: pre-set
-///   <see cref="SacrificeAnotherCreatureCost.Target"/>; otherwise the cost
+///   <see cref="SacrificeFilteredCost.Target"/>; otherwise the cost
 ///   picks the first eligible creature deterministically (same gap as
 ///   Carrion Feeder / Goblin Bombardment / Yawgmoth).
 /// - Scry 1 uses the global <see cref="AgentRegistry"/> (sync-over-async
@@ -81,7 +81,7 @@ public static class VisceraSeerFactory
         // Sacrifice a creature: Scry 1.
         // CR 602 (activated abilities) + CR 701.22 (scry).
         // ----------------------------------------------------------------
-        var sacrificeCost = SacrificeAnotherCreatureCost.ACreature(card, eventBus);
+        var sacrificeCost = SacrificeFilteredCost.ACreature(card, eventBus);
 
         var ability = new VisceraSeerAbility(
             source: card,
@@ -104,20 +104,20 @@ public static class VisceraSeerFactory
 /// Viscera Seer's sole activated ability — sacrifice another creature to
 /// scry 1. Subclasses <see cref="ActivatedAbility"/> so the sacrifice cost
 /// is reachable from tests / bots that want to pre-set
-/// <see cref="SacrificeAnotherCreatureCost.Target"/>.
+/// <see cref="SacrificeFilteredCost.Target"/>.
 /// </summary>
 public sealed class VisceraSeerAbility : ActivatedAbility
 {
     /// <summary>
     /// The sacrifice cost on the ability — exposed so callers can pre-set
-    /// <see cref="SacrificeAnotherCreatureCost.Target"/> before activation.
+    /// <see cref="SacrificeFilteredCost.Target"/> before activation.
     /// </summary>
-    public SacrificeAnotherCreatureCost SacrificeChoice { get; }
+    public SacrificeFilteredCost SacrificeChoice { get; }
 
     internal VisceraSeerAbility(
         Creature source,
         Player controller,
-        SacrificeAnotherCreatureCost sacrificeCost,
+        SacrificeFilteredCost sacrificeCost,
         IEffect scryEffect)
         : base(
             source: source,

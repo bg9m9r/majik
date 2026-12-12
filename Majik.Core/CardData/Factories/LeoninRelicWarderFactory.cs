@@ -183,7 +183,7 @@ public static class LeoninRelicWarderFactory
         //   "When this creature leaves the battlefield, return the exiled
         //    card to the battlefield under its owner's control."
         // ----------------------------------------------------------------
-        var ltbCondition = new EventTriggerCondition<CardMovedEvent>(
+        var ltbCondition = Triggers.OnLeavesBattlefield(
             (e, _) => ReferenceEquals(e.Card, card)
                       && e.FromZone == ZoneType.Battlefield);
 

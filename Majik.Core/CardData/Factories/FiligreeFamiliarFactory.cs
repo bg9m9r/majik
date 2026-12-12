@@ -94,8 +94,7 @@ public static class FiligreeFamiliarFactory
         // ----------------------------------------------------------------
         // Dies triggered ability — CR 603.6c / 700.4.
         //   "When this creature dies, draw a card."
-        // Active in Battlefield + Graveyard: ZoneService stamps the zone
-        // before publishing the CardMovedEvent (mirrors Solemn Simulacrum).
+        // The ability triggers from the battlefield immediately before the move (CR 603.10a).
         // ----------------------------------------------------------------
         var diesEffect = Effect.WithContext(
             $"{CardName} dies: draw a card",
@@ -110,7 +109,7 @@ public static class FiligreeFamiliarFactory
             controller: owner,
             condition: Triggers.OnDies(card),
             effects: new IEffect[] { diesEffect },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
 
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);

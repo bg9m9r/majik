@@ -40,12 +40,12 @@ namespace Majik.Core.CardData.Factories;
 ///   subtypes; legendary supertype enforces the legend rule, CR 704.5j).
 /// - <b>Activated ability (CR 602.1)</b> with three components:
 ///   <c>{T}</c> (<see cref="AdditionalCost.Tap"/> on the source — CR 107.4),
-///   "sacrifice another creature" (<see cref="SacrificeAnotherCreatureCost"/>
+///   "sacrifice another creature" (<see cref="SacrificeFilteredCost"/>
 ///   — excludes Vannifar herself, CR 701.16a), and the sorcery-speed timing
 ///   rider (<c>sorcerySpeed: true</c> — CR 117.1a / 307.5 "Activate only as a
 ///   sorcery"; <see cref="Rules.ActionValidator"/> enforces it).
 /// - <b>Resolution — tutor a creature with EXACT mana value</b>: reads the
-///   sacrificed creature off <see cref="SacrificeAnotherCreatureCost.Sacrificed"/>
+///   sacrificed creature off <see cref="SacrificeFilteredCost.Sacrificed"/>
 ///   (captured during cost payment), computes the target mana value
 ///   <c>X = 1 + sacrificed.MV</c> (CR 202.3 — mana value off the printed
 ///   cost), searches the controller's library for a creature card whose mana
@@ -56,7 +56,7 @@ namespace Majik.Core.CardData.Factories;
 ///   through it so ETB triggers fire (CR 603.6a); raw-zone fallback otherwise.
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>Sacrifice-target prompt</b>: <see cref="SacrificeAnotherCreatureCost"/>
+/// - <b>Sacrifice-target prompt</b>: <see cref="SacrificeFilteredCost"/>
 ///   prompts via <see cref="ISacrificeChoiceCost"/> on the live
 ///   dispatch path and falls back to the first eligible creature deterministically
 ///   on factory-direct / bot-convenience paths (same gap as Carrion Feeder /
@@ -122,13 +122,13 @@ public static class PrimeSpeakerVannifarFactory
         // ----------------------------------------------------------------
         // CR 701.16a — with the game's event bus the sacrifice publishes
         // PermanentSacrificedEvent, so aristocrat payoffs see this outlet.
-        var sacrificeCost = new SacrificeAnotherCreatureCost(card, eventBus);
+        var sacrificeCost = SacrificeFilteredCost.AnotherCreature(card, eventBus);
 
         var tutorEffect = new Effect(
             $"{CardName}: tutor a creature with mana value == 1 + sacrificed creature's MV onto the battlefield, then shuffle",
             ctx =>
             {
-                var controller = abilitySource.Controller ?? owner;
+                var controller = ctx.Controller;
                 return TutorExactManaValueAsync(controller, sacrificeCost, ctx, ResolvingGame.Zones(ctx, zoneService));
             });
 
@@ -152,7 +152,7 @@ public static class PrimeSpeakerVannifarFactory
     /// </summary>
     public static async ValueTask TutorExactManaValueAsync(
         Player controller,
-        SacrificeAnotherCreatureCost sacrificeCost,
+        SacrificeFilteredCost sacrificeCost,
         ResolutionContext ctx,
         ZoneService? zoneService = null)
     {
@@ -162,12 +162,10 @@ public static class PrimeSpeakerVannifarFactory
         // The sacrifice is part of the activation cost (paid before resolution).
         // No captured sacrifice ⇒ the cost wasn't paid via the expected shape;
         // resolve as a no-op rather than tutor for an unbounded value.
-        var sacrificed = sacrificeCost.Sacrificed;
-        if (sacrificed == null) return;
+        var sacrificed = ctx.FirstSacrificed ?? sacrificeCost.LastPaid;
+        if (sacrificed is null) return;
 
-        // CR 202.3 — mana value reads off the printed cost. EXACT match:
-        // "mana value equal to 1 plus the sacrificed creature's mana value".
-        var targetMv = 1 + sacrificed.ManaCostValue.TotalValue;
+        var targetMv = 1 + sacrificed.ManaValue;
 
         var candidates = controller.Zones.Library.GetCards()
             .Where(c => c.HasType(CardType.Creature)
@@ -185,19 +183,9 @@ public static class PrimeSpeakerVannifarFactory
             // CR 603.6a — prefer the caller-supplied zoneService; fall back to
             // the registry so the dispatcher-driven path still routes through
             // the live ZoneService (ETB triggers fire on the tutored creature).
-            var effectiveZones = zoneService ?? ZoneServiceRegistry.Get(controller);
-            if (effectiveZones != null)
-            {
-                effectiveZones.MoveCard(
-                    pick, ZoneType.Library, ZoneType.Battlefield, controller);
-            }
-            else
-            {
-                controller.Zones.Library.RemoveCard(pick);
-                controller.Zones.Battlefield.AddCard(pick);
-                pick.SetZone(ZoneType.Battlefield);
-                pick.SetController(controller);
-            }
+            var effectiveZones = zoneService ?? ZoneServiceRegistry.Get(controller) ?? Game.GameBuilder.BuildDetached().Services.Zones;
+            await effectiveZones.MoveCardAsync(pick, ZoneType.Library, ZoneType.Battlefield, ctx, controller)
+                .ConfigureAwait(false);
         }
 
         // CR 701.20a — shuffle once after the search, whether or not a card
@@ -211,22 +199,22 @@ public static class PrimeSpeakerVannifarFactory
 /// creature to tutor a creature with mana value exactly one higher onto the
 /// battlefield, sorcery-speed only. Subclasses <see cref="ActivatedAbility"/>
 /// so the sacrifice cost is reachable from tests / bots that want to pre-set
-/// <see cref="SacrificeAnotherCreatureCost.Target"/> before activation.
+/// <see cref="SacrificeFilteredCost.Target"/> before activation.
 /// </summary>
 public sealed class PrimeSpeakerVannifarAbility : ActivatedAbility
 {
     /// <summary>
     /// The sacrifice cost on the ability — exposed so callers can pre-set
-    /// <see cref="SacrificeAnotherCreatureCost.Target"/> before activation and
-    /// read <see cref="SacrificeAnotherCreatureCost.Sacrificed"/> after.
+    /// <see cref="SacrificeFilteredCost.Target"/> before activation and
+    /// read <see cref="SacrificeFilteredCost.Sacrificed"/> after.
     /// </summary>
-    public SacrificeAnotherCreatureCost SacrificeChoice { get; }
+    public SacrificeFilteredCost SacrificeChoice { get; }
 
     internal PrimeSpeakerVannifarAbility(
         Creature source,
         Player controller,
         AdditionalCost tapCost,
-        SacrificeAnotherCreatureCost sacrificeCost,
+        SacrificeFilteredCost sacrificeCost,
         IEffect tutorEffect)
         : base(
             source: source,

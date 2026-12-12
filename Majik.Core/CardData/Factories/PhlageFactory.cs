@@ -97,7 +97,7 @@ public static class PhlageFactory
         // damage first, then lifegain).
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
-        var condition = new EventTriggerCondition<CardMovedEvent>(
+        var condition = Triggers.AfterZoneChange(
             (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var effect = Effect.WithContext(

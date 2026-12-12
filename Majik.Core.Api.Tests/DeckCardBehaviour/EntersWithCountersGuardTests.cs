@@ -367,7 +367,7 @@ public sealed class EntersWithCountersGuardTests
     };
 
     // A trigger condition on the card's own entry, in code (not a comment).
-    private static readonly Regex EntersTrigger = new(@"OnEnterBattlefieldSelf\(|EventTriggerCondition<CardMovedEvent>", RegexOptions.Compiled);
+    private static readonly Regex EntersTrigger = new(@"(?:OnEnterBattlefieldSelf|OnEntersOrLeavesBattlefield|AfterZoneChange)\(|EventTriggerCondition<CardMovedEvent>", RegexOptions.Compiled);
 
     /// <summary>The same class from the source side: the factory of no card in
     /// the inventory keeps an enters trigger that adds the clause's kind of

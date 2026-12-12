@@ -24,7 +24,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///
 /// CR 602.1 — activated ability ("cost: effect"). Cost = {T} (CR 602.5e,
 /// <see cref="AdditionalCost.Tap"/>) + sacrifice two other creatures (two
-/// <see cref="SacrificeAnotherCreatureCost"/>, CR 118.4). Resolution:
+/// <see cref="SacrificeFilteredCost"/>, CR 118.4). Resolution:
 ///   - "Any number of target players" — v1 affects every opponent. The affected
 ///     players are read from the LIVE game at resolution
 ///     (<c>ctx.Game.AllPlayers</c>) — NOT a captured opponents resolver — so the
@@ -131,8 +131,8 @@ public class PriestOfForgottenGodsFactoryTests
         var priest = PriestOfForgottenGodsFactory.Create(_alice);
         var ab = priest.Abilities.OfType<ActivatedAbility>().Single();
 
-        ab.Costs.OfType<SacrificeAnotherCreatureCost>()
-            .Should().HaveCount(2, "the cost is 'Sacrifice two other creatures'");
+        ab.Costs.OfType<SacrificeFilteredCost>()
+            .Should().ContainSingle().Which.SacrificeCount.Should().Be(2, "the cost is 'Sacrifice two other creatures'");
     }
 
     // -----------------------------------------------------------------------
@@ -318,8 +318,8 @@ public class PriestOfForgottenGodsFactoryTests
         var priest = PriestOfForgottenGodsFactory.Create(_alice);
         var ability = priest.Abilities.OfType<ActivatedAbility>().Single();
 
-        var originalCosts = ability.Costs.OfType<SacrificeAnotherCreatureCost>().ToList();
-        originalCosts.Should().HaveCount(2);
+        var originalCosts = ability.Costs.OfType<SacrificeFilteredCost>().ToList();
+        originalCosts.Should().ContainSingle().Which.SacrificeCount.Should().Be(2);
         originalCosts.Should().OnlyContain(
             c => c.Description.Contains(PriestOfForgottenGodsFactory.CardName),
             "the un-rebound sac costs exclude the original Priest");
@@ -333,8 +333,8 @@ public class PriestOfForgottenGodsFactoryTests
         rehomed.Source.Should().BeSameAs(bearer, "the re-homed ability is sourced on the bearer (CR 707.2)");
         rehomed.RebindSafe.Should().BeTrue("RebindTo preserves the re-source provenance");
 
-        var rehomedCosts = rehomed.Costs.OfType<SacrificeAnotherCreatureCost>().ToList();
-        rehomedCosts.Should().HaveCount(2);
+        var rehomedCosts = rehomed.Costs.OfType<SacrificeFilteredCost>().ToList();
+        rehomedCosts.Should().ContainSingle().Which.SacrificeCount.Should().Be(2);
         rehomedCosts.Should().OnlyContain(
             c => c.Description.Contains(bearer.Name)
                  && !c.Description.Contains(PriestOfForgottenGodsFactory.CardName),
@@ -345,7 +345,7 @@ public class PriestOfForgottenGodsFactoryTests
             .Should().Contain(c => c.Description.Contains("Tap"), "the {T} cost survives the re-home");
 
         // RebindTo is pure — the source ability's costs are untouched.
-        ability.Costs.OfType<SacrificeAnotherCreatureCost>()
+        ability.Costs.OfType<SacrificeFilteredCost>()
             .Should().OnlyContain(
                 c => c.Description.Contains(PriestOfForgottenGodsFactory.CardName),
                 "RebindTo did not mutate the source ability's costs");

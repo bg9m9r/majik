@@ -39,11 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="NecropedeFactory"/> / <see cref="ModularFactory"/>).
 ///   The -1/-1 counter is routed through <see cref="CountersService.Add"/>
 ///   so any replacement-bus rewrites apply (CR 614).
-/// - <c>activeZones</c> includes <see cref="ZoneType.Battlefield"/> +
-///   <see cref="ZoneType.Graveyard"/> so the trigger still matches
-///   after ZoneService stamps Zone = Graveyard before publishing
-///   (mirrors <see cref="NecropedeFactory"/> /
-///   <see cref="NihilSpellbombFactory"/> / <see cref="PersistFactory"/>).
+/// - The ability triggers from the battlefield immediately before the move (CR 603.10a).
 ///
 /// ## Wiring overloads
 ///
@@ -132,10 +128,8 @@ public static class FesteringMummyFactory
             condition: Triggers.OnDies(card),
             effects: new IEffect[] { diesEffect },
             interveningIf: null,
-            // activeZones: Battlefield + Graveyard so the trigger still
-            // matches after ZoneService stamps Zone = Graveyard before
-            // publishing (mirrors Necropede / Nihil Spellbomb / Persist).
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard },
+            // The ability triggers from the battlefield immediately before the move (CR 603.10a).
+            activeZones: [ZoneType.Battlefield],
             targetRequests: new[]
             {
                 TargetRequest.For(

@@ -23,6 +23,7 @@ public abstract partial record EffectDef
             var rc = context.Resolution;
             if (!await rc.Decisions.MayAsync(controller, rc.Game, $"Reveal {top.Name} from the top of your library?",
                     BotIntent.None, context.Source?.Name).ConfigureAwait(false)) return;
+            using var showing = HiddenZoneReveals.Show([top], ZoneType.Library);
             ResolvingGame.EventBus(rc, null)?.Publish(new CardRevealedEvent(top, controller, ZoneType.Library, context.Source?.Name ?? "Reveal"));
             if (Types.Any(type => CurrentTypes.HasType(top, type)) && SpellManaValue.With(top, x: 0) >= MinimumManaValue)
                 await Then.Resolve(context).ConfigureAwait(false);

@@ -166,8 +166,15 @@ public abstract class TreeProof<TNode> : INodeProof<TNode>
     protected static ActivatedAbilityDef Ability(IEnumerable<CostDef> costs, IEnumerable<TargetSpec> targets, EffectDef effect) =>
         new(new Seq<CostDef>(costs), new Seq<TargetSpec>(targets), effect, TimingDef.AnyTime);
 
-    protected static IEnumerable<TargetSpec> TargetsFor(EffectDef effect) => Mentions(effect, a => a is Affected.Target)
-        ? [TargetSpec.Target("target creature")] : [];
+    protected static IEnumerable<TargetSpec> TargetsFor(EffectDef effect)
+    {
+        if (!Mentions(effect, a => a is Affected.Target)) return [];
+        // Keep the two branches observable in a joined-subject proof. If the
+        // source were also the only pick, a mutant could drop the target slot.
+        return [Mentions(effect, a => a is Affected.Target { JoinedSource: not null })
+            ? TargetSpec.Target("another target creature")
+            : TargetSpec.Target("target creature")];
+    }
 
     protected static IEnumerable<CostDef> CostsFor(EffectDef effect) => UsesX(effect) ? [new CostDef.Mana("{X}")] : [Pay];
 
@@ -271,7 +278,8 @@ public abstract class TreeProof<TNode> : INodeProof<TNode>
     protected static Affected Other(Affected who) => who switch
     {
         Affected.ThisObject => new Affected.Each(Selector.Permanents(Majik.Core.Targeting.ObjectFilter.Any)),
-        Affected.Target t => new Affected.Target(t.Slot + 1),
+        Affected.Target t => t with { Slot = t.Slot + 1 },
+        Affected.Linked => new Affected.ThisObject(),
         _ => new Affected.ThisObject(),
     };
 }

@@ -13,7 +13,7 @@ namespace Majik.Core.Tests.TargetingGuards;
 /// (<c>TargetCollection.CollectAsync</c>) filters every pool through
 /// <c>TargetCollection.TargetableOnly</c>, and a prompt raised anywhere else
 /// must filter its pool through that same check (or through
-/// <c>Spell.IsLegalNewTarget</c> or <c>TargetEvaluator.Candidates</c>, #4601,
+/// <c>TargetEvaluator.Candidates</c>, #4601,
 /// which apply it).
 /// </summary>
 [Trait("Category", "Guard")]
@@ -57,7 +57,7 @@ public class TargetPromptSitesGuardTests(ITestOutputHelper output)
             if (Exempt.ContainsKey(rel)) continue;
             // #4601 — TargetEvaluator.Candidates applies the same check (it is
             // the one evaluation of a target requirement).
-            if (!text.Contains("TargetCollection.TargetableOnly(") && !text.Contains("IsLegalNewTarget(")
+            if (!text.Contains("TargetCollection.TargetableOnly(")
                 && !text.Contains("TargetEvaluator.Candidates(")) unfiltered.Add(rel);
         }
 

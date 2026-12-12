@@ -164,7 +164,7 @@ public static class BloodchiefAscensionFactory
         var drainTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<CardMovedEvent>((e, ability) =>
+            condition: Triggers.OnPutIntoGraveyardFromAnywhere((e, ability) =>
             {
                 var graveOwner = TryGetOpponentGraveyardMove(e, abilitySource, owner);
                 if (graveOwner == null) return false;
@@ -195,7 +195,7 @@ public static class BloodchiefAscensionFactory
         Permanent card,
         Player owner)
     {
-        if (e.ToZone != ZoneType.Graveyard) return null;
+        if (e.ArrivedCard is Permanent { IsToken: true }) return null;
         if (card.Counters.Count(CounterType.Quest) < QuestThreshold) return null;
 
         // CR 404.2 — a graveyard is owned by its player; "into an

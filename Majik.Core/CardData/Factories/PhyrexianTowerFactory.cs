@@ -21,7 +21,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ManaAbility"/>.
 /// - Second ability — <c>{T}, Sacrifice a creature: Add {B}{B}</c> — wired
 ///   via the additional-cost <see cref="ManaAbility"/> constructor. The
-///   <see cref="SacrificeAnotherCreatureCost"/> instance is exposed as
+///   <see cref="SacrificeFilteredCost"/> instance is exposed as
 ///   <see cref="PhyrexianTowerManaAbility.SacrificeChoice"/> so a caller
 ///   (test / bot) can pre-set <c>SacrificeChoice.Target</c> before
 ///   activation. <c>CanActivate</c> gates legality on:
@@ -74,7 +74,7 @@ public static class PhyrexianTowerFactory
         // {T}, Sacrifice a creature: Add {B}{B}
         // Additional-cost ManaAbility — CR 605.1 still applies.
         // ----------------------------------------------------------------
-        var sacrificeCost = SacrificeAnotherCreatureCost.ACreature(land, eventBus);
+        var sacrificeCost = SacrificeFilteredCost.ACreature(land, eventBus);
         land.AddAbility(new PhyrexianTowerManaAbility(land, owner, sacrificeCost));
 
         return land;
@@ -90,17 +90,17 @@ public sealed class PhyrexianTowerManaAbility : ManaAbility
 {
     /// <summary>
     /// The sacrifice cost paid as part of activating this ability. Set
-    /// <see cref="SacrificeAnotherCreatureCost.Target"/> before
+    /// <see cref="SacrificeFilteredCost.Target"/> before
     /// <see cref="ManaAbility.Activate"/> to pick a specific creature;
     /// otherwise the cost falls back to its deterministic first-eligible
-    /// pick (see <see cref="SacrificeAnotherCreatureCost"/>).
+    /// pick (see <see cref="SacrificeFilteredCost"/>).
     /// </summary>
-    public SacrificeAnotherCreatureCost SacrificeChoice { get; }
+    public SacrificeFilteredCost SacrificeChoice { get; }
 
     internal PhyrexianTowerManaAbility(
         Permanent source,
         Player controller,
-        SacrificeAnotherCreatureCost sacrificeCost)
+        SacrificeFilteredCost sacrificeCost)
         : base(
             source: source,
             controller: controller,

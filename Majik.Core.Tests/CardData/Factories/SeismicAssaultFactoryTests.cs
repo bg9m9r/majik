@@ -59,7 +59,7 @@ public class SeismicAssaultFactoryTests
         var card = SeismicAssaultFactory.Create(_alice);
         var burn = card.Abilities.OfType<ActivatedAbility>().Single();
 
-        burn.Costs.OfType<DiscardALandCardCost>().Should().ContainSingle(
+        burn.Costs.OfType<DiscardFilteredCost>().Should().ContainSingle(
             "the discard-a-land cost (CR 118.5)");
         burn.TargetRequests.Should().HaveCount(1);
         burn.TargetRequests[0].MinTargets.Should().Be(1);
@@ -71,7 +71,7 @@ public class SeismicAssaultFactoryTests
     {
         var card = SeismicAssaultFactory.Create(_alice);
         var cost = card.Abilities.OfType<ActivatedAbility>().Single()
-            .Costs.OfType<DiscardALandCardCost>().Single();
+            .Costs.OfType<DiscardFilteredCost>().Single();
 
         // A creature card in hand does not satisfy "discard a land card".
         var bear = new Creature("Grizzly Bears", "1G", 2, 2);
@@ -86,7 +86,7 @@ public class SeismicAssaultFactoryTests
     {
         var card = SeismicAssaultFactory.Create(_alice);
         var cost = card.Abilities.OfType<ActivatedAbility>().Single()
-            .Costs.OfType<DiscardALandCardCost>().Single();
+            .Costs.OfType<DiscardFilteredCost>().Single();
 
         var land = new Land("Mountain", subtypes: new[] { CardSubtype.Mountain });
         land.SetOwner(_alice);

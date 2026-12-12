@@ -2,7 +2,6 @@ using Majik.Core.Decisions;
 using Majik.Core.Abilities;
 using Majik.Core.Game;
 using Majik.Core.Players;
-using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
 using Majik.Core.Stack;
 using Majik.Core.Targeting;
@@ -48,9 +47,9 @@ namespace Majik.Core.Services;
 /// ## Choosing new targets for the copy (CR 707.10c)
 /// Every copy source goes through <see cref="PushCopyAsync"/> (guarded by
 /// <c>SpellCopyEffectsTests</c>): the copy's controller is asked, per target
-/// slot, for new targets from the live pool a cast would offer
+/// position, for new targets from the live pool a cast would offer
 /// (<see cref="TargetCollection"/>, including requests read from their
-/// description); choosing none keeps the slot's targets.
+/// description); choosing none keeps that position when possible.
 /// <see cref="PushCopyOfTopSpell"/> (no agent) keeps the targets and is for
 /// tests only.
 /// </summary>
@@ -92,17 +91,16 @@ public static class SpellCopier
         // Push as a new, distinct stack object above the original (CR 706.10a).
         // It is now the top of the stack and resolves first; what it targets
         // becomes the target of the copy (CR 707.10, 601.2c).
-        OntoTheStack.Put(stack, copy, EventsOf(copy));
+        OntoTheStack.PutSpellCopy(stack, copy, EventsOf(copy));
     }
 
     /// <summary>
     /// CR 707.10 / 706.10a + CR 707.10a — like <see cref="PushCopyOfTopSpell"/>,
     /// but the copier's controller MAY choose new targets for the copy. If the
-    /// original spell carries retained per-slot <see cref="TargetRequest"/>s
+    /// original spell carries retained per-slot <see cref="Players.Agents.TargetRequest"/>s
     /// (<see cref="Spell.RetargetRequests"/>) and
     /// <paramref name="decisions"/> + <paramref name="game"/> are supplied, the
-    /// player is asked per slot ("you may choose new targets for the copy"); a
-    /// slot they decline (empty pick) keeps the original's target verbatim.
+    /// player is asked per position ("you may choose new targets for the copy").
     /// Falls back to verbatim reuse when there are no requests, nobody to ask, or
     /// no game context.
     /// </summary>
@@ -124,15 +122,13 @@ public static class SpellCopier
         // CR 707.10a — "you may choose new targets for the copy". Only when the
         // original retained its per-slot requests and we have a live decision
         // surface; otherwise the copy keeps the original's targets verbatim.
-        if (decisions != null && game != null
-            && spell.RetargetRequests is { Count: > 0 } requests)
-        {
-            await RetargetCopyAsync(copy, requests, decisions, game, ct).ConfigureAwait(false);
-        }
+        if (decisions is not null && game is not null && spell.RetargetRequests is { Count: > 0 })
+            await new TargetChange(copy, game).ChooseAsync(copy.Controller, decisions, isCopy: true, ct)
+                .ConfigureAwait(false);
 
         // CR 707.10c — put on the stack with the targets decided for it, which
         // become the copy's targets, kept or new (CR 601.2c).
-        OntoTheStack.Put(stack, copy, EventsOf(copy));
+        OntoTheStack.PutSpellCopy(stack, copy, EventsOf(copy));
     }
 
     // The bus of the game the copy is in (a simulated copy of the game has its own).
@@ -196,84 +192,4 @@ public static class SpellCopier
         return PushCopyOfTopSpellAsync(stack, originalSpell, decisions, rc.Game, copyController, rc.Ct);
     }
 
-    /// <summary>
-    /// CR 707.10c — prompt the copy's controller, per target slot of the
-    /// original, to choose new targets for the copy. The prompt offers the
-    /// live pool a cast would (<see cref="TargetCollection"/>'s pool for the
-    /// slot's request, including a request read from its description), as the
-    /// copy's controller sees it, and only objects the copy can target. An
-    /// empty pick keeps the slot's targets; a pick names as many targets as
-    /// the slot has (CR 707.10, 115.7), or the decision refuses it. The copy's effects are rebuilt for
-    /// its targets as it resolves (<see cref="Spell.SetCopyTargetSlots"/>).
-    /// </summary>
-    private static async System.Threading.Tasks.ValueTask RetargetCopyAsync(
-        Spell copy,
-        IReadOnlyList<TargetRequest> requests,
-        IDecisions decisions,
-        GameContext game,
-        CancellationToken ct)
-    {
-        // The slots as the original announced them; a spell with no slot
-        // record (a test spell) has one target per request.
-        var original = copy.ChosenTargets.ToList();
-        var slots = copy.AnnouncedTargets is { } announced && announced.Count == requests.Count
-            ? announced.Select(s => s.ToList()).ToList()
-            : requests.Select((_, i) => i < original.Count ? new List<object> { original[i] } : new List<object>()).ToList();
-
-        var asController = game.AsSeenBy(copy.Controller);
-        // CR 400.7 — the slots whose targets were chosen for the copy: those
-        // are held as the objects they are now, the kept ones as the original's.
-        var chosenAnew = new HashSet<int>();
-        for (var slot = 0; slot < requests.Count; slot++)
-        {
-            var request = requests[slot];
-            // CR 707.10 / 115.7 — the number of targets is a choice copied from
-            // the original; only which objects are targeted may change. A slot
-            // that took no target ("up to") has nothing to change.
-            var count = slots[slot].Count;
-            if (count == 0) continue;
-            // #4601 — the copy's candidates: the requirement's spec evaluated for
-            // the copy's controller (TargetEvaluator, CR 115.4).
-            IReadOnlyList<object> candidates = TargetEvaluator.Candidates(
-                request.Spec, asController, new TargetChooser(copy.Controller, copy.Card, X: copy.ChosenX ?? 0));
-            // CR 601.2c — "another target": not one chosen for the slot it differs from.
-            if (request.DistinctFromRequest is { } other && other >= 0 && other < slots.Count)
-                candidates = candidates.Where(c => !slots[other].Any(t => ReferenceEquals(t, c))).ToList();
-            if (candidates.Count == 0) continue;
-
-            var current = string.Join(", ", slots[slot].Select(DescribeTarget));
-            var prompt = request.WithCandidates(candidates) with
-            {
-                MinTargets = 0,
-                MaxTargets = count,
-                Description = $"{copy.Card.Name} (copy): new target for \"{request.Description}\""
-                    + (current.Length > 0 ? $" — choose none to keep {current}" : ""),
-                CopyRetarget = new SpellCopyRetarget(copy.Card, slots[slot].ToList(), slot, requests.Count),
-            };
-
-            // #4611 — the decision judges the answer: all of the slot's new
-            // targets from the pool, or none.
-            var picks = await decisions.Ask(
-                new ChooseTargets(
-                    copy.Controller,
-                    new DecisionContext(DecisionReason.Targets, prompt.Description) { View = game, Intent = prompt.Intent },
-                    prompt),
-                ct).ConfigureAwait(false);
-            if (picks.Count > 0)
-            {
-                slots[slot] = picks.ToList();
-                chosenAnew.Add(slot);
-            }
-        }
-
-        copy.SetCopyTargetSlots(slots, chosenAnew);
-    }
-
-    private static string DescribeTarget(object target) => target switch
-    {
-        Player p => p.Name,
-        Majik.Core.Cards.ICard c => c.Name,
-        ISpell s => s.Card?.Name ?? "a spell",
-        _ => target.ToString() ?? "",
-    };
 }

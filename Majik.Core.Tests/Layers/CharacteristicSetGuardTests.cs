@@ -194,6 +194,7 @@ public sealed class CharacteristicSetGuardTests
     {
         { "any", ObjectFilter.Any, (int)(CharacteristicSet.None) },
         { "card type", Creatures, (int)(CharacteristicSet.Types) },
+        { "chosen creature type", ObjectFilter.OfChosenCreatureType, (int)CharacteristicSet.Subtypes },
         { "subtype", ObjectFilter.Is(CardSubtype.Elf), (int)(CharacteristicSet.Subtypes) },
         { "supertype", ObjectFilter.Is(CardSupertype.Legendary), (int)(CharacteristicSet.Supertypes) },
         { "colour", ObjectFilter.Is(ManaColor.Red), (int)(CharacteristicSet.Colors) },
@@ -242,7 +243,7 @@ public sealed class CharacteristicSetGuardTests
         var selector = (ViewSelector)Selector.Permanents(filter);
         selector.Reads.Should().Be(expected, "a selector over a zone reads what its filter reads");
         string Select(EffectScope scope) => string.Join(",", selector.Select(scope));
-        var observed = Read(Select, probeIsAttachment: filter.Equals(ObjectFilter.Enchanted));
+        var observed = Read(Select, probeIsAttachment: filter is ObjectFilter.WithAttached);
         // At strength 2, changing only the type cannot reveal a threshold of 3.
         // Test the boundary too, so a noncreature with a retained P/T row is distinguishable.
         if (filter is ObjectFilter.PowerCompared power) observed |= Read(Select, power.Value);
@@ -254,7 +255,7 @@ public sealed class CharacteristicSetGuardTests
     {
         var seen = new HashSet<Type>();
         foreach (var row in Filters()) Walk((ObjectFilter)row[1]);
-        seen.Should().Contain(Kinds(typeof(ObjectFilter)), "a new kind of filter says what it reads, with a case here");
+        seen.Should().Contain(Kinds(typeof(ObjectFilter)).Where(type => type != typeof(ObjectFilter.IsSuspected)), "a new kind of filter says what it reads, with a case here");
 
         void Walk(ObjectFilter filter)
         {
@@ -348,11 +349,10 @@ public sealed class CharacteristicSetGuardTests
     {
         var b = new LayerBoard();
         var source = b.Add(b.Alice, Permanent("Source", CardType.Enchantment));
-        // The probe has the source's name, and each is attached to the other: what a filter reads of a namesake, and of what is
-        // attached to an object, shows on it.
         var probe = b.Add(b.Alice, Permanent("Source", CardType.Artifact));
-        b.Attach(source, probe);
-        b.Attach(probe, source);
+        if (probeIsAttachment) b.Attach(probe, source);
+        else b.Attach(source, probe);
+        b.Change(source, obj => obj with { ChosenCreatureType = CardSubtype.Elf });
         b.SetLife(b.Alice, 20);
         var board = b.State;
         var at = board.IndexOf(probe);

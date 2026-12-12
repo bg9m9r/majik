@@ -80,7 +80,7 @@ public static class PuresteelPaladinFactory
         // Triggered ability — "Whenever an Equipment enters under your
         // control, you may draw a card." (CR 603.1)
         // ----------------------------------------------------------------
-        var equipmentEtbCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var equipmentEtbCondition = Triggers.AfterZoneChange((e, _) =>
             e.ToZone == ZoneType.Battlefield
             && e.Card.HasType(CardType.Artifact)
             && e.Card.HasSubtype(CardSubtype.Equipment)

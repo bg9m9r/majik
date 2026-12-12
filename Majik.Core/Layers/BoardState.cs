@@ -115,6 +115,8 @@ public sealed record BoardObject(
     /// <summary>The object this Aura, Equipment or Fortification is attached to (CR 301.5, 303.4).</summary>
     public ObjectRef? AttachedTo { get; init; }
 
+    public CardSubtype? ChosenCreatureType { get; init; }
+
     public bool Tapped { get; init; }
 
     /// <summary>CR 111.1 — it is a token.</summary>

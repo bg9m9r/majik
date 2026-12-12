@@ -34,10 +34,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="TokenFactory.CreateOnBattlefield"/> (which marks each
 ///   creature token as an Artifact via <c>AddCardType</c> below) and uses
 ///   <see cref="ZoneService"/> when supplied so ETB triggers on the
-///   tokens fire (e.g. Soul Warden). The trigger registers
-///   activeZones = {Battlefield, Graveyard} so it still matches once the
-///   card has been moved to the graveyard by ZoneService prior to the
-///   <see cref="CardMovedEvent"/> publish.
+///   tokens fire (e.g. Soul Warden). The ability triggers from the battlefield immediately before the move (CR 603.10a).
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>"You may" prompt</b>: the dies trigger always creates both
@@ -117,10 +114,8 @@ public static class WurmcoilEngineFactory
             controller: owner,
             condition: Triggers.OnDies(card),
             effects: new IEffect[] { diesEffect },
-            // activeZones: Battlefield + Graveyard so the trigger still
-            // matches after ZoneService stamps card.Zone = Graveyard
-            // before publishing the CardMovedEvent (same pattern as Undying).
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            // The ability triggers from the battlefield immediately before the move (CR 603.10a).
+            activeZones: [ZoneType.Battlefield]);
 
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);

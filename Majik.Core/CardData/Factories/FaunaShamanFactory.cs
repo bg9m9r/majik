@@ -35,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 ///   The three activation costs are composed from existing primitives:
 ///   <see cref="ManaCostCost"/> ("{G}"), <see cref="AdditionalCost.Tap"/> on
 ///   the source (CR 602.1 / 107.4 — the {T} symbol), and a
-///   <see cref="DiscardACreatureCardCost"/> (CR 117.1 / 701.16a — discard one
+///   <see cref="DiscardFilteredCost"/> (CR 117.1 / 701.16a — discard one
 ///   creature card from hand; the same creature-card-filtered cost Lotleth
 ///   Troll uses). The ability is repeatable while the controller can pay.
 /// - <b>Resolution — tutor a creature card to hand</b>: searches the
@@ -119,7 +119,7 @@ public static class FaunaShamanFactory
             {
                 new ManaCostCost(ActivationManaCost),
                 AdditionalCost.Tap(card),
-                new DiscardACreatureCardCost(),
+                DiscardFilteredCost.CreatureCard(),
             },
             effects: new IEffect[] { tutorEffect },
             rebindSafe: true);

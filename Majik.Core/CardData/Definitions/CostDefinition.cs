@@ -71,7 +71,7 @@ public sealed class SacrificeSelfCostDef : CostDefinition { }
 /// "Sacrifice an artifact" — a non-mana activation cost (CR 117 / CR 701.16)
 /// that sacrifices an artifact the controller controls (NOT necessarily this
 /// permanent). Routes through the pre-existing
-/// <see cref="Majik.Core.Costs.SacrificeAnArtifactCost"/> rail (the same one
+/// <see cref="Majik.Core.Costs.SacrificeFilteredCost"/> rail (the same one
 /// Arcbound Ravager / Atog use). Distinct from <see cref="SacrificeSelfCostDef"/>
 /// (which sacrifices the source permanent). The source is eligible to pay
 /// itself if it is an artifact (CR 701.16 — Arcbound Ravager); Atog is not an

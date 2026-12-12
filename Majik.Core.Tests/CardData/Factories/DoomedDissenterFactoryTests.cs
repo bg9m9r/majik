@@ -86,7 +86,7 @@ public class DoomedDissenterFactoryTests
     // ------------------------------------------------------------------
 
     [Fact]
-    public void DoomedDissenter_DiesTrigger_IsActiveInBattlefieldAndGraveyardZones()
+    public void DoomedDissenter_DiesTrigger_FunctionsOnTheBattlefield()
     {
         // The dies trigger must include Graveyard in its active zones because
         // ZoneService stamps card.Zone = Graveyard BEFORE publishing the
@@ -96,8 +96,7 @@ public class DoomedDissenterFactoryTests
         var trigger = card.Abilities.OfType<TriggeredAbility>().Single();
         trigger.ActiveZones.Should().Contain(ZoneType.Battlefield,
             "dies trigger is active while on the battlefield");
-        trigger.ActiveZones.Should().Contain(ZoneType.Graveyard,
-            "dies trigger must remain observable after ZoneService stamps zone (CR 603.6c)");
+        trigger.ActiveZones.Should().NotContain(ZoneType.Graveyard);
     }
 
     // ------------------------------------------------------------------

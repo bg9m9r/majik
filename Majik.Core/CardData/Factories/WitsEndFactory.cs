@@ -103,12 +103,7 @@ public static class WitsEndFactory
                         // CR 701.7a — each card moves from hand to graveyard.
                         // CR 701.7c — empty hand resolves as a no-op.
                         var hand = victim.Zones.Hand.GetCards().ToList();
-                        foreach (var card in hand)
-                        {
-                            victim.Zones.Hand.RemoveCard(card);
-                            victim.Zones.Graveyard.AddCard(card);
-                            card.SetZone(ZoneType.Graveyard);
-                        }
+                        Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(hand, Majik.Core.Zones.ZoneType.Graveyard);
                     }),
                 };
             });

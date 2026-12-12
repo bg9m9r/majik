@@ -40,11 +40,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>LTB token trigger</b> — <see cref="TriggeredAbility"/> over
 ///   <see cref="Triggers.OnDies"/> (CR 700.4 / 603.6 — Battlefield →
 ///   Graveyard self-move; <c>OnDies</c> is permanent-agnostic despite the
-///   creature-flavoured name). <c>activeZones = {Battlefield, Graveyard}</c>
-///   so the trigger still matches whether the engine evaluates the zone gate
-///   just-before the move (source still on battlefield, CR 603.10c
-///   last-known-information) or just-after (source already in graveyard) —
-///   mirrors Ichor Wellspring's / Chromatic Star's LTB wiring. Resolves to
+///   creature-flavoured name). The ability triggers from the battlefield immediately before the move (CR 603.10a). Resolves to
 ///   one Servo token.
 ///
 /// Both legs are independent triggered abilities (CR 603.3) — entering and
@@ -126,9 +122,7 @@ public static class ServoSchematicFactory
         // token. CR 700.4 / 603.6 — Battlefield → Graveyard self-move.
         // Triggers.OnDies is shape-generic over CardMovedEvent
         // (FromZone=Battlefield → ToZone=Graveyard for the source).
-        // activeZones={Battlefield, Graveyard} so the gate matches whether
-        // the engine evaluates pre- or post-move (CR 603.10c — mirrors Ichor
-        // Wellspring's LTB trigger).
+        // The ability triggers from the battlefield immediately before the move (CR 603.10a).
         // ----------------------------------------------------------------
         var ltbToken = Effect.WithContext(
             $"{CardName}: create a Servo token on LTB battlefield->graveyard",
@@ -139,7 +133,7 @@ public static class ServoSchematicFactory
             controller: owner,
             condition: Triggers.OnDies(schematic),
             effects: new IEffect[] { ltbToken },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
 
         schematic.AddAbility(ltbTrigger);
         triggers?.RegisterTriggeredAbility(ltbTrigger);

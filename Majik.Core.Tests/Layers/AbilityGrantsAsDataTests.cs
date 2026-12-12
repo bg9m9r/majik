@@ -42,18 +42,31 @@ public sealed class AbilityGrantsAsDataTests : IDisposable
             _game.Services.Effects.Register(AbilityEffects.PermanentsHave(lord, filter, Mana()));
         }
 
-        Exercise();
-        var start = GC.GetAllocatedBytesForCurrentThread();
-        Exercise();
-        var bytes = GC.GetAllocatedBytesForCurrentThread() - start;
-        bytes.Should().BeLessThan(4096, "24 unrelated counter changes should only allocate the ability-list enumerators");
+        Measure();
+        _game.Services.Effects.Register(PtEffects.PumpUntilEndOfTurn(bears[0], 1, 1));
+        Measure();
 
-        void Exercise()
+        void Measure()
+        {
+            Exercise(readAbilities: true);
+            var start = GC.GetAllocatedBytesForCurrentThread();
+            Exercise(readAbilities: false);
+            var mutations = GC.GetAllocatedBytesForCurrentThread() - start;
+            mutations.Should().Be(0, "none of the four selectors depend on these counters");
+
+            start = GC.GetAllocatedBytesForCurrentThread();
+            Exercise(readAbilities: true);
+            var bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+            bytes.Should().BeLessThan(4096, "only enumerating the ability lists should allocate");
+        }
+
+        void Exercise(bool readAbilities)
         {
             foreach (var bear in bears.AsSpan(0, 12))
             {
                 bear.Counters.Add(CounterType.PlusOnePlusOne);
-                Assert.Equal(4, bear.Abilities.OfType<ManaAbility>().Count());
+                if (readAbilities && bear.Abilities.OfType<ManaAbility>().Count() != 4)
+                    throw new InvalidOperationException("The bearer lost a grant during an unrelated mutation.");
                 bear.Counters.Remove(CounterType.PlusOnePlusOne);
             }
         }
@@ -181,8 +194,7 @@ public sealed class AbilityGrantsAsDataTests : IDisposable
         var other = Place("Other");
         var fired = 0;
         var grant = GrantedAbility.Triggered("leaves", source => new TriggeredAbility(source, source.Controller!,
-            new EventTriggerCondition<Majik.Core.Events.CardMovedEvent>((move, _) =>
-                ReferenceEquals(move.Card, other) && move.FromZone == Majik.Core.Zones.ZoneType.Battlefield),
+            Triggers.OnLeavesBattlefield((move, _) => ReferenceEquals(move.Card, other)),
             effects: [new Effect("leaves", () => fired++)]));
         _game.Services.Effects.Register(AbilityEffects.PermanentsHave(lord, ObjectFilter.Named("Bearer"), grant));
         using (_game.Services.Zones.Simultaneously())
@@ -206,9 +218,10 @@ public sealed class AbilityGrantsAsDataTests : IDisposable
         var fired = 0;
         var grant = GrantedAbility.Triggered(watchesDeparture ? "dies" : "put into a graveyard from anywhere",
             source => new TriggeredAbility(source, source.Controller!,
-                new EventTriggerCondition<Majik.Core.Events.CardMovedEvent>((move, _) =>
-                    ReferenceEquals(move.Card, other) && move.ToZone == Majik.Core.Zones.ZoneType.Graveyard
-                    && (!watchesDeparture || move.FromZone == Majik.Core.Zones.ZoneType.Battlefield)),
+                watchesDeparture
+                    ? Triggers.OnLeavesBattlefield((move, _) => ReferenceEquals(move.Card, other)
+                        && move.ToZone == Majik.Core.Zones.ZoneType.Graveyard)
+                    : Triggers.OnPutIntoGraveyardFromAnywhere((move, _) => ReferenceEquals(move.Card, other)),
                 effects: [new Effect("watch", () => fired++)]));
         new GrantAbilityToGroupLifecycle(grantor, _game.Services.Effects, _game.Services.EventBus,
             ObjectFilter.Any, grant, membershipProvider: () => [bearer]).Attach();
@@ -221,6 +234,104 @@ public sealed class AbilityGrantsAsDataTests : IDisposable
         }
         await _game.ResolveAsync();
         fired.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, 1)]
+    [Trait("Category", "Guard")]
+    public async Task AGrantReturningWithAnotherPlayersDeathUsesTheSameTiming(bool watchesDeparture, int expected)
+    {
+        using var game = new TestGame(carol: new TestSeat());
+        using var scope = game.Game.EnterScope();
+        var grantor = game.Place(game.Alice, new Enchantment("Grantor", "{2}"));
+        var bearer = game.Place(game.Bob, new Creature("Bearer", "{1}", 2, 2));
+        var other = game.Place(game.Carol, new Creature("Other", "{1}", 2, 2));
+        var controllers = new List<Majik.Core.Players.Player>();
+        var grant = GrantedAbility.Triggered("watch", source => new TriggeredAbility(source, source.Controller!,
+            watchesDeparture
+                ? Triggers.OnLeavesBattlefield((move, _) => ReferenceEquals(move.Card, other))
+                : Triggers.OnPutIntoGraveyardFromAnywhere((move, _) => ReferenceEquals(move.Card, other)),
+            effects: [Effect.WithContext("watch", rc => controllers.Add(rc.You(source)))]));
+        new GrantAbilityToGroupLifecycle(grantor, game.Services.Effects, game.Services.EventBus,
+            ObjectFilter.Named("Bearer"), grant).Attach();
+        var original = bearer.Abilities.OfType<TriggeredAbility>().Single();
+        var zones = game.Services.Zones;
+        zones.MoveCard(grantor, grantor.Zone, Majik.Core.Zones.ZoneType.Exile);
+        game.Services.Triggers.IsRegistered(original).Should().BeFalse();
+        using (zones.Simultaneously())
+        {
+            zones.MoveCard(other, other.Zone, Majik.Core.Zones.ZoneType.Graveyard);
+            zones.MoveCard(grantor, grantor.Zone, Majik.Core.Zones.ZoneType.Battlefield);
+        }
+        await game.ResolveAsync();
+        controllers.Should().Equal(Enumerable.Repeat(game.Bob, expected));
+        bearer.Abilities.OfType<TriggeredAbility>().Single().Should().NotBeSameAs(original);
+    }
+
+    [Fact]
+    [Trait("Category", "Guard")]
+    public void EverySelectiveInvalidationUpdatesTheFirstAbilityListInBothDirections()
+    {
+        var bearer = Place("Bearer");
+        var effects = _game.Services.Effects;
+        // Use a group, so asking for the bearer's abilities cannot refresh
+        // a self grant and hide a missing invalidation at the mutator.
+        var lord = _game.Place(_game.Alice, new Enchantment("Lord", "{1}"));
+        foreach (var input in Enum.GetValues<GrantMutation>())
+        {
+            if (input is GrantMutation.None or GrantMutation.All) continue;
+            (ObjectFilter Filter, Action Enter, Action Leave) mutation = input switch
+            {
+                GrantMutation.Counters => (ObjectFilter.HasCounters(),
+                    () => bearer.Counters.Add(CounterType.Charge), () => bearer.Counters.Remove(CounterType.Charge)),
+                GrantMutation.Keywords => (ObjectFilter.HasKeyword("Flying"),
+                    () => bearer.Counters.Add(new CounterType("Flying")), () => bearer.Counters.Clear()),
+                GrantMutation.Tapped => (ObjectFilter.Tapped, bearer.HoldTapped, bearer.ReverseTap),
+                GrantMutation.SpellsCast => (!ObjectFilter.YouHaveCastNoSpellThisTurn,
+                    _game.Alice.RecordSpellCast, _game.Alice.ResetTurnTrackers),
+                _ => throw new InvalidOperationException($"Exercise the new grant input {input} at its mutator."),
+            };
+            var grant = AbilityEffects.PermanentsHave(lord, ObjectFilter.Named("Bearer") & mutation.Filter, Mana());
+            effects.Register(grant);
+            bearer.Abilities.OfType<ManaAbility>().Should().BeEmpty();
+            mutation.Enter();
+            bearer.Abilities.OfType<ManaAbility>().Should().ContainSingle(input.ToString());
+            mutation.Leave();
+            bearer.Abilities.OfType<ManaAbility>().Should().BeEmpty(input.ToString());
+            effects.Unregister(grant);
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "Guard")]
+    public void ASpellChangesGroupMembershipThroughAnotherEffectsKeyword()
+    {
+        var bearer = Place("Bearer");
+        var lord = _game.Place(_game.Alice, new Enchantment("Lord", "{1}"));
+        var effects = _game.Services.Effects;
+        effects.Register(AbilityEffects.PermanentsHave(lord, ObjectFilter.HasKeyword("Flying"), Mana()));
+        effects.Register(AbilityEffects.HasWhileYouHaveCastNoSpell(bearer, "Flying"));
+        bearer.Abilities.OfType<ManaAbility>().Should().ContainSingle();
+        _game.Alice.RecordSpellCast();
+        bearer.Abilities.OfType<ManaAbility>().Should().BeEmpty();
+        _game.Alice.ResetTurnTrackers();
+        bearer.Abilities.OfType<ManaAbility>().Should().ContainSingle();
+    }
+
+    [Fact]
+    [Trait("Category", "Guard")]
+    public void KeywordCounterChangesReachDependentGrantsBeforeCounterObservers()
+    {
+        var bearer = Place("Bearer");
+        var lord = _game.Place(_game.Alice, new Enchantment("Lord", "{1}"));
+        _game.Services.Effects.Register(AbilityEffects.PermanentsHave(
+            lord, ObjectFilter.HasKeyword("Flying"), Mana()));
+        var observed = new List<bool>();
+        bearer.Counters.OnMutated = () => observed.Add(bearer.Abilities.OfType<ManaAbility>().Any());
+        bearer.Counters.Add(new CounterType("Flying"));
+        bearer.Counters.Clear();
+        observed.Should().Equal(true, false);
     }
 
     [Fact]

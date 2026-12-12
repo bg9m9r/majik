@@ -192,7 +192,7 @@ public static class SaffiEriksdotterFactory
                     source: abilitySource,
                     controller: owner,
                     about: saved,
-                    condition: new EventTriggerCondition<CardMovedEvent>(
+                    condition: Triggers.OnLeavesBattlefield(
                         (e, _) => saved.IsAbout(e)
                                   && e.FromZone == ZoneType.Battlefield
                                   && e.ToZone == ZoneType.Graveyard

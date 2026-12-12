@@ -223,18 +223,10 @@ public static class SoulGuideLanternFactory
         IReadOnlyList<Player>? allPlayers)
     {
         if (allPlayers == null) return;
-        foreach (var opp in ApnapOrdering.PlayersThisTurn(allPlayers))
-        {
-            // CR 102.1 — the controller is never their own opponent.
-            if (ReferenceEquals(opp, controller)) continue;
-            var graveyardCards = opp.Zones.Graveyard.GetCards().ToList();
-            foreach (var card in graveyardCards)
-            {
-                opp.Zones.Graveyard.RemoveCard(card);
-                opp.Zones.Exile.AddCard(card);
-                card.SetZone(ZoneType.Exile);
-            }
-        }
+        var cards = ApnapOrdering.PlayersThisTurn(allPlayers)
+            .Where(player => player != controller)
+            .SelectMany(player => player.Zones.Graveyard.GetCards());
+        Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(cards, ZoneType.Exile);
     }
 
     private static void DrawOne(Player owner)

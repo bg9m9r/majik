@@ -69,13 +69,13 @@ public static class Costs
     /// <summary>
     /// CR 117 / 701.16 — "Sacrifice an artifact" activation cost: sacrifice an
     /// artifact the controller controls (Atog / Arcbound Ravager). Routes
-    /// through the pre-existing <see cref="SacrificeAnArtifactCost"/> rail.
+    /// through the pre-existing <see cref="SacrificeFilteredCost"/> rail.
     /// When <paramref name="requireNontoken"/> is true, token artifacts are
     /// excluded (CR 111.8 — Thopter Foundry). The source is not excluded — it
     /// can pay itself if it is an artifact.
     /// </summary>
     public static ICost SacrificeAnArtifact(bool requireNontoken = false)
-        => new SacrificeAnArtifactCost(excludeSource: null, requireNontoken: requireNontoken);
+        => SacrificeFilteredCost.Artifact(excludeSource: null, requireNontoken: requireNontoken);
 
     /// <summary>
     /// CR 111.8 / 701.16 — "Sacrifice a token" activation cost: sacrifice a

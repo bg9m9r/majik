@@ -210,11 +210,7 @@ public static class HangarbackWalkerFactory
         // printed "for each +1/+1 counter" wording (no counters → no
         // tokens).
         //
-        // activeZones include Battlefield + Graveyard so the trigger is
-        // still active when the dying source has moved into the
-        // graveyard at resolve time (CR 603.10c — leaves-the-battlefield
-        // / dies triggers see the card in its new zone but the ability
-        // remains observable).
+        // The ability triggers from the battlefield immediately before the move (CR 603.10a).
         // ----------------------------------------------------------------
         var diesEffect = Effect.WithContext(
             $"{CardName}: create N Thopter tokens (N = +1/+1 counters at dies)",
@@ -253,7 +249,7 @@ public static class HangarbackWalkerFactory
             // CR 603.10c — dies trigger remains observable from the
             // graveyard at resolve time (same posture as Modular's
             // death trigger in ModularFactory.Build).
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
 
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);

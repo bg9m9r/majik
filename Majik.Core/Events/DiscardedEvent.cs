@@ -49,6 +49,8 @@ namespace Majik.Core.Events;
 /// </summary>
 public class DiscardedEvent : GameEvent
 {
+    public ICard? Source { get; init; }
+
     /// <summary>The player who discarded the card (CR 701.8a). The
     /// triggering player a "whenever you discard …" clause scopes against
     /// (CR 109.5).</summary>

@@ -8,7 +8,7 @@ namespace Majik.Core.Costs;
 /// "Discard [two or more] cards" as the cost of an activated ability (CR 701.8,
 /// 602.2b): the player chooses exactly that many cards of their hand.
 /// </summary>
-public sealed class DiscardCardsCost : ICost, IChooseCardsCost
+public sealed class DiscardCardsCost : CostWithSource, ICost, IChooseCardsCost
 {
     public DiscardCardsCost(int count)
     {
@@ -37,6 +37,6 @@ public sealed class DiscardCardsCost : ICost, IChooseCardsCost
         var picks = Majik.Core.Costs.ChosenCards.Resolve(this, player).ToList();
         ChosenCards = null;
         foreach (var card in picks)
-            Fx.DiscardCard(player, card, wasCost: true);
+            Fx.DiscardCard(player, card, wasCost: true, source: CostSource);
     }
 }

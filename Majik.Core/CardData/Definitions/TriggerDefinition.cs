@@ -51,12 +51,7 @@ public abstract class TriggerDefinition
     /// observable by <see cref="Majik.Core.Abilities.TriggerManager"/>) for
     /// this condition to fire — see
     /// <see cref="Majik.Core.Abilities.TriggeredAbility.ActiveZones"/>.
-    /// <c>null</c> means "use the engine default" (battlefield only). A
-    /// leaves-the-battlefield trigger such as <c>dies_self</c> overrides this
-    /// to include the Graveyard, because <see cref="Majik.Core.Zones.ZoneService"/>
-    /// stamps <c>card.Zone = Graveyard</c> before publishing the move event,
-    /// so the ability must still be observable from the Graveyard (CR 603.6d
-    /// / CR 700.4 — same posture as the hand-rolled dies factories).
+    /// <c>null</c> selects the battlefield (CR 113.6).
     /// </summary>
     public virtual IReadOnlyList<ZoneType>? ActiveZones => null;
 }
@@ -164,20 +159,9 @@ public sealed class AttacksSelfTriggerDef : TriggerDefinition { }
 /// "When this creature dies, …" / "When this permanent dies, …" (CR 700.4) —
 /// a Battlefield → Graveyard self move over
 /// <see cref="Majik.Core.Events.CardMovedEvent"/>. Maps to
-/// <see cref="Majik.Core.Abilities.Triggers.OnDies"/>. Overrides
-/// <see cref="TriggerDefinition.ActiveZones"/> to include the Graveyard so the
-/// ability is still observable after <see cref="Majik.Core.Zones.ZoneService"/>
-/// stamps the death (same posture as Haywire Mite / Aven Fisher). No extra
-/// fields; the source is always the card the ability lives on.
+/// <see cref="Majik.Core.Abilities.Triggers.OnDies"/>.
 /// </summary>
-public sealed class DiesSelfTriggerDef : TriggerDefinition
-{
-    private static readonly IReadOnlyList<ZoneType> BattlefieldAndGraveyard =
-        new[] { ZoneType.Battlefield, ZoneType.Graveyard };
-
-    /// <inheritdoc />
-    public override IReadOnlyList<ZoneType>? ActiveZones => BattlefieldAndGraveyard;
-}
+public sealed class DiesSelfTriggerDef : TriggerDefinition { }
 
 /// <summary>
 /// "At the beginning of your upkeep, …" (CR 500.1 / CR 603.1) — a phase /
@@ -272,17 +256,10 @@ public sealed class WheneverAnotherCreatureEntersTriggerDef : TriggerDefinition
 /// </list>
 /// </para>
 ///
-/// Overrides <see cref="TriggerDefinition.ActiveZones"/> to include the
-/// Graveyard so the ability is still observable after
-/// <see cref="Majik.Core.Zones.ZoneService"/> stamps the death — including the
-/// source's OWN death when <see cref="YouControlOnly"/> means the source
-/// counts (CR 603.6c — same posture as the hand-rolled Blood Artist /
-/// Zulaport Cutthroat factories).
+/// A battlefield ability looks back before the whole event (CR 603.10a).
 /// </summary>
 public sealed class WheneverAnotherCreatureDiesTriggerDef : TriggerDefinition
 {
-    private static readonly IReadOnlyList<ZoneType> BattlefieldAndGraveyard =
-        new[] { ZoneType.Battlefield, ZoneType.Graveyard };
 
     /// <summary>Restrict to creatures whose controller is the trigger
     /// controller (CR 109.5). Default <c>false</c> = any creature dying.</summary>
@@ -307,8 +284,6 @@ public sealed class WheneverAnotherCreatureDiesTriggerDef : TriggerDefinition
     /// </summary>
     public bool IncludeSelf { get; set; }
 
-    /// <inheritdoc />
-    public override IReadOnlyList<ZoneType>? ActiveZones => BattlefieldAndGraveyard;
 }
 
 /// <summary>
@@ -337,15 +312,10 @@ public sealed class WheneverAnotherCreatureDiesTriggerDef : TriggerDefinition
 /// </list>
 /// </para>
 ///
-/// Overrides <see cref="TriggerDefinition.ActiveZones"/> to include the
-/// Graveyard so the ability is still observable after
-/// <see cref="Majik.Core.Zones.ZoneService"/> stamps the death (same posture as
-/// <see cref="WheneverAnotherCreatureDiesTriggerDef"/>).
+/// A battlefield ability looks back before the whole event (CR 603.10a).
 /// </summary>
 public sealed class WheneverAnotherPermanentDiesTriggerDef : TriggerDefinition
 {
-    private static readonly IReadOnlyList<ZoneType> BattlefieldAndGraveyard =
-        new[] { ZoneType.Battlefield, ZoneType.Graveyard };
 
     /// <summary>Restrict to permanents whose controller is the trigger
     /// controller (CR 109.5). Default <c>false</c> = any permanent dying.</summary>
@@ -369,8 +339,6 @@ public sealed class WheneverAnotherPermanentDiesTriggerDef : TriggerDefinition
     /// </summary>
     public bool IncludeSelf { get; set; }
 
-    /// <inheritdoc />
-    public override IReadOnlyList<ZoneType>? ActiveZones => BattlefieldAndGraveyard;
 }
 
 /// <summary>

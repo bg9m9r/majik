@@ -24,7 +24,7 @@ namespace Majik.Core.CardData.Factories;
 ///   Goblin on their battlefield (including Skirk Prospector itself —
 ///   "Sacrifice a Goblin" has no "other" qualifier per oracle). The
 ///   additional-cost payer picks the first available Goblin
-///   deterministically (matching <see cref="Majik.Core.Costs.SacrificeAnotherCreatureCost"/>
+///   deterministically (matching <see cref="Majik.Core.Costs.SacrificeFilteredCost"/>
 ///   v1 behaviour) and routes it to the graveyard via raw zone
 ///   manipulation. The {R} output is added to the controller's mana pool
 ///   by <see cref="ManaAbility.Activate"/> as for any other mana source.
@@ -43,7 +43,7 @@ namespace Majik.Core.CardData.Factories;
 ///   (other Goblins before self), so optimal play (save Prospector for
 ///   last) is approximated but not agent-driven. A real "choose a Goblin
 ///   to sacrifice" prompt is queued behind the same agent-prompt MVP that
-///   <see cref="Majik.Core.Costs.SacrificeAnotherCreatureCost.Target"/>
+///   <see cref="Majik.Core.Costs.SacrificeFilteredCost.Target"/>
 ///   uses as a manual setter.
 /// - <b>Per-slot mana provenance</b>: produced mana is plain {R} with no
 ///   <see cref="Majik.Core.Mana.SpendRestriction"/> rider — this matches

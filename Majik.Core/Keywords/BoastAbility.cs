@@ -1,6 +1,9 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
+using Majik.Core.Domain.DomainEvents;
+using Majik.Core.Players;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.Keywords;
 
@@ -17,10 +20,11 @@ namespace Majik.Core.Keywords;
 /// </summary>
 public static class BoastAbility
 {
+    public const string Keyword = "Boast";
+
     /// <summary>
     /// The boast ability of <paramref name="source"/>, which the caller mounts
-    /// with <see cref="Permanent.AddAbility(IAbility)"/>; the "Boast" keyword
-    /// marker is added here.
+    /// with <see cref="Permanent.AddAbility(IAbility)"/>.
     /// </summary>
     public static ActivatedAbility Build(Permanent source, string cost, IReadOnlyList<IEffect> effects)
     {
@@ -34,18 +38,37 @@ public static class BoastAbility
             ?? throw new InvalidOperationException(
                 "Boast source must have a controller or owner.");
 
-        source.AddAbility(new KeywordAbility("Boast", source, controller));
-
         return new ActivatedAbility(
             source: source,
             controller: controller,
             costs: new ICost[] { new ManaCostCost(cost) },
-            effects: effects,
-            canActivateCheckCtx: game => source.AttackedOnTurn(game.TurnNumber))
+            effects: effects)
         {
-            OnceEachTurn = true,
-            TimesEachTurn = TimesEachTurn,
+            KeywordName = Keyword,
         };
+    }
+
+    /// <summary>CR 702.142b. An activation event, including one whose ability was later countered.</summary>
+    public static ITriggerCondition OnYouBoast() =>
+        new EventTriggerCondition<AbilityActivatedEvent>((activation, trigger) =>
+            activation.Ability is ActivatedAbility { IsBoast: true } ability
+            && ReferenceEquals(ability.Controller, trigger.Controller));
+
+    /// <summary>CR 118.7, 702.142b. A static reduction for each matching permanent you control.</summary>
+    public sealed record CostReduction(int Amount, ObjectFilter PerPermanent) : IAbility;
+
+    internal static int GenericDiscount(Player player)
+    {
+        var permanents = player.Zones.Battlefield.GetCards().OfType<Permanent>()
+            .Where(permanent => ReferenceEquals(permanent.Controller, player)).ToList();
+        var discount = 0;
+        foreach (var source in permanents)
+            foreach (var reducer in source.Abilities.OfType<CostReduction>())
+            {
+                var scope = new Effects.LiveScope(source, player, source.ActiveEffects);
+                discount += reducer.Amount * permanents.Count(permanent => Effects.LiveDefinition.Matches(reducer.PerPermanent, scope, permanent));
+            }
+        return discount;
     }
 
     /// <summary>
@@ -54,12 +77,12 @@ public static class BoastAbility
     /// </summary>
     public const string BoastTwiceMarker = "Boast Twice";
 
-    private static int TimesEachTurn(Card boaster)
+    internal static int TimesEachTurn(Card boaster)
     {
         var controller = (boaster as Permanent)?.Controller ?? boaster.Owner;
         // "during each of your turns": on another player's turn it stays once.
         var active = controller?.Game?.Services.Effects.ActivePlayer;
-        return controller is not null && (active is null || ReferenceEquals(active, controller))
+        return controller is not null && ReferenceEquals(active, controller)
             && controller.Zones.Battlefield.GetCards()
             .OfType<Permanent>()
             .Any(p => ReferenceEquals(p.Controller, controller)

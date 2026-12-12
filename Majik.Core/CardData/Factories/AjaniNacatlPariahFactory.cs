@@ -111,13 +111,13 @@ public static class AjaniNacatlPariahFactory
             source: card,
             controller: owner,
             // CR 603.2c, 603.10a — once per event, read as the Cats last were.
-            condition: BatchedTriggerCondition.On<CardMovedEvent>((e, _) =>
+            condition: new BatchedTriggerCondition(Triggers.OnLeavesBattlefield((e, a) =>
                 e.FromZone == ZoneType.Battlefield
                 && e.ToZone == ZoneType.Graveyard
                 && !ReferenceEquals(e.DepartedCard, card)
                 && e.LkiHasType(CardType.Creature)
                 && e.LkiHasSubtype(CardSubtype.Cat)
-                && ReferenceEquals(e.LkiController, card.Controller ?? owner)),
+                && ReferenceEquals(e.LkiController, a.Controller))),
             effects: new IEffect[]
             {
                 Fx.Inline($"{FrontName}: you may exile him, then return him transformed", async rc =>

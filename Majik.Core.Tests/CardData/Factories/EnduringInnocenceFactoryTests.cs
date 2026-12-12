@@ -126,7 +126,7 @@ public class EnduringInnocenceFactoryTests : IDisposable
     // ActiveZones include the Graveyard (so it survives the death zone-move).
     private static TriggeredAbility DiesTriggerOf(Creature c) =>
         c.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.ActiveZones.Contains(ZoneType.Graveyard));
+            .Single(t => t.Condition.ZoneTiming == ZoneTriggerTiming.LookBack);
 
     [Fact]
     public void DrawTrigger_AnotherSmallCreatureEnters_DrawsACard()

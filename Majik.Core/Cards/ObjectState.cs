@@ -25,6 +25,9 @@ internal sealed class ObjectState
     /// <summary>What holds only of a spell being cast or on the stack.</summary>
     public SpellStamps? Spell;
 
+    /// <summary>CR 701.20. Who may see this object in a hidden zone.</summary>
+    public List<HiddenZoneReveals.Grant>? Reveals;
+
     /// <summary>Permissions to cast or play it from where it is.</summary>
     public CastPermissions? Permissions;
 
@@ -122,6 +125,7 @@ internal sealed class ObjectState
     public ObjectState CopyInPlace(Permanent? owner)
     {
         var copy = CopyFor(owner);
+        copy.Reveals = Reveals;
         copy.Permanent = owner is null ? null : Permanent?.CopyInPlace(owner);
         return copy;
     }

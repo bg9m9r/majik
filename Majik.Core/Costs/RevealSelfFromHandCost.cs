@@ -34,6 +34,7 @@ public sealed class RevealSelfFromHandCost : ICost, IRebindableCost, IBusAwareCo
         ArgumentNullException.ThrowIfNull(caster);
         if (!CanPay(caster))
             throw new InvalidPlayerActionException($"Cannot pay {Description}: the card is not in {caster.Name}'s hand.");
+        using var showing = HandReveals.RevealToAll([_self]);
         eventBus?.Publish(new CardRevealedEvent(_self, caster, ZoneType.Hand, Description));
     }
 }

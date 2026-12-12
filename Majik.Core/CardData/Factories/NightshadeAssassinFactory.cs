@@ -188,6 +188,7 @@ public static class NightshadeAssassinFactory
         // ----- X = the number of black cards the controller chooses to reveal.
         var revealed = await ChooseRevealAsync(rc, controller, blackInHand).ConfigureAwait(false);
         var x = revealed.Count;
+        using var showing = HandReveals.RevealToAll(revealed);
 
         // CR 701.16 — public reveal of each chosen card.
         if (eventBus != null)

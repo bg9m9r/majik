@@ -40,18 +40,28 @@ public sealed record ActivatedAbilityDef : FrameDef
     /// does what its costs and effect say, and a word that stands for a rule is no flavor word.</summary>
     public string? FlavorWord { get; }
 
+    /// <summary>CR 702.142. This activated ability is a boast ability.</summary>
+    public bool Boast { get; init; }
+
+    /// <summary>The reader's activated form of a CR 702.178 conditional grant.</summary>
+    public bool MaxSpeed { get; init; }
+
+    /// <summary>CR 113.6b. The zone specified by the ability, if its costs do not specify it.</summary>
+    public Zones.ZoneType? ActivatedFrom { get; init; }
+
     internal override IEnumerable<LinkDef> Reads => Effect.Links;
 
-    internal override void Materialize(FrameBuildContext context)
-    {
-        context.Add(Bind(context.Card, context.Owner));
-    }
+    internal override void Materialize(FrameBuildContext context) => Materialize(context, printedLine: null);
+
+    internal void Materialize(FrameBuildContext context, string? printedLine) =>
+        context.Add(Bind(context.Card, context.Owner, printedLine), atMaxSpeed: MaxSpeed);
 
     internal ActivatedAbility Bind(Cards.ICard card, Players.Player owner, string? printedLine = null)
     {
+        if (MaxSpeed) printedLine = Keywords.SpeedRules.GrantedText(printedLine) ?? printedLine;
         var cost = new CostContext(card, owner);
         var effect = Effect;
-        return new ActivatedAbility(
+        var ability = new ActivatedAbility(
             source: card,
             controller: owner,
             costs: Costs.Select(part => part.Bind(cost)).ToList(),
@@ -61,8 +71,11 @@ public sealed record ActivatedAbilityDef : FrameDef
             rebindSafe: true)
         {
             Definition = this,
+            ActivatedFrom = ActivatedFrom,
             Label = printedLine ?? FlavorWord,
+            KeywordName = Boast ? Keywords.BoastAbility.Keyword : null,
         };
+        return ability;
     }
 
     internal sealed class BoundEffect(EffectDef node, Cards.ICard card, string description) : IEffect

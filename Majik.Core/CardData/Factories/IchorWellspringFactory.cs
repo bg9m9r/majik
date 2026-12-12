@@ -32,11 +32,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>LTB draw trigger</b> — <see cref="TriggeredAbility"/> over
 ///   <see cref="Triggers.OnDies"/> (CR 700.4 / 603.6 — Battlefield →
 ///   Graveyard self-move; <c>OnDies</c> is permanent-agnostic despite the
-///   creature-flavoured name). <c>activeZones = {Battlefield, Graveyard}</c>
-///   so the trigger still matches whether the engine evaluates the zone gate
-///   just-before the move (source still on battlefield, CR 603.10c
-///   last-known-information) or just-after (source already in graveyard) —
-///   mirrors <see cref="ChromaticStarFactory"/>'s LTB wiring. Resolves to
+///   creature-flavoured name). The ability triggers from the battlefield immediately before the move (CR 603.10a). Resolves to
 ///   <see cref="Fx.DrawCards"/>(controller, 1).
 ///
 /// Both legs are independent triggered abilities (CR 603.3) — entering and
@@ -99,9 +95,7 @@ public static class IchorWellspringFactory
         // ...or is put into a graveyard from the battlefield, draw a card.
         // CR 700.4 / 603.6 — Battlefield → Graveyard self-move. Triggers.
         // OnDies is shape-generic over CardMovedEvent (FromZone=Battlefield
-        // → ToZone=Graveyard for the source). activeZones={Battlefield,
-        // Graveyard} so the gate matches whether the engine evaluates pre-
-        // or post-move (mirrors Chromatic Star's LTB trigger).
+        // → ToZone=Graveyard for the source). The ability triggers from the battlefield immediately before the move (CR 603.10a).
         // ----------------------------------------------------------------
         var ltbDraw = Fx.ControllerDraws(well, 1, "Ichor Wellspring: draw a card on death");
 
@@ -110,7 +104,7 @@ public static class IchorWellspringFactory
             controller: owner,
             condition: Triggers.OnDies(well),
             effects: new IEffect[] { ltbDraw },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
 
         well.AddAbility(ltbTrigger);
         triggers?.RegisterTriggeredAbility(ltbTrigger);

@@ -175,7 +175,7 @@ public static class MausoleumWandererFactory
         // Effect: register a PumpUntilEndOfTurnEffect for +1/+1 EOT on
         // Wanderer (CR 613.1f, Layer 7c).
         // ----------------------------------------------------------------
-        var pumpCondition = new EventTriggerCondition<CardMovedEvent>(
+        var pumpCondition = Triggers.AfterZoneChange(
             (e, _) => e.ToZone == ZoneType.Battlefield
                       && e.Card.HasType(CardType.Creature)
                       && e.Card.HasSubtype(CardSubtype.Spirit)

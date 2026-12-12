@@ -141,7 +141,7 @@ public static class SpelunkingFactory
         //    land card from your hand onto the battlefield. If you put a Cave
         //    onto the battlefield this way, you gain 4 life."
         // ----------------------------------------------------------------
-        var etbCondition = new EventTriggerCondition<CardMovedEvent>(
+        var etbCondition = Triggers.AfterZoneChange(
             (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = new Effect(

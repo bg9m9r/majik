@@ -32,24 +32,60 @@ public sealed class TargetPhraseFamily : INodeFamily<TargetSpec>
     public TargetSpec? Read(Phrase phrase, IGrammar grammar)
     {
         var text = SliceInfo.Lower(phrase.Text);
-        if (!text.StartsWith("target ", StringComparison.Ordinal) && !text.StartsWith("another target ", StringComparison.Ordinal)) return null;
-        var another = text.StartsWith("another ", StringComparison.Ordinal);
-        var body = text[(another ? "another target ".Length : "target ".Length)..];
-        var filter = ReadFilter(body);
+        var target = text.IndexOf("target ", StringComparison.Ordinal);
+        if (target < 0) return null;
+        var prefix = text[..target];
+        var body = text[(target + "target ".Length)..];
+        var count = ReadCount(prefix);
+        if (count is not { } terms) return null;
+        var singular = terms.Max > 1 ? ReadPlural(body) : body;
+        var filter = singular is null ? null : ReadFilter(singular);
         if (filter is null) return null;
         var rendered = WriteFilter(filter);
-        if (rendered != body) return null;
-        return new TargetSpec(Selector.Permanents(filter), 1, 1, new TargetRules(another))
+        if ((terms.Max > 1 ? WritePlural(rendered) : rendered) != body) return null;
+        return new TargetSpec(Selector.Permanents(filter), terms.Min, terms.Max, new TargetRules(terms.Other))
         {
-            Description = Prefix(another) + rendered,
+            Description = text,
         };
     }
 
-    private static string Prefix(bool another) => another ? "another target " : "target ";
+    private static (int Min, int Max, bool Other)? ReadCount(string prefix)
+    {
+        if (prefix == "") return (1, 1, false);
+        if (prefix == "another ") return (1, 1, true);
+        var other = prefix.EndsWith(" other ", StringComparison.Ordinal);
+        var count = other ? prefix[..^" other ".Length] : prefix.TrimEnd();
+        if (count == "any number of") return (0, int.MaxValue, other);
+        var optional = count.StartsWith("up to ", StringComparison.Ordinal);
+        var n = LineText.NumberOf(optional ? count["up to ".Length..] : count);
+        return n > (optional ? 0 : 1) ? (optional ? 0 : n, n, other) : null;
+    }
+
+    private static string CountText(TargetSpec spec)
+    {
+        if (spec is { Min: 1, Max: 1 }) return spec.Rules.NotItsSource ? "another " : "";
+        var count = spec switch
+        {
+            { Min: 0, Max: int.MaxValue } => "any number of",
+            { Min: 0 } when LineText.NumberWord(spec.Max) is { } n => $"up to {n}",
+            _ when spec.Min == spec.Max && LineText.NumberWord(spec.Max) is { } n => n,
+            _ => throw new InvalidOperationException("The count has no printed wording."),
+        };
+        return spec.Rules.NotItsSource ? $"{count} other " : $"{count} ";
+    }
+
+    // The counted readings are creature nouns; other plural noun forms have their own readings.
+    private static readonly Regex CreatureNoun = new(@"\bcreature\b", RegexOptions.CultureInvariant);
+    private static readonly Regex CreaturePlural = new(@"\bcreatures\b", RegexOptions.CultureInvariant);
+
+    private static string? ReadPlural(string body) =>
+        CreaturePlural.IsMatch(body) ? CreaturePlural.Replace(body, "creature", 1) : null;
+
+    private static string WritePlural(string body) => CreatureNoun.Replace(body, "creatures", 1);
 
     public string Render(TargetSpec node, IRenderer renderer)
     {
-        if (node.Filter is not ZoneSelector { Zone: Zones.ZoneType.Battlefield } selector || node.Min != 1 || node.Max != 1
+        if (node.Filter is not ZoneSelector { Zone: Zones.ZoneType.Battlefield } selector
             || node.Rules.DistinctFromRequest is not null || node.Rules.ControlledByRequest is not null)
             throw new InvalidOperationException("Expected a single independent battlefield target.");
         var body = WriteFilter(selector.Filter);
@@ -57,7 +93,7 @@ public sealed class TargetPhraseFamily : INodeFamily<TargetSpec>
         // same words as a tree with status shared across the whole list.
         if (ReadFilter(body) != selector.Filter)
             throw new InvalidOperationException("The target filter has no unambiguous printed wording.");
-        return Prefix(node.Rules.NotItsSource) + body;
+        return $"{CountText(node)}target {(node.Max > 1 ? WritePlural(body) : body)}";
     }
 
     // In the noun, "or" joins

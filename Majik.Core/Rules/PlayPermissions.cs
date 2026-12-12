@@ -145,6 +145,11 @@ public static class PlayPermissions
                 ways.Add(Way(GraveyardWayId, new GraveyardCastAlternativeCost(
                     $"Cast {card.Name} from your graveyard", stamped)));
             }
+            else if (concrete.Abilities.Any(a => a is Definitions.GraveyardCastPermissionDef.GraveyardCastPermission))
+            {
+                ways.Add(Way(GraveyardWayId, new GraveyardCastAlternativeCost(
+                    $"Cast {card.Name} from your graveyard", concrete.ManaCostValue, new PrintedPermissionUse())));
+            }
             if (concrete.PrintedGraveyardCastCost is { } printed)
             {
                 ways.Add(Way(GraveyardPrintedWayId, new GraveyardCastAlternativeCost(
@@ -206,6 +211,14 @@ public static class PlayPermissions
     private static ICard? TopOfLibrary(Player player) => player.Zones.Library.GetCards().FirstOrDefault();
 
     private static bool IsLand(ICard card) => CurrentTypes.HasType(card, CardType.Land);
+
+    private sealed class PrintedPermissionUse : IGraveyardCastGate
+    {
+        public bool CanCast(ICard card, Player caster) => ReferenceEquals(card.Owner, caster)
+            && card.Abilities.Any(a => a is Definitions.GraveyardCastPermissionDef.GraveyardCastPermission);
+
+        public void NotePerformed(ICard card, Player caster) { }
+    }
 
     /// <summary>A cast made under a standing graveyard permission: legal while
     /// it is still given, and it uses up a once-each-turn one (CR 601.2h).</summary>

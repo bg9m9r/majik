@@ -25,11 +25,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1)
 /// - 3/2 Creature — Eldrazi at {2}{C}.
 /// - <b>Dies trigger (CR 603.6c / CR 700.4)</b>: Battlefield → Graveyard
-///   <see cref="CardMovedEvent"/> filtered to this card. Active zones =
-///   {Battlefield, Graveyard} so the trigger still matches once the card
-///   has been moved to the graveyard by <see cref="ZoneService"/> prior
-///   to the <see cref="CardMovedEvent"/> publish (mirrors Wurmcoil
-///   Engine's dies-trigger active-zones posture; CR 603.6d "looks back").
+///   <see cref="CardMovedEvent"/> filtered to this card. The ability triggers from the battlefield immediately before the move (CR 603.10a).
 /// - On resolution:
 ///   1. Peek the controller's top library card (CR 701.16 — reveal).
 ///      A <see cref="CardRevealedEvent"/> is published when an
@@ -133,17 +129,14 @@ public static class MatterReshaperFactory
         //    card with mana value 3 or less. Otherwise, put that card into
         //    your hand."
         //
-        // ActiveZones = {Battlefield, Graveyard} — same posture as Wurmcoil
-        // Engine: the trigger's zone-guard must still match after ZoneService
-        // has moved the card to the graveyard before publishing the
-        // CardMovedEvent.
+        // The ability triggers from the battlefield immediately before the move (CR 603.10a).
         //
         // "You" is the trigger's controller: the player who controlled Matter
         // Reshaper when it died (CR 603.3a, read from last-known information,
         // CR 603.10a), stamped on the ability by the condition so a stolen
         // Matter Reshaper reveals its controller's library, not its owner's.
         // ----------------------------------------------------------------
-        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
+        var diesCondition = Triggers.OnLeavesBattlefield((e, ability) =>
         {
             if (!ReferenceEquals(e.DepartedCard, abilitySource) || e.FromZone != ZoneType.Battlefield || e.ToZone != ZoneType.Graveyard)
                 return false;
@@ -161,10 +154,8 @@ public static class MatterReshaperFactory
             controller: owner,
             condition: diesCondition,
             effects: new IEffect[] { diesEffect },
-            // ActiveZones = Battlefield + Graveyard (Wurmcoil posture) so
-            // the trigger still matches after ZoneService has stamped the
-            // card's Zone = Graveyard before publishing the CardMovedEvent.
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            // The ability triggers from the battlefield immediately before the move (CR 603.10a).
+            activeZones: [ZoneType.Battlefield]);
 
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);
@@ -185,6 +176,7 @@ public static class MatterReshaperFactory
         var top = you.Zones.Library.GetCards().FirstOrDefault();
         if (top == null) return; // CR 701.16 — nothing to reveal.
 
+        using var showing = HiddenZoneReveals.Show([top], ZoneType.Library);
         eventBus?.Publish(new CardRevealedEvent(top, you, ZoneType.Library, CardName));
 
         // CR 110.4a — a permanent card has a permanent type; CR 202.3b — {X} counts 0 off the stack.

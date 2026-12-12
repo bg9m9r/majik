@@ -160,7 +160,7 @@ public class PhyrexiasCoreTests
             .Single();
 
         var sacCost = activated.Costs
-            .OfType<Majik.Core.Costs.SacrificeAnArtifactCost>()
+            .OfType<Majik.Core.Costs.SacrificeFilteredCost>()
             .Single();
 
         // No artifact on the battlefield — the land itself is NOT an artifact,

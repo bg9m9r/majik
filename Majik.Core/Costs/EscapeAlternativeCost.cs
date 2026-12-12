@@ -177,13 +177,9 @@ public sealed class EscapeAlternativeCost : IAlternativeCost, IChooseCardsCost
         catch (Majik.Core.Domain.Exceptions.InvalidPlayerActionException) { return false; }
         if (picks.Count != ExileFromGraveyardCount) return false;
 
-        foreach (var pick in picks)
-        {
-            caster.Zones.Graveyard.RemoveCard(pick);
-            caster.Zones.Exile.AddCard(pick);
-            pick.SetZone(ZoneType.Exile);
-            _exiled.Add(pick);
-        }
+        var selected = picks.ToArray();
+        Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(selected, ZoneType.Exile);
+        _exiled.AddRange(selected.Where(paymentCard => paymentCard.Zone == ZoneType.Exile));
 
         Paid = true;
         return true;

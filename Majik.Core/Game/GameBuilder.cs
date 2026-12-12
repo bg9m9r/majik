@@ -168,20 +168,22 @@ public static class GameBuilder
         // once the players are seated and their existing registrations have been carried.
         foreach (var effect in services.Effects.RegisteredEffects.OfType<DefinedEffect>().Where(e => e.Copy is not null).ToArray())
             effect.Copy!.RestoreInGameCopy(services.Effects);
+        foreach (var player in game.Players)
+            if (player.Speed > 0) Keywords.SpeedRules.RegisterTrigger(player, services.Triggers);
         // CR 903.9b — the copy's own, over its own Commander state.
         CommanderReturnReplacement.Register(game);
-        if (source is not null) CarryDefeats(source, services, state);
+        if (source is not null) CarryTriggers(source, services, state);
         return (game, state);
     }
 
-    // CR 704.5v — a defeat ability waiting or on the stack keeps its Siege alive in the copy too.
+    // CR 704.5v, 702.179d — rules triggers can be copied whether waiting or on the stack.
     // A method of its own: a closure over the cloner's state in BuildCopy would be shared with the
     // lambda the copy's services keep, and would hand the copy the source game's objects.
-    private static void CarryDefeats(Game source, GameServices services, ClonedGame state)
+    private static void CarryTriggers(Game source, GameServices services, ClonedGame state)
     {
         TriggeredAbility Copied(TriggeredAbility live) => (TriggeredAbility)state.Rebinder.Rebind(live)!;
-        services.Stack.CarryDefeatsFrom(source.Services.Stack, Copied);
-        services.Triggers.CarryWaitingDefeatsFrom(source.Services.Triggers, Copied);
+        services.Stack.CarryRulesTriggersFrom(source.Services.Stack, Copied);
+        services.Triggers.CarryWaitingTriggersFrom(source.Services.Triggers, Copied);
     }
 
     /// <summary>
@@ -269,8 +271,8 @@ public static class GameBuilder
         // effects added and removed are published.
         var effects = new ContinuousEffectsService(bus) { PlayersProvider = players };
         var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var zones = new ZoneService(bus, replacements);
+        var triggers = new TriggerManager(stack, bus) { Layers = effects };
+        var zones = new ZoneService(bus, replacements) { Triggers = triggers };
         stack.ZoneService = zones;
         var sba = new StateBasedActions(bus, zones, triggers, replacements);
         var resolver = new StackResolver(bus, zones, sba);

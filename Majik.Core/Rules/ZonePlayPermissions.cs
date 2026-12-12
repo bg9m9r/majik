@@ -39,8 +39,15 @@ public sealed record ZonePlayPermission
     /// <summary>"Once during each of your turns". Casts from a graveyard only.</summary>
     public bool OnceEachTurn { get; init; }
 
-    /// <summary>The top card of the library is revealed, or may be looked at.</summary>
-    public bool RevealsTop { get; init; }
+    /// <summary>CR 401.2, 701.20. Who can see the top card while this grant holds.</summary>
+    public LibraryTopVisibility TopVisibility { get; init; }
+
+    /// <summary>Whether the controller may see the top card under this permission.</summary>
+    public bool RevealsTop
+    {
+        get => TopVisibility != LibraryTopVisibility.Hidden;
+        init => TopVisibility = value ? LibraryTopVisibility.Controller : LibraryTopVisibility.Hidden;
+    }
 
     /// <summary>CR 118.9 — what a cast made this way pays instead of the mana
     /// cost (Bolas's Citadel). Casts from the library only.</summary>
@@ -121,6 +128,21 @@ public static class ZonePlayPermissions
         });
     }
 
+    /// <summary>A standing reveal of every library grants visibility without permission to play cards.</summary>
+    internal static void RevealEveryLibraryWhileOnBattlefield(Card source)
+    {
+        var reveal = new ZonePlayPermission { From = ZoneType.Library, TopVisibility = LibraryTopVisibility.Public };
+        source.AddBattlefieldRegistration(() =>
+        {
+            var token = new object();
+            var controller = source.Controller ?? source.Owner;
+            if (controller?.Game is { } game)
+                foreach (var player in game.Players) Add(token, player, reveal);
+            else if (controller is not null) Add(token, controller, reveal);
+            return () => Remove(token);
+        });
+    }
+
     /// <summary>Give <paramref name="player"/> a permission until
     /// <see cref="Remove"/> is called with <paramref name="token"/>.
     /// Idempotent for the same token, player and permission.</summary>
@@ -168,10 +190,19 @@ public static class ZonePlayPermissions
         List<Grant> grants;
         lock (store.Gate)
         {
+            if (store.Grants.Count == 0) return [];
             grants = store.Grants.Where(g => ReferenceEquals(g.Player, player) && g.Permission.From == zone).ToList();
         }
         // Outside the lock: a condition reads the board.
         return grants.Where(g => g.Permission.While?.Invoke(player) != false).ToList();
+    }
+
+    internal static LibraryTopVisibility TopVisibility(Player player)
+    {
+        var visibility = LibraryTopVisibility.Hidden;
+        foreach (var grant in Holding(player, ZoneType.Library))
+            if (grant.Permission.TopVisibility > visibility) visibility = grant.Permission.TopVisibility;
+        return visibility;
     }
 
     internal static bool StillGiven(Grant grant)

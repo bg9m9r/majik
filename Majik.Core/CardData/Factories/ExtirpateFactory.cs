@@ -161,24 +161,7 @@ public static class ExtirpateFactory
                             sweep.AddRange(targetOwner.Zones.Library.GetCards()
                                 .Where(c => CardNames.Current(c).Shares(names)));
 
-                            foreach (var card in sweep)
-                            {
-                                var from = card.Zone;
-                                switch (from)
-                                {
-                                    case ZoneType.Graveyard:
-                                        targetOwner.Zones.Graveyard.RemoveCard(card);
-                                        break;
-                                    case ZoneType.Hand:
-                                        targetOwner.Zones.Hand.RemoveCard(card);
-                                        break;
-                                    case ZoneType.Library:
-                                        targetOwner.Zones.Library.RemoveCard(card);
-                                        break;
-                                }
-                                targetOwner.Zones.Exile.AddCard(card);
-                                card.SetZone(ZoneType.Exile);
-                            }
+                            Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(sweep, ZoneType.Exile);
 
                             // CR 701.19c — shuffle the searched library.
                             ShuffleLibrary(targetOwner);

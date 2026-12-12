@@ -134,7 +134,7 @@ public static class FavoredHopliteFactory
         var condition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
         {
             if (!ReferenceEquals(e.Spell.Controller, abilitySource.Controller ?? owner)) return false;
-            return SpellTargetsCreature(e.Spell.Targets, abilitySource);
+            return SpellTargetsCreature(e.Spell, abilitySource);
         });
 
         var heroicEffect = Effect.WithContext(
@@ -168,6 +168,12 @@ public static class FavoredHopliteFactory
 
         return card;
     }
+
+    /// <summary>Heroic reads the held targets on the cast event (CR 601.2i).</summary>
+    internal static bool SpellTargetsCreature(Majik.Core.Spells.ISpell spell, Permanent creature) =>
+        spell is Majik.Core.Spells.Spell { ChosenTargets.Count: > 0 } announced
+            ? announced.CurrentHeldTargets().Any(target => ReferenceEquals(target, creature))
+            : SpellTargetsCreature(spell.Targets, creature);
 
     /// <summary>
     /// CR 115.6 — does any element of <paramref name="targets"/> refer to

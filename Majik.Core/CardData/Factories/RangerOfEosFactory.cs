@@ -103,12 +103,7 @@ public static class RangerOfEosFactory
                     .Take(TutorMaxCards)
                     .ToList();
 
-                foreach (var pick in picks)
-                {
-                    owner.Zones.Library.RemoveCard(pick);
-                    owner.Zones.Hand.AddCard(pick);
-                    pick.SetZone(ZoneType.Hand);
-                }
+                Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(picks, Majik.Core.Zones.ZoneType.Hand);
 
                 // CR 701.20a — shuffle always happens ("then shuffle"),
                 // even when zero or one card was found.

@@ -57,24 +57,11 @@ public sealed class WheelTemplate : ISpellTemplate
             {
                 var players = p.AllPlayers;
                 if (players is null || players.Count == 0) return;
-                foreach (var pl in ApnapOrdering.PlayersThisTurn(players))
-                {
-                    MoveZoneToLibrary(pl, pl.Zones.Hand);
-                    MoveZoneToLibrary(pl, pl.Zones.Graveyard);
-                    DrawN(pl, n);
-                }
+                var ordered = ApnapOrdering.PlayersThisTurn(players).ToArray();
+                var cards = ordered.SelectMany(pl => pl.Zones.Hand.GetCards().Concat(pl.Zones.Graveyard.GetCards()));
+                Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(cards, Majik.Core.Zones.ZoneType.Library);
+                foreach (var pl in ordered) DrawN(pl, n);
             }) });
-    }
-
-    private static void MoveZoneToLibrary(Player pl, Majik.Core.Zones.IZone zone)
-    {
-        // Snapshot the cards first so we don't mutate the collection mid-iter.
-        var cards = zone.GetCards().ToList();
-        foreach (var c in cards)
-        {
-            zone.RemoveCard(c);
-            pl.Zones.Library.AddCard(c);
-        }
     }
 
     private static void DrawN(Player pl, int n) => Fx.DrawCards(pl, n);

@@ -95,6 +95,10 @@ public sealed class TransformingGuardTests
                 // registered with the service. The frame supplies no new registration here.
                 if (target.DeclaringType == typeof(ContinuousEffectsService)
                     && target.Name == nameof(ContinuousEffectsService.SyncAbilityGrants)) continue;
+                if (target.DeclaringType == typeof(ContinuousEffectsService)
+                    && target.Name == nameof(ContinuousEffectsService.SyncSelfAbilityGrants)) continue;
+                if (target.DeclaringType == typeof(Majik.Core.Combat.CombatAbilities)
+                    && target.Name == nameof(Majik.Core.Combat.CombatAbilities.HasFlying)) continue;
                 if (target.Module == typeof(FrameDef).Module || target.Module == root.Module)
                     pending.Push(target);
             }

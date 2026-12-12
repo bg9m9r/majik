@@ -63,7 +63,7 @@ public class GoblinBombardmentTests
     {
         var goblin = GoblinBombardmentFactory.Create(_alice);
         var ability = goblin.Abilities.OfType<ActivatedAbility>().Single();
-        ability.Costs.OfType<SacrificeAnotherCreatureCost>().Should().HaveCount(1);
+        ability.Costs.OfType<SacrificeFilteredCost>().Should().HaveCount(1);
     }
 
     // -----------------------------------------------------------------------
@@ -78,7 +78,7 @@ public class GoblinBombardmentTests
         goblin.SetZone(ZoneType.Battlefield);
 
         var ability = goblin.Abilities.OfType<ActivatedAbility>().Single();
-        var sac = ability.Costs.OfType<SacrificeAnotherCreatureCost>().Single();
+        var sac = ability.Costs.OfType<SacrificeFilteredCost>().Single();
 
         sac.CanPay(_alice).Should().BeFalse(
             "no creature on the battlefield to sacrifice");
@@ -97,7 +97,7 @@ public class GoblinBombardmentTests
         bear.SetZone(ZoneType.Battlefield);
 
         var ability = goblin.Abilities.OfType<ActivatedAbility>().Single();
-        var sac = ability.Costs.OfType<SacrificeAnotherCreatureCost>().Single();
+        var sac = ability.Costs.OfType<SacrificeFilteredCost>().Single();
 
         sac.CanPay(_alice).Should().BeTrue();
     }

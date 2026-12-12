@@ -132,7 +132,7 @@ public static class UndyingMaliceFactory
     private static TriggeredAbility BuildDeathTrigger(Permanent source)
     {
         // CR 700.4 — "dies" = Battlefield → Graveyard for this creature.
-        var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var condition = Triggers.OnLeavesBattlefield((e, _) =>
             ReferenceEquals(e.DepartedCard, source)
             && e.FromZone == ZoneType.Battlefield
             && e.ToZone == ZoneType.Graveyard);
@@ -157,15 +157,13 @@ public static class UndyingMaliceFactory
             });
 
         // No intervening-if — Undying Malice returns the creature
-        // unconditionally. activeZones includes Graveyard so the trigger stays
-        // bound after ZoneService stamps Zone = Graveyard before publishing the
-        // CardMovedEvent (mirrors UndyingFactory).
+        // unconditionally. The ability triggers from the battlefield immediately before the move (CR 603.10a).
         return new TriggeredAbility(
             source,
             source.Controller ?? source.Owner
                 ?? throw new InvalidOperationException("Undying Malice target must have a controller or owner"),
             condition,
             effects: new[] { effect },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
     }
 }

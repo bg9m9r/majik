@@ -256,17 +256,11 @@ public static class MimeoplasmReveredOneFactory
 
         // Exile each chosen creature card and link it to this Mimeoplasm so the
         // {2} copy ability's candidate gatherer can find it (CR 607.2a).
-        var exiledCount = 0;
-        foreach (var pick in chosen)
-        {
-            if (pick.Zone != ZoneType.Graveyard) continue;
-            var pickOwner = pick.Owner ?? controller;
-            pickOwner.Zones.Graveyard.RemoveCard(pick);
-            pickOwner.Zones.Exile.AddCard(pick);
-            pick.SetZone(ZoneType.Exile);
-            ctx.RecordExiledWith(card, pick);
-            exiledCount++;
-        }
+        var selected = chosen.Where(pick => pick.Zone == ZoneType.Graveyard).Distinct().ToArray();
+        Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(selected, ZoneType.Exile);
+        var exiled = selected.Where(pick => pick.Zone == ZoneType.Exile).ToArray();
+        foreach (var pick in exiled) ctx.RecordExiledWith(card, pick);
+        var exiledCount = exiled.Length;
 
         // "Three +1/+1 counters for each creature card exiled this way."
         // Route through CountersService.Add so Hardened Scales / Doubling

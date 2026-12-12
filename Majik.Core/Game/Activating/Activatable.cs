@@ -31,6 +31,7 @@ internal abstract class Activatable
     public abstract IReadOnlyList<ICost> Costs { get; }
 
     public virtual int MinimumX => 0;
+    public virtual int GenericDiscount(Player activator) => 0;
 
     public abstract IReadOnlyList<TargetRequest> TargetRequests { get; }
 
@@ -69,6 +70,8 @@ internal abstract class Activatable
         public override IReadOnlyList<ICost> Costs => ability.Costs;
 
         public override int MinimumX => _concrete?.MinimumX ?? 0;
+        public override int GenericDiscount(Player activator) => _concrete?.IsBoast == true
+            ? Keywords.BoastAbility.GenericDiscount(activator) : 0;
 
         public override IReadOnlyList<TargetRequest> TargetRequests =>
             _concrete?.TargetRequests ?? Array.Empty<TargetRequest>();
@@ -134,7 +137,7 @@ internal abstract class Activatable
             // CR 701.27f — how often its source had transformed as it went on the stack.
             onStack.SourceTransformsWhenActivated = (ability.Source as Card)?.MdfcState?.TransformCount;
             onStack.SourceObject = proposal.SourceObject;
-            onStack.CostSacrifice = costs.OfType<IRecordsSacrifice>().Select(c => c.Record).FirstOrDefault(r => r is not null);
+            onStack.PaidObjects = proposal.PaidObjects;
             onStack.CostReturn = costs.OfType<IRecordsReturnedAttacker>().Select(c => c.Record).FirstOrDefault(r => r is not null);
             // CR 602.2b / 400.7 — the targets as the objects they were when
             // chosen, which was before the costs were paid.

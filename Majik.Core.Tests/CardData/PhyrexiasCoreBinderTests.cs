@@ -30,7 +30,7 @@ namespace Majik.Core.Tests.CardData;
 ///
 /// <para>Lands are NEVER routed through their <c>[CardName]</c> factory in
 /// production (named-factory-vs-binder-chain): <see cref="PhyrexiasCoreFactory"/>
-/// + its tests exercise the bespoke <see cref="SacrificeAnArtifactCost"/>, which
+/// + its tests exercise the bespoke <see cref="SacrificeFilteredCost"/>, which
 /// is dead in real games. The Desert/subtype leg of this seam already had a
 /// live-path binder test (Ramunap Ruins, <see cref="LandSacrificeBusTests"/>);
 /// the artifact CARD-TYPE leg (Phyrexia's Core) was the one branch the deferral

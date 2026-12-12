@@ -190,7 +190,7 @@ public static class DwarvenMineFactory
         Player controller,
         ZoneService? zones)
     {
-        var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var condition = Triggers.AfterZoneChange((e, _) =>
             ReferenceEquals(e.Card, land)
             && e.ToZone == ZoneType.Battlefield
             // "enters UNTAPPED" — ZoneService has already applied the

@@ -108,8 +108,8 @@ public class UndyingMaliceFactoryTests
         // Grant the Undying-Malice death-trigger to the bear.
         UndyingMaliceFactory.Resolve(bear);
 
-        // Death via ZoneService (fires CardMovedEvent; TriggerManager auto-binds
-        // the granted trigger off the move).
+        // The standalone fixture binds the granted battlefield ability before death.
+        triggers.BindCard(bear);
         zones.MoveCardTo(bear, ZoneType.Graveyard);
 
         triggers.PendingCount.Should().Be(1,

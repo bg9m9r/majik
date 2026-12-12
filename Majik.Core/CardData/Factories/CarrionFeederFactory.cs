@@ -25,14 +25,14 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="CombatRestriction.CannotBlock"/> restriction, made as Carrion
 ///   Feeder enters the battlefield and gone as it leaves (CR 611.3a).
 /// - <b>Activated ability</b>: cost =
-///   <see cref="SacrificeAnotherCreatureCost"/>, effect = add 1
+///   <see cref="SacrificeFilteredCost"/>, effect = add 1
 ///   <see cref="CounterType.PlusOnePlusOne"/> counter to Carrion Feeder via
 ///   <see cref="CountersService.Add"/> (replacement-aware: Hardened Scales /
 ///   Doubling Season rewrite the count — CR 614).
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Sacrifice target prompt</b>:
-///   <see cref="SacrificeAnotherCreatureCost.Target"/> must be set by the
+///   <see cref="SacrificeFilteredCost.Target"/> must be set by the
 ///   agent before <c>Pay</c>; v1 falls back to the first eligible creature
 ///   (deterministic — same gap as Goblin Bombardment / Yawgmoth).
 /// </summary>
@@ -83,7 +83,7 @@ public static class CarrionFeederFactory
         // CR 701.16a — thread the engine bus into the sacrifice cost so the
         // sacrificed creature fires PermanentSacrificedEvent and "whenever you
         // sacrifice …" aristocrat payoffs trigger on this sac outlet.
-        var sacrificeCost = SacrificeAnotherCreatureCost.ACreature(card, eventBus);
+        var sacrificeCost = SacrificeFilteredCost.ACreature(card, eventBus);
 
         var ability = new CarrionFeederAbility(
             source: card,
@@ -102,20 +102,20 @@ public static class CarrionFeederFactory
 /// Carrion Feeder's sole activated ability — sacrifice another creature to
 /// place a +1/+1 counter on itself. Subclasses <see cref="ActivatedAbility"/>
 /// so the sacrifice cost is reachable from tests / bots that want to
-/// pre-set <see cref="SacrificeAnotherCreatureCost.Target"/>.
+/// pre-set <see cref="SacrificeFilteredCost.Target"/>.
 /// </summary>
 public sealed class CarrionFeederAbility : ActivatedAbility
 {
     /// <summary>
     /// The sacrifice cost on the ability — exposed so callers can pre-set
-    /// <see cref="SacrificeAnotherCreatureCost.Target"/> before activation.
+    /// <see cref="SacrificeFilteredCost.Target"/> before activation.
     /// </summary>
-    public SacrificeAnotherCreatureCost SacrificeChoice { get; }
+    public SacrificeFilteredCost SacrificeChoice { get; }
 
     internal CarrionFeederAbility(
         Creature source,
         Player controller,
-        SacrificeAnotherCreatureCost sacrificeCost,
+        SacrificeFilteredCost sacrificeCost,
         IEffect counterEffect)
         : base(
             source: source,

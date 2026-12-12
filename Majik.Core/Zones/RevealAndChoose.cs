@@ -78,6 +78,7 @@ public static class RevealAndChoose
             return null;
         }
 
+        using var showing = HiddenZoneReveals.Show(revealed, ZoneType.Library, reveals ? null : [caster]);
         if (reveals && caster.Game?.Services.EventBus is { } bus)
         {
             foreach (var card in revealed)

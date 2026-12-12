@@ -244,7 +244,7 @@ public static class TameshiRealityArchitectFactory
         // the first qualifying bounce) and the TurnStartedEvent reset handler.
         var firedThisTurn = false;
 
-        var condition = BatchedTriggerCondition.On<CardMovedEvent>((e, _) =>
+        var condition = new BatchedTriggerCondition(Triggers.OnLeavesBattlefield((e, _) =>
         {
             // CR 603.3 — the ability "triggers only once each turn": once it
             // has fired this turn, further qualifying bounces (including a
@@ -264,7 +264,7 @@ public static class TameshiRealityArchitectFactory
 
             firedThisTurn = true;
             return true;
-        });
+        }));
 
         var drawEffect = Effect.WithContext(
             $"{CardName}: draw a card (a noncreature permanent was returned to hand this turn)",

@@ -154,11 +154,13 @@ public class TextOnlyTargetRestrictionTests
         var two = Cast(new Sorcery("Twin Bolt", "1R"), _bob);
         two.ChosenTargets.Add(_alice);
         two.ChosenTargets.Add(Creature(_alice, "Bear", 2, 2));
+        var repeated = Cast(new Instant("Repeated Target", "R"), _bob);
+        repeated.AnnouncedTargets = [[_alice], [_alice]];
 
         var pool = TargetCandidateService.GatherCandidates(
             "target instant or sorcery spell with a single target", Ctx(), _alice);
 
-        pool.Should().Contain(single).And.NotContain(two);
+        pool.Should().Contain(single).And.NotContain(two).And.NotContain(repeated);
     }
 
     [Fact]

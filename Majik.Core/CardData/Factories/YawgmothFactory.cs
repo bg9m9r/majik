@@ -45,7 +45,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1)
 /// - Legendary 2/4 Creature with Human, Cleric subtypes.
 /// - Activated ability cost: Pay 1 life + Sacrifice another creature
-///   (<see cref="AdditionalCost.PayLife"/> + <see cref="SacrificeAnotherCreatureCost"/>).
+///   (<see cref="AdditionalCost.PayLife"/> + <see cref="SacrificeFilteredCost"/>).
 /// - Activated ability effect: put a -1/-1 counter on UP TO ONE target creature
 ///   (CR 115.1b — an optional <see cref="TargetRequest"/> with MinTargets 0 /
 ///   MaxTargets 1; the controller may decline), then the controller draws a
@@ -76,7 +76,7 @@ namespace Majik.Core.CardData.Factories;
 /// (not the captured <c>owner</c>), so a re-sourced copy affects the new
 /// source's controller. The multi-leg cost (pay 1 life + sacrifice another
 /// creature) re-homes too: <see cref="AdditionalCost.PayLife"/> captures no
-/// permanent, and <see cref="SacrificeAnotherCreatureCost"/> implements
+/// permanent, and <see cref="SacrificeFilteredCost"/> implements
 /// <see cref="Costs.IRebindableCost"/> so
 /// <see cref="ActivatedAbility.RebindTo"/> swaps its captured "another creature"
 /// exclusion from the original Yawgmoth to the new source. This unblocks
@@ -152,7 +152,7 @@ public static class YawgmothFactory
         //           (CR 115.1b — optional target), then draw a card.
         // ----------------------------------------------------------------
 
-        var sacrificeCost = new SacrificeAnotherCreatureCost(card, eventBus);
+        var sacrificeCost = SacrificeFilteredCost.AnotherCreature(card, eventBus);
 
         // Holds the constructed ability so it can be attached at the end. The
         // effects read their chosen targets / controller off the live

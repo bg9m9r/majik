@@ -35,7 +35,7 @@ public class YawgmothTests
     // The first printed ability: Pay 1 life, Sacrifice another creature.
     private static ActivatedAbility SacrificeAbility(Permanent yawg) =>
         yawg.Abilities.OfType<ActivatedAbility>()
-            .Single(a => a.Costs.Any(c => c is SacrificeAnotherCreatureCost));
+            .Single(a => a.Costs.Any(c => c is SacrificeFilteredCost));
 
     private readonly Player _alice = new("Alice", 20);
 
@@ -121,7 +121,7 @@ public class YawgmothTests
         var yawg = YawgmothFactory.Create(_alice);
         var ab = SacrificeAbility(yawg);
 
-        ab.Costs.OfType<SacrificeAnotherCreatureCost>()
+        ab.Costs.OfType<SacrificeFilteredCost>()
             .Should().HaveCount(1, "the cost must include a SacrificeAnotherCreatureCost");
     }
 
@@ -131,7 +131,7 @@ public class YawgmothTests
         var yawg = YawgmothFactory.Create(_alice);
         // Yawgmoth is NOT yet on battlefield; alice has no creatures.
         var ab = SacrificeAbility(yawg);
-        var cost = ab.Costs.OfType<SacrificeAnotherCreatureCost>().Single();
+        var cost = ab.Costs.OfType<SacrificeFilteredCost>().Single();
 
         cost.CanPay(_alice).Should().BeFalse("no other creature on the battlefield");
     }
@@ -146,7 +146,7 @@ public class YawgmothTests
         _alice.Zones.Battlefield.AddCard(fodder);
 
         var ab = SacrificeAbility(yawg);
-        var cost = ab.Costs.OfType<SacrificeAnotherCreatureCost>().Single();
+        var cost = ab.Costs.OfType<SacrificeFilteredCost>().Single();
 
         cost.CanPay(_alice).Should().BeTrue();
     }
@@ -161,7 +161,7 @@ public class YawgmothTests
         _alice.Zones.Battlefield.AddCard(fodder);
 
         var ab = SacrificeAbility(yawg);
-        var cost = ab.Costs.OfType<SacrificeAnotherCreatureCost>().Single();
+        var cost = ab.Costs.OfType<SacrificeFilteredCost>().Single();
         cost.Pay(_alice);
 
         _alice.Zones.Battlefield.GetCards().Should().NotContain(fodder);
@@ -261,7 +261,7 @@ public class YawgmothTests
 
         var rebound = ab.RebindTo(bearer, bob);
 
-        var reboundSac = rebound.Costs.OfType<SacrificeAnotherCreatureCost>().Single();
+        var reboundSac = rebound.Costs.OfType<SacrificeFilteredCost>().Single();
 
         // The bearer (the new source) is the ONLY creature on Bob's battlefield;
         // "sacrifice another creature" must therefore find NOTHING — the rebound

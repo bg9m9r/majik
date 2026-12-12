@@ -1,3 +1,4 @@
+using Majik.Core.Abilities;
 using Majik.Core.Counters;
 using Majik.Core.Cards.Types;
 using Majik.Core.Game;
@@ -609,7 +610,7 @@ public class Permanent : Card
         State.IsTapped = true;
         // CR 613 — tap state gates some continuous effects (Paradise Druid's
         // "hexproof as long as untapped", vehicles, etc.); invalidate.
-        ActiveEffects?.BumpGeneration();
+        ActiveEffects?.BumpGeneration(Effects.GrantMutation.Tapped);
 
         // CR 701.21 — announce the tap so "whenever you tap a creature …"
         // triggers (Solitary Sanctuary) can observe it. Best-effort: the bus
@@ -631,7 +632,7 @@ public class Permanent : Card
     {
         if (State.IsTapped) return;
         State.IsTapped = true;
-        ActiveEffects?.BumpGeneration();
+        ActiveEffects?.BumpGeneration(Effects.GrantMutation.Tapped);
     }
 
     /// <summary>
@@ -681,9 +682,7 @@ public class Permanent : Card
     /// <param name="power">Its power on the battlefield, read before the zone changed.</param>
     /// <param name="toughness">Toughness companion to <paramref name="power"/>.</param>
     internal PermanentState? OnBecameNewObject(
-        ZoneType from, ZoneType to, PermanentState? was, int? power, int? toughness,
-        IReadOnlyList<Majik.Core.Effects.GrantedTrigger> grantedTriggers,
-        IReadOnlySet<Majik.Core.Abilities.IAbility>? lost)
+        ZoneType from, ZoneType to, PermanentState? was, int? power, int? toughness)
     {
         if (from != ZoneType.Battlefield)
         {
@@ -698,17 +697,15 @@ public class Permanent : Card
         var gone = was ?? new PermanentState(this);
         gone.Power = power;
         gone.Toughness = toughness;
-        gone.GrantedTriggers = grantedTriggers;
-        gone.LostAbilities = lost;
+        gone.Counters.InvalidateCharacteristics = null;
         gone.Counters.OnMutated = null;
         _hasBeenOnTheBattlefield = true;
         // CR 301.5c, 303.4 — no attachment in either direction; state-based
         // actions (704.5m/n) then deal with what was attached to it.
         gone.EndLinks();
         Unlink(gone, keepsHost: false);
-        gone.LeftAtClassLevel = ClassState?.CurrentLevel ?? 1;
         ClassState?.ResetToLevelOne(); // CR 716.2a
-        TurnFrontFaceUpAsItLeaves(gone); // CR 712.8a
+        TurnFrontFaceUpAsItLeaves(); // CR 712.8a
         // CR 506.4 — a permanent that leaves the battlefield is removed from
         // combat. Nothing to do here: the game's combat names the object that
         // was attacking or blocking (CombatState, by ObjectRef), and this is no
@@ -746,24 +743,12 @@ public class Permanent : Card
 
     /// <summary>What a permanent was on the pre-event battlefield (CR 603.10a, 608.2h).</summary>
     internal readonly record struct Departure(
-        (int? Power, int? Toughness) Body, IReadOnlyList<Effects.GrantedTrigger> Granted, Effects.CopyEffects.Snapshot Copiable,
-        IReadOnlySet<Majik.Core.Abilities.IAbility>? Lost, ObjectNames Names);
+        (int? Power, int? Toughness) Body, Effects.CopyEffects.Snapshot Copiable, ObjectNames Names);
 
     private Departure? _heldAsItLeaves;
 
-    private Departure ReadDeparture()
-    {
-        var body = CurrentCreatureBody();
-        var granted = GrantedTriggersAsItLeaves();
-        var copiable = Effects.CopyEffects.CopiableValuesOf(this);
-        // Rule 608.2h: remember the current names while this is still the departing object.
-        return new(body, granted, copiable, LostAbilitiesNow(), CardNames.Current(this));
-    }
-
-    private IReadOnlySet<Majik.Core.Abilities.IAbility>? LostAbilitiesNow() =>
-        CurrentAbilityLoss() is { } loss
-            ? AbilitiesOfEveryFace.Where(loss.Takes).ToHashSet<Majik.Core.Abilities.IAbility>(ReferenceEqualityComparer.Instance)
-            : null;
+    private Departure ReadDeparture() =>
+        new(CurrentCreatureBody(), Effects.CopyEffects.CopiableValuesOf(this), CardNames.Current(this));
 
     // Rules 603.10a, 608.2h: all members of a simultaneous move see the same pre-event battlefield.
     internal void HoldAsItLeaves() => _heldAsItLeaves = ReadDeparture();
@@ -782,11 +767,6 @@ public class Permanent : Card
             ? (GetEffectivePower(), GetEffectiveToughness())
             : (null, null);
 
-    /// <summary>CR 603.10a — the triggered abilities layer 6 effects have given
-    /// it, to record as it leaves; read while it is still on the battlefield.</summary>
-    internal IReadOnlyList<Majik.Core.Effects.GrantedTrigger> GrantedTriggersAsItLeaves() =>
-        ActiveEffects?.GrantedTriggersOf(this) ?? [];
-
     /// <summary>
     /// CR 508.1f, 732.1 — NOT a tap anyone is told of yet: a creature chosen to
     /// attack is tapped while the attack's costs are paid. The declaration
@@ -798,7 +778,7 @@ public class Permanent : Card
     {
         if (State.IsTapped) return;
         State.IsTapped = true;
-        ActiveEffects?.BumpGeneration();
+        ActiveEffects?.BumpGeneration(Effects.GrantMutation.Tapped);
     }
 
     /// <summary>
@@ -810,7 +790,7 @@ public class Permanent : Card
     {
         if (!State.IsTapped) return;
         State.IsTapped = false;
-        ActiveEffects?.BumpGeneration();
+        ActiveEffects?.BumpGeneration(Effects.GrantMutation.Tapped);
     }
 
     /// <summary>
@@ -828,7 +808,7 @@ public class Permanent : Card
 
         State.IsTapped = false;
         // CR 613 — see Tap(): tap state gates some continuous effects.
-        ActiveEffects?.BumpGeneration();
+        ActiveEffects?.BumpGeneration(Effects.GrantMutation.Tapped);
         Majik.Core.Events.EventBusRegistry.Get(Controller)
             ?.Publish(new Majik.Core.Domain.DomainEvents.PermanentUntappedEvent(this));
     }
@@ -961,9 +941,8 @@ public class Permanent : Card
         {
             return ActiveEffects.EffectiveKeywords(this).Contains(keyword);
         }
-        return Abilities
-            .OfType<Majik.Core.Abilities.KeywordAbility>()
-            .Any(k => string.Equals(k.Keyword, keyword, StringComparison.OrdinalIgnoreCase));
+        return Abilities.Any(ability =>
+            string.Equals(KeywordAbility.NameOf(ability), keyword, StringComparison.OrdinalIgnoreCase));
     }
 
     // -----------------------------------------------------------------------

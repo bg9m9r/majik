@@ -172,7 +172,7 @@ public static class TinybonesJoinsUpFactory
         legendTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
+            condition: Triggers.AfterZoneChange((e, _) =>
                 e.ToZone == ZoneType.Battlefield
                 && e.Card.HasType(CardType.Creature)
                 && e.Card.HasSupertype(CardSupertype.Legendary)

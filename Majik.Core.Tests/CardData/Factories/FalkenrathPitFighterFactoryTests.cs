@@ -78,7 +78,7 @@ public class FalkenrathPitFighterFactoryTests
             "CR 117.1a — 'Activate only as a sorcery' rider on the printed ability");
         activated[0].Costs.OfType<ManaCostCost>().Should().HaveCount(1,
             "mana cost {R}");
-        activated[0].Costs.OfType<SacrificeAnotherCreatureOrBloodTokenCost>()
+        activated[0].Costs.OfType<SacrificeFilteredCost>()
             .Should().HaveCount(1,
                 "sacrifice another creature or Blood token");
     }
@@ -101,7 +101,7 @@ public class FalkenrathPitFighterFactoryTests
         libTop.SetZone(ZoneType.Library);
 
         var ability = fighter.Abilities.OfType<ActivatedAbility>().Single();
-        var sacCost = ability.Costs.OfType<SacrificeAnotherCreatureOrBloodTokenCost>().Single();
+        var sacCost = ability.Costs.OfType<SacrificeFilteredCost>().Single();
         sacCost.CanPay(_alice).Should().BeTrue("fodder is an eligible sacrifice target");
         sacCost.Pay(_alice);
 
@@ -142,7 +142,7 @@ public class FalkenrathPitFighterFactoryTests
         libTop.SetZone(ZoneType.Library);
 
         var ability = fighter.Abilities.OfType<ActivatedAbility>().Single();
-        var sacCost = ability.Costs.OfType<SacrificeAnotherCreatureOrBloodTokenCost>().Single();
+        var sacCost = ability.Costs.OfType<SacrificeFilteredCost>().Single();
         sacCost.Pay(_alice);
 
         foreach (var effect in ability.Effects) effect.Execute();
@@ -165,7 +165,7 @@ public class FalkenrathPitFighterFactoryTests
         // Battlefield has ONLY the Fighter — no other creature, no Blood.
 
         var ability = fighter.Abilities.OfType<ActivatedAbility>().Single();
-        var sacCost = ability.Costs.OfType<SacrificeAnotherCreatureOrBloodTokenCost>().Single();
+        var sacCost = ability.Costs.OfType<SacrificeFilteredCost>().Single();
 
         sacCost.CanPay(_alice).Should().BeFalse(
             "no eligible permanent (the Fighter itself is excluded by 'another')");

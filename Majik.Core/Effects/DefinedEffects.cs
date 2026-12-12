@@ -39,6 +39,7 @@ internal readonly record struct LiveScope(
     Permanent? Source, Player? You, ContinuousEffectsService? Effects, bool BeforeTypeLayer = false, PermanentState? AttachmentState = null,
     bool SourceHasLeft = false)
 {
+    internal ICard? CostSource { get; init; }
     internal ObjectRef? TargetSource { get; init; }
     internal ObjectNames? LastNames { get; init; }
 
@@ -383,6 +384,7 @@ public sealed class DefinedStaticEffect : StaticAbilityEffect, IDefinedEffect
     private readonly Permanent _bearer;
     private readonly bool _namesSource;
     private ContinuousEffectsService? _service;
+    internal ConditionalSelfGrant? SelfGrant { get; init; }
 
     internal DefinedStaticEffect(
         ContinuousEffectDef def, Layer layer, Permanent bearer, bool namesSource = true, AbilityGrant? grant = null)
@@ -441,7 +443,9 @@ public sealed class DefinedStaticEffect : StaticAbilityEffect, IDefinedEffect
     internal override Permanent? SimAnchorPermanent => _bearer;
 
     public override bool IsActive() =>
-        _bearer.Zone == ZoneType.Battlefield
+        (SelfGrant is { } own
+            ? own.WorksFrom(_bearer.Zone) && _bearer.HasStaticSelfGrant(own)
+            : _bearer.Zone == ZoneType.Battlefield)
         && (_def.Affects is not AttachedToSelector || _bearer.AttachedTo is { Zone: ZoneType.Battlefield })
         && Grant?.While?.Invoke(_bearer) is not false;
 
@@ -468,5 +472,5 @@ public sealed class DefinedStaticEffect : StaticAbilityEffect, IDefinedEffect
         // The cloner rebinds the grant with the effect, so the copy's grant
         // holds the copy's bearers and the ability objects on them. An effect on
         // the rules asks functions bound to the live game and is not copied.
-        Rule is null ? new DefinedStaticEffect(_def, _layer, clonedSource, _namesSource, Grant) : null;
+        Rule is null ? new DefinedStaticEffect(_def, _layer, clonedSource, _namesSource, Grant) { SelfGrant = SelfGrant } : null;
 }

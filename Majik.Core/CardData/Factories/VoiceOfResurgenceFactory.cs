@@ -229,11 +229,8 @@ public static class VoiceOfResurgenceFactory
             controller: owner,
             condition: Triggers.OnDies(card),
             effects: new IEffect[] { diesEffect },
-            // activeZones: Battlefield + Graveyard so the trigger still
-            // matches after ZoneService stamps card.Zone = Graveyard
-            // before publishing the CardMovedEvent (same shape as
-            // Wurmcoil Engine).
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            // The ability triggers from the battlefield immediately before the move (CR 603.10a).
+            activeZones: [ZoneType.Battlefield]);
 
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);

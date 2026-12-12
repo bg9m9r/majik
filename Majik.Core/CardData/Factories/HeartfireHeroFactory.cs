@@ -86,7 +86,7 @@ public static class HeartfireHeroFactory
 
     private static TriggeredAbility BuildDies(Permanent card, Player owner)
     {
-        var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var condition = Triggers.OnLeavesBattlefield((e, _) =>
             e.FromZone == ZoneType.Battlefield && e.ToZone == ZoneType.Graveyard
             && ReferenceEquals(e.DepartedCard, card));
 
@@ -108,6 +108,6 @@ public static class HeartfireHeroFactory
             controller: owner,
             condition: condition,
             effects: new IEffect[] { damage },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
     }
 }

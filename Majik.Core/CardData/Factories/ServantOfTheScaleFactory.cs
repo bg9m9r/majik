@@ -43,10 +43,7 @@ namespace Majik.Core.CardData.Factories;
 ///   Hardened Scales / Doubling Season can rewrite the amount (CR 614).
 /// - <b>Dies trigger (CR 603.6c / CR 700.4)</b> — when Servant dies, put X
 ///   +1/+1 counters on one target creature you control, where X is the number
-///   of +1/+1 counters on Servant. The dies condition + activeZones posture
-///   mirrors <see cref="QuirionBeastcallerFactory"/> (Battlefield + Graveyard
-///   so the trigger still matches after the ZoneService stamps the card into
-///   the graveyard, CR 603.6d "looks back"). X is read off the dying card's
+///   of +1/+1 counters on Servant. The ability triggers from the battlefield immediately before the move (CR 603.10a). X is read off the dying card's
 ///   <see cref="Card.Counters"/> bag at resolution time (last-known-information,
 ///   CR 608.2g — the counters persist on the card object until the next cleanup
 ///   step per CR 514.2). Counters are placed via <see cref="Majik.Core.Services.CountersService.Add"/>.
@@ -154,9 +151,8 @@ public static class ServantOfTheScaleFactory
             condition: Triggers.OnDies(card),
             effects: new IEffect[] { diesEffect },
             interveningIf: null,
-            // ActiveZones = {Battlefield, Graveyard} — Quirion / Wurmcoil
-            // posture so the trigger still matches after the ZoneService stamp.
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard },
+            // The ability triggers from the battlefield immediately before the move (CR 603.10a).
+            activeZones: [ZoneType.Battlefield],
             targetRequests: new[]
             {
                 TargetRequest.For(TargetSpec.Target("target creature you control"), BotIntent.Buff, bringsItsPool: true),

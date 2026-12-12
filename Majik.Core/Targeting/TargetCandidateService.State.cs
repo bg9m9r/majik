@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Majik.Core.Cards;
@@ -13,6 +12,10 @@ public static partial class TargetCandidateService
     {
         CardSubtype.Assassin, CardSubtype.Mercenary, CardSubtype.Pirate, CardSubtype.Rogue, CardSubtype.Warlock,
     };
+
+    private static readonly System.Text.RegularExpressions.Regex DifferentManaValues = new(
+        @"\b(?:with|each\s+(?:have|has|with)\s+a)\s+different\s+mana\s+values?\b",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     /// <summary>
     /// #4369 — CR 115.1: the riders of a target's own words that name its
@@ -68,39 +71,17 @@ public static partial class TargetCandidateService
     private static bool HasSubtypeNow(ICard c, CardSubtype st) =>
         c is Permanent { ActiveEffects: { } fx } p ? fx.Compute(p).Subtypes.Contains(st) : CurrentTypes.HasSubtype(c, st);
 
-    /// <summary>
-    /// #4369 — CR 115.7: "target spell or ability with a single target"
-    /// (Spellskite, Hydroelectric Specimen): a spell or ability on the stack
-    /// that targets exactly one object or player, however many times. True
-    /// for a description without the rider.
-    /// </summary>
-    private static bool MeetsSingleTargetRider(object o, string? description)
-    {
-        if (!(description ?? string.Empty).ToLowerInvariant().Contains("with a single target")) return true;
-        IEnumerable<object>? chosen = Majik.Core.Stack.StackEntry.Unwrap(o) switch
+    /// <summary>CR 115.9a. A single target means one announced position,
+    /// including a target that is now illegal. Each target word counts.</summary>
+    private static bool MeetsSingleTargetRider(object o, string? description) =>
+        !(description ?? string.Empty).Contains("with a single target", StringComparison.OrdinalIgnoreCase)
+        || Majik.Core.Stack.StackEntry.Unwrap(o) switch
         {
-            Majik.Core.Spells.Spell s => s.ChosenTargets,
-            Majik.Core.Abilities.ActivatedAbility a => a.ChosenTargets.SelectMany(t => t),
-            Majik.Core.Abilities.TriggeredAbility t => t.ChosenTargets.SelectMany(x => x),
-            _ => null,
+            Majik.Core.Spells.Spell spell => spell.ChosenTargets.Count == 1,
+            Majik.Core.Abilities.ActivatedAbility activation => activation.ChosenTargets.Sum(slot => slot.Count) == 1,
+            Majik.Core.Abilities.TriggeredAbility trigger => trigger.ChosenTargets.Sum(slot => slot.Count) == 1,
+            _ => false,
         };
-        if (chosen is null) return false;
-        return Flatten(chosen).Distinct(ReferenceEqualityComparer.Instance).Count() == 1;
-    }
-
-    private static IEnumerable<object> Flatten(IEnumerable<object> items)
-    {
-        foreach (var item in items)
-        {
-            if (item is IEnumerable nested and not string)
-                foreach (var inner in Flatten(nested.Cast<object>())) yield return inner;
-            else if (item is not null) yield return item;
-        }
-    }
-
-    private static readonly System.Text.RegularExpressions.Regex DifferentManaValues = new(
-        @"\b(?:with|each\s+(?:have|has|with)\s+a)\s+different\s+mana\s+values?\b",
-        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     /// <summary>
     /// #4369 — CR 601.2c: <paramref name="picks"/> with the repeats a rider on
@@ -112,11 +93,17 @@ public static partial class TargetCandidateService
     public static IReadOnlyList<object> WithoutSetRiderRepeats(IReadOnlyList<object> picks, string? description)
     {
         ArgumentNullException.ThrowIfNull(picks);
-        if (!DifferentManaValues.IsMatch(description ?? string.Empty)) return picks;
+        if (!RequiresDifferentManaValues(description)) return picks;
         var seen = new HashSet<int>();
-        var kept = picks.Where(o => CardOf(o) is not { } c || seen.Add(CardManaValueOf(c))).ToList();
+        var kept = picks.Where(o => TargetManaValue(o) is not int mv || seen.Add(mv)).ToList();
         return kept.Count == picks.Count ? picks : kept;
     }
+
+    internal static bool RequiresDifferentManaValues(string? description) =>
+        DifferentManaValues.IsMatch(description ?? string.Empty);
+
+    internal static int? TargetManaValue(object target) =>
+        CardOf(target) is { } card ? CardManaValueOf(card) : null;
 
     private static int CardManaValueOf(ICard c) =>
         c is Card card ? card.ManaCostValue.TotalValue : Majik.Core.ValueObjects.ManaCost.Parse(c.ManaCost).TotalValue;

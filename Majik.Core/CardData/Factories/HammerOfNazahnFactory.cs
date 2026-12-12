@@ -173,7 +173,7 @@ public static class HammerOfNazahnFactory
         // shape as Bridge from Below's zombie-token capture.)
         ICard? enteringEquipment = null;
 
-        var etbCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var etbCondition = Triggers.AfterZoneChange((e, _) =>
         {
             if (e.ToZone != ZoneType.Battlefield) return false;
             if (!e.Card.HasType(CardType.Artifact)) return false;

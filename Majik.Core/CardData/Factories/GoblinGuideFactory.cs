@@ -147,6 +147,7 @@ public static class GoblinGuideFactory
                 // CR 701.16 — reveal makes the card public without changing
                 // its zone. Publish a CardRevealedEvent so portal /
                 // observers can flash the top card.
+                using var showing = HiddenZoneReveals.Show([top], ZoneType.Library);
                 ResolvingGame.EventBus(rc, eventBus)?.Publish(new CardRevealedEvent(
                     top, victim, ZoneType.Library, "goblin-guide"));
 

@@ -21,7 +21,7 @@ namespace Majik.Core.Costs;
 /// (first eligible) — full agent-driven which-permanents prompting is the same
 /// deferred MVP the sibling sacrifice-picker costs wait on.
 /// </summary>
-public sealed class SacrificeNNonlandPermanentsCost : ICost, ISacrificeChoiceCost
+public sealed class SacrificeNNonlandPermanentsCost : CostWithSource, ICost, ISacrificeChoiceCost
 {
     /// <summary>The number of nonland permanents to sacrifice.</summary>
     public int Count { get; }
@@ -50,9 +50,7 @@ public sealed class SacrificeNNonlandPermanentsCost : ICost, ISacrificeChoiceCos
     public bool CanPay(Player player)
     {
         if (player == null) return false;
-        return SacrificeChoice.Controlled(player)
-            .OfType<Permanent>()
-            .Count(IsEligible) >= Count;
+        return EligiblePermanents(player).Count >= Count;
     }
 
     /// <inheritdoc/>
@@ -66,7 +64,7 @@ public sealed class SacrificeNNonlandPermanentsCost : ICost, ISacrificeChoiceCos
         var toSacrifice = Picks(player);
         Targets = null;
 
-        SacrificeCostHelper.Sacrifice(player, toSacrifice);
+        SacrificeCostHelper.Sacrifice(player, toSacrifice, CostSource);
     }
 
     /// <summary>The permanents the player chose to sacrifice (null until chosen).</summary>
@@ -78,7 +76,7 @@ public sealed class SacrificeNNonlandPermanentsCost : ICost, ISacrificeChoiceCos
 
     /// <summary>CR 701.21a — the permanents of the kind the player controls, least valuable first.</summary>
     public IReadOnlyList<Permanent> EligiblePermanents(Player player) =>
-        player == null ? Array.Empty<Permanent>() : SacrificeChoice.Eligible(player, IsEligible);
+        player == null ? Array.Empty<Permanent>() : SacrificeChoice.Eligible(player, IsEligible, Cause);
 
     /// <summary>Stamp the player's choice (CR 601.2h).</summary>
     public void ChoosePermanents(IReadOnlyList<Permanent> chosen) =>

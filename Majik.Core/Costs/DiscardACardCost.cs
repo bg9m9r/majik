@@ -25,7 +25,7 @@ namespace Majik.Core.Costs;
 /// (<see cref="ChosenDiscard.Resolve"/>): with no valid choice it pays only
 /// when exactly one card is eligible.
 /// </summary>
-public sealed class DiscardACardCost : IChooseCardToDiscardCost
+public sealed class DiscardACardCost : CostWithSource, IChooseCardToDiscardCost
 {
     /// <summary>
     /// The card the controller chose to discard, set by the activation
@@ -72,6 +72,6 @@ public sealed class DiscardACardCost : IChooseCardToDiscardCost
         // CR 701.8 — route through the central discard chokepoint so a
         // DiscardedEvent fires (wasCost: true) and "Whenever you discard a
         // card …" triggers see it.
-        Majik.Core.Primitives.Fx.DiscardCard(player, pick, wasCost: true);
+        Majik.Core.Primitives.Fx.DiscardCard(player, pick, wasCost: true, source: CostSource);
     }
 }

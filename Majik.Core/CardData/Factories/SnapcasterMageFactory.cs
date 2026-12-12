@@ -102,7 +102,7 @@ public static class SnapcasterMageFactory
         // grants flashback (CR 702.33) until end of turn with cost = the
         // chosen card's printed mana cost.
         TriggeredAbility? etb = null;
-        var condition = new EventTriggerCondition<CardMovedEvent>(
+        var condition = Triggers.AfterZoneChange(
             (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(

@@ -24,6 +24,15 @@ namespace Majik.Core.Zones;
 /// </summary>
 public static class LibraryShuffle
 {
+    /// <summary>CR 401.4. Randomize only the arriving cards, then put the whole
+    /// graveyard on the bottom as one event (CR 603.2c).</summary>
+    internal static void PutGraveyardOnBottomInRandomOrder(Player player)
+    {
+        var cards = player.Zones.Graveyard.GetCards().ToList();
+        GameRandomRegistry.Get(player).Shuffle(cards);
+        Services.ZoneService.MoveNonbattlefieldCards(cards, ZoneType.Library);
+    }
+
     /// <summary>
     /// Shuffle <paramref name="player"/>'s library and publish a
     /// <see cref="LibraryShuffledEvent"/> tagged with

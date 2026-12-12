@@ -45,7 +45,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Activated ability (CR 602)</b>:
 ///   <c>{T}, Sacrifice an artifact: Put a +1/+1 counter on each Goblin you
 ///   control.</c> Cost = <see cref="AdditionalCost.Tap"/> +
-///   <see cref="SacrificeAnArtifactCost"/> (CR 117 / 701.16). At resolution
+///   <see cref="SacrificeFilteredCost"/> (CR 117 / 701.16). At resolution
 ///   it puts one +1/+1 counter (CR 122) on every Goblin permanent on the
 ///   controller's battlefield — INCLUDING Krenko itself (the oracle reads
 ///   "each Goblin you control" with no "other" qualifier; CR 109.5 — "you
@@ -114,7 +114,7 @@ public static class KrenkoBaronOfTinStreetFactory
     /// token publishes <see cref="Events.CardMovedEvent"/> on ETB. When null,
     /// the token is placed on the battlefield via raw zone moves.</param>
     /// <param name="eventBus">Optional event bus so the
-    /// <see cref="SacrificeAnArtifactCost"/> publishes a
+    /// <see cref="SacrificeFilteredCost"/> publishes a
     /// <see cref="PermanentSacrificedEvent"/> when paid.</param>
     public static Creature Create(
         Player owner,
@@ -166,7 +166,7 @@ public static class KrenkoBaronOfTinStreetFactory
             costs: new ICost[]
             {
                 AdditionalCost.Tap(card),
-                new SacrificeAnArtifactCost(eventBus: eventBus),
+                SacrificeFilteredCost.Artifact(eventBus: eventBus),
             },
             effects: new IEffect[] { counterEffect });
 
@@ -183,7 +183,7 @@ public static class KrenkoBaronOfTinStreetFactory
         // battlefield". Same predicate shape as Triggers.OnDies but with an
         // Artifact type check rather than ReferenceEquals(source).
         // ----------------------------------------------------------------
-        var artifactDiesCondition = new EventTriggerCondition<CardMovedEvent>(
+        var artifactDiesCondition = Triggers.OnLeavesBattlefield(
             (e, _) =>
                 e.FromZone == ZoneType.Battlefield
                 && e.ToZone == ZoneType.Graveyard

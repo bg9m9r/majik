@@ -75,7 +75,8 @@ public class SacrificeCostBusTests
         var victim = Bear(alice, "Runeclaw Bear");
         var (bus, seen) = WiredBus();
 
-        var cost = new SacrificeAnotherCreatureCost(self, bus) { Target = victim };
+        var cost = SacrificeFilteredCost.AnotherCreature(self, bus);
+        cost.Target = victim;
         cost.Pay(alice);
 
         victim.Zone.Should().Be(ZoneType.Graveyard);
@@ -90,7 +91,7 @@ public class SacrificeCostBusTests
         var relic = Relic(alice, "Mishra's Bauble");
         var (bus, seen) = WiredBus();
 
-        var cost = new SacrificeAnArtifactCost(eventBus: bus);
+        var cost = SacrificeFilteredCost.Artifact(eventBus: bus);
         cost.Pay(alice);
 
         relic.Zone.Should().Be(ZoneType.Graveyard);
@@ -123,7 +124,7 @@ public class SacrificeCostBusTests
         var b = Bear(alice, "B");
         var (bus, seen) = WiredBus();
 
-        var cost = new SacrificeNNonlandPermanentsCost(2, bus);
+        var cost = SacrificeFilteredCost.Nonland(2, bus);
         cost.Pay(alice);
 
         seen.Should().HaveCount(2);
@@ -138,7 +139,7 @@ public class SacrificeCostBusTests
         var b = Relic(alice, "B");
         var (bus, seen) = WiredBus();
 
-        var cost = new SacrificeTwoArtifactsCost(eventBus: bus);
+        var cost = SacrificeFilteredCost.TwoArtifacts(eventBus: bus);
         cost.Pay(alice);
 
         seen.Should().HaveCount(2);

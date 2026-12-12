@@ -181,7 +181,7 @@ public static class TarriansSoulcleaverFactory
         // never triggers its own ability (CR 109.5 "another"). Controller-
         // agnostic: any side's permanent qualifies.
         // --------------------------------------------------------------
-        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var diesCondition = Triggers.OnLeavesBattlefield((e, _) =>
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;

@@ -223,6 +223,7 @@ public static class MuxusGoblinGrandeeFactory
 
         // CR 701.16 — reveal each peeked card. Publish per-card so portal
         // subscribers can flash them.
+        using var showing = HiddenZoneReveals.Show(peeked, ZoneType.Library);
         foreach (var c in peeked)
         {
             eventBus?.Publish(new CardRevealedEvent(c, controller, ZoneType.Library, "muxus"));

@@ -628,3 +628,30 @@ public sealed class GrantedKeywordCells
     [ProvesFamily(F, Scenario.Copy)]
     public Task Copy_ACopyOfThePermanentDoesItForItsController() => NodeCells.Copied(Proof);
 }
+
+[Trait("NotAGuard", "plays the generated games of a family; the family guards check the family")]
+public sealed class AffectedLinkedCells
+{
+    private const string F = "affected.linked";
+    private static readonly AffectedLinkedProof Proof = new();
+
+    [Fact]
+    [ProvesFamily(F, Scenario.Baseline)]
+    public Task Baseline() => NodeCells.Baseline(Proof);
+
+    [Fact]
+    [ProvesFamily(F, Scenario.ControlChange)]
+    public Task ControlChange() => NodeCells.Under(Proof, Variant.ControlChange);
+
+    [Fact]
+    [ProvesFamily(F, Scenario.LastKnownInformation)]
+    public Task SourceLeaves() => NodeCells.Under(Proof, Variant.SourceLeaves);
+
+    [Fact]
+    [ProvesFamily(F, Scenario.ThreeSeats)]
+    public Task ThreeSeats() => NodeCells.Under(Proof, Variant.ThreeSeats);
+
+    [Fact]
+    [ProvesFamily(F, Scenario.Copy)]
+    public Task Copy() => NodeCells.Copied(Proof);
+}

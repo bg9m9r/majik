@@ -151,7 +151,7 @@ public sealed class ActivationRefusalTests : IDisposable
     }
 
     [Fact]
-    public async Task At601_2g_BackingOutOfWhatToSacrifice()
+    public async Task At601_2h_BackingOutOfWhatToSacrifice()
     {
         var bombardment = _game.Place(Alice, "Goblin Bombardment");
         Bear(Alice);
@@ -159,7 +159,7 @@ public sealed class ActivationRefusalTests : IDisposable
         _game.Script(Alice).QueueTargets([Bob]);
         BackOutAt(nameof(IPlayerAgent.ChooseAsync));
 
-        await AssertRefusedAt("601.2g", Activate(AbilityOf(bombardment)));
+        await AssertRefusedAt("601.2h", Activate(AbilityOf(bombardment)));
     }
 
     [Fact]

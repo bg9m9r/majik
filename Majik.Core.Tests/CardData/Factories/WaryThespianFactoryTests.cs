@@ -51,8 +51,8 @@ public class WaryThespianFactoryTests
         // The dies trigger must remain active in the graveyard so it survives the
         // Battlefield -> Graveyard zone stamp (CR 603.6d / 700.4).
         triggered.Should().Contain(
-            t => t.ActiveZones.Contains(ZoneType.Graveyard),
-            "the dies trigger stays observable after the card moves to the graveyard");
+            t => t.Condition.ZoneTiming == ZoneTriggerTiming.LookBack,
+            "the dies trigger looks back before the move");
     }
 
     [Fact]

@@ -44,7 +44,7 @@ public sealed class LifePaymentBoundaryInAGameTests
             if (!t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
             if (!cast) { cast = true; return LiveTable.Cast(card); }
             if (offered || OnBattlefield(t.Alice, Yawgmoth) is not { } y) return null;
-            var id = y.Abilities.OfType<ActivatedAbility>().Single(a => a.Costs.Any(c => c is SacrificeAnotherCreatureCost)).Id;
+            var id = y.Abilities.OfType<ActivatedAbility>().Single(a => a.Costs.Any(c => c is SacrificeFilteredCost)).Id;
             if (p.LegalActions?.ActivatableAbilities?.Any(a => a.AbilityId == id) != true) return null;
             offered = true;
             return new ActivateAbilityCommand(y.InstanceId, id);

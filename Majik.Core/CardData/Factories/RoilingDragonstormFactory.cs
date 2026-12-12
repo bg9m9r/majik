@@ -169,7 +169,7 @@ public static class RoilingDragonstormFactory
         var dragonTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
+            condition: Triggers.AfterZoneChange((e, _) =>
                 e.ToZone == ZoneType.Battlefield
                 && e.Card.HasSubtype(CardSubtype.Dragon)
                 && ReferenceEquals(e.Card.Controller, abilitySource.Controller ?? owner)),

@@ -74,6 +74,36 @@ public class DivideDamagePromptTests
     }
 
     [Fact]
+    public async Task CopyKeepsTheIllegalPositionAndTheReplacementGetsOnlyItsOriginalShare()
+    {
+        var card = _game.Place(_alice, new Sorcery("Arc Lightning", "{2}{R}"), ZoneType.Hand);
+        var departed = _game.Place(_bob, "Grizzly Bears");
+        var agent = _game.Script(_alice);
+        agent.QueueTargets([_bob, departed]);
+        agent.QueueDamageDivision(1, 2);
+        agent.QueueMana(PaymentAnswer.Proposed);
+        var original = await _flow.CastAsync(_alice, card, Def(), agent, Ctx());
+        _game.Leave(departed, ZoneType.Exile);
+        _game.Services.Zones.MoveCard(departed, ZoneType.Exile, ZoneType.Battlefield, _bob);
+
+        agent.QueueTargets([_carol]);
+        agent.QueueTargets([]);
+        await Majik.Core.Services.SpellCopier.PushCopyOfTopSpellAsync(
+            _stack, original, Majik.Core.Decisions.AgentDecisions.Of(agent), Ctx());
+
+        var copy = (Majik.Core.Spells.Spell)_stack.Top!;
+        copy.ChosenTargets.Should().Equal(_carol, departed);
+        copy.IsTargetLegal(1, Ctx()).Should().BeFalse();
+        copy.ChosenDamageDivision!.Select(share => (share.Target, share.Amount))
+            .Should().Equal((_carol, 1), (departed, 2));
+        original.ChosenTargets.Should().Equal(_bob, departed);
+
+        await _game.ResolveAsync();
+        _bob.LifeTotal.Should().Be(19);
+        _carol.LifeTotal.Should().Be(19);
+    }
+
+    [Fact]
     public async Task DefaultEvenSplit_FrontLoadsRemainder()
     {
         // No QueueDamageDivision → the agent default (even split, remainder

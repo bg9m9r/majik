@@ -56,7 +56,7 @@ internal sealed record PumpSelfRider
                 you!.Zones.Graveyard.GetCards().Count(static c => CurrentTypes.HasType(c, CardType.Creature)),
             PumpSelfX.PermanentsYouControl =>
                 you!.Zones.Battlefield.GetCards().OfType<Permanent>().Count(Counted!.Matches),
-            PumpSelfX.SacrificedCreaturesPower => ctx.CostSacrifice?.View.Power ?? 0,
+            PumpSelfX.SacrificedCreaturesPower => ctx.FirstSacrificed?.Power ?? 0,
             _ => 0,
         };
         return Math.Max(0, value);

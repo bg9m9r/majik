@@ -51,7 +51,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Deferred (v1 gaps)
 ///
 /// - <b>Subtype-filtered sacrifice as a first-class cost</b>: the engine
-///   exposes <see cref="SacrificeAnArtifactCost"/> but not a "sacrifice
+///   exposes <see cref="SacrificeFilteredCost"/> but not a "sacrifice
 ///   a Blood / Treasure / Food" cost helper. v1 inlines the Blood pick
 ///   in the effect closure (same posture as Pyrite Spellbomb's
 ///   self-sacrifice). The <see cref="ActivatedAbility.CanActivate"/>

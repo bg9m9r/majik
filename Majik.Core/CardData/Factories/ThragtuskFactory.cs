@@ -135,7 +135,7 @@ public static class ThragtuskFactory
         // destination — dies / bounce / exile / flicker), same FromZone ==
         // Battlefield shape as Skyclave Apparition's LTB.
         // ----------------------------------------------------------------
-        var ltbCondition = new EventTriggerCondition<CardMovedEvent>(
+        var ltbCondition = Triggers.OnLeavesBattlefield(
             (e, _) => ReferenceEquals(e.Card, abilitySource)
                       && e.FromZone == ZoneType.Battlefield);
 

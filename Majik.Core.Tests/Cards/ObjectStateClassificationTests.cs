@@ -32,7 +32,7 @@ public class ObjectStateClassificationTests
     private static readonly string[] TheCard =
     [
         "Card.InstanceId", "Card.PrintedBuild", "Card._legacyPrint", "Card.Owner", "Card._controller", "Card.PrintedName",
-        "Card._abilities", "Card._abilitiesView", "Card._nextTriggerSlot", "Card._frontFaceAbilities", "Card._backFaceAbilities", "Card._sectionAbilities",
+        "Card._abilities", "Card._abilitiesView", "Card._nextTriggerSlot", "Card._frontFaceAbilities", "Card._backFaceAbilities", "Card._sectionAbilities", "Card._selfGrants",
         "Card._backFaceLoyaltyAbilities", "Card._pendingBehaviour", "Card._battlefieldRegistrations",
         "Card._cardTypes", "Card._cardTypesView", "Card._supertypes", "Card._supertypesView",
         "Card._subtypes", "Card._subtypesView", "Card._offBattlefieldTypes", "Card._offBattlefieldSubtypes",
@@ -132,7 +132,7 @@ public class ObjectStateClassificationTests
     // ---- PermanentState itself ------------------------------------------
 
     /// <summary>Written only on the record of an object that has left.</summary>
-    private static readonly string[] SetAsItLeaves = ["Power", "Toughness", "LeftWithBackFaceUp", "LeftAtClassLevel", "GrantedTriggers", "LostAbilities"];
+    private static readonly string[] SetAsItLeaves = ["Power", "Toughness"];
 
     /// <summary>Links and collections, checked by name below.</summary>
     private static readonly string[] Links = ["Host", "EnchantOnly", "PlayerHost", "Counters", "AttachmentList"];
@@ -154,8 +154,6 @@ public class ObjectStateClassificationTests
                 : type == typeof(List<Majik.Core.Primitives.DepartureHold>) ? new List<Majik.Core.Primitives.DepartureHold>()
                 : type == typeof(DateTime) ? DateTime.UnixEpoch
                 : type == typeof(Guid) ? Guid.NewGuid()
-                : type == typeof(IReadOnlyList<Majik.Core.Effects.GrantedTrigger>) ? new Majik.Core.Effects.GrantedTrigger[1]
-                : type == typeof(IReadOnlySet<Majik.Core.Abilities.IAbility>) ? new HashSet<Majik.Core.Abilities.IAbility>()
                 : type == typeof(IReadOnlyList<string>) ? new[] { "A name" }
                 : throw new InvalidOperationException($"teach this test to set {property.Name} ({type.Name})");
             property.SetValue(state, value);

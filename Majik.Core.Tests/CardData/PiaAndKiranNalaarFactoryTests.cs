@@ -96,7 +96,7 @@ public class PiaAndKiranNalaarFactoryTests
 
         dmg.Costs.OfType<ManaCostCost>().Should().ContainSingle(
             "the {2}{R} mana portion");
-        dmg.Costs.OfType<SacrificeAnArtifactCost>().Should().ContainSingle(
+        dmg.Costs.OfType<SacrificeFilteredCost>().Should().ContainSingle(
             "Sacrifice an artifact (CR 118.5)");
         dmg.TargetRequests.Should().HaveCount(1);
         dmg.TargetRequests[0].MinTargets.Should().Be(1);
@@ -205,7 +205,7 @@ public class PiaAndKiranNalaarFactoryTests
         var alice = new Player("Alice", 20);
         var card = PiaAndKiranNalaarFactory.Create(alice);
         var sac = card.Abilities.OfType<ActivatedAbility>().Single()
-            .Costs.OfType<SacrificeAnArtifactCost>().Single();
+            .Costs.OfType<SacrificeFilteredCost>().Single();
 
         sac.CanPay(alice).Should().BeFalse(
             "no artifact on the battlefield to sacrifice (Pia and Kiran is not an artifact)");
@@ -224,7 +224,7 @@ public class PiaAndKiranNalaarFactoryTests
         alice.Zones.Battlefield.AddCard(fodder);
 
         var sac = card.Abilities.OfType<ActivatedAbility>().Single()
-            .Costs.OfType<SacrificeAnArtifactCost>().Single();
+            .Costs.OfType<SacrificeFilteredCost>().Single();
 
         sac.CanPay(alice).Should().BeTrue("an artifact is available to sacrifice");
     }

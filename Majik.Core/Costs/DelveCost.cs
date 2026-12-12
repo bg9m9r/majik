@@ -112,23 +112,7 @@ public sealed class DelveCost : IPaysPartOfTotal
         if (caster == null) throw new ArgumentNullException(nameof(caster));
         if (!CanPay(caster)) return false;
 
-        foreach (var c in Chosen)
-        {
-            // Move from graveyard to exile. We mirror
-            // FlashbackAlternativeCost.OnResolved's direct-zone-mutation
-            // style here rather than going through ZoneService: at
-            // cast-announcement time the caster's ZoneService isn't
-            // necessarily available, and the engine's other cost-pay
-            // implementations (FlashbackAlternativeCost, the
-            // SacrificeBasicLandCost in CostPayment) all use the
-            // direct-zone path for cost resolution.
-            if (c.Owner != null)
-            {
-                c.Owner.Zones.Graveyard.RemoveCard(c);
-                c.Owner.Zones.Exile.AddCard(c);
-            }
-            c.SetZone(ZoneType.Exile);
-        }
+        Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(Chosen, ZoneType.Exile);
         return true;
     }
 

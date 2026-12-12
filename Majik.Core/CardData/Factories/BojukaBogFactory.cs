@@ -159,12 +159,7 @@ public static class BojukaBogFactory
                 // case is a clean no-op (the loop body simply doesn't
                 // execute).
                 var graveyardCards = targetPlayer.Zones.Graveyard.GetCards().ToList();
-                foreach (var c in graveyardCards)
-                {
-                    targetPlayer.Zones.Graveyard.RemoveCard(c);
-                    targetPlayer.Zones.Exile.AddCard(c);
-                    c.SetZone(ZoneType.Exile);
-                }
+                Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(graveyardCards, Majik.Core.Zones.ZoneType.Exile);
             });
 
         etbTrigger = new TriggeredAbility(

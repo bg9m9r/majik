@@ -156,7 +156,7 @@ public static class SearingBloodFactory
             source: target,
             controller: controllerAtResolution,
             about: seared,
-            condition: new EventTriggerCondition<CardMovedEvent>(
+            condition: Triggers.OnLeavesBattlefield(
                 (e, _) => seared.IsAbout(e)
                           && e.FromZone == ZoneType.Battlefield
                           && e.ToZone == ZoneType.Graveyard

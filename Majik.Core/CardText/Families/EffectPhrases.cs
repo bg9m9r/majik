@@ -20,7 +20,8 @@ internal static class EffectPhrases
     /// control" among them, with "gets" and "gains".</summary>
     public static bool Agrees(Affected who, string verb, string stem) => verb == Verb(who, stem);
 
-    public static string Verb(Affected who, string stem) => who is Affected.Each { Distributive: false } ? stem : stem + "s";
+    public static string Verb(Affected who, string stem) =>
+        who is Affected.Each { Distributive: false } or Affected.Target { Distributive: true } ? stem : stem + "s";
 
     public static DurationDef? Duration(IGrammar grammar, Phrase phrase, string words) =>
         grammar.Read<DurationDef>(NodeKind.Duration, phrase with { Text = words });

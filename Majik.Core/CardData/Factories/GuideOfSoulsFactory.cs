@@ -144,7 +144,7 @@ public static class GuideOfSoulsFactory
         //     CR 208.2 — same posture as Champion of the Parish's
         //     printed-subtype predicate)
         // ----------------------------------------------------------------
-        var etbCondition = new EventTriggerCondition<CardMovedEvent>(
+        var etbCondition = Triggers.AfterZoneChange(
             (e, _) =>
             {
                 if (e.ToZone != ZoneType.Battlefield) return false;

@@ -145,9 +145,8 @@ public static class SlogurkTheOverslimeFactory
         var counterTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<CardMovedEvent>((e, ability) =>
-                e.ToZone == ZoneType.Graveyard
-                && e.ArrivedCard.HasType(CardType.Land)
+            condition: Triggers.OnPutIntoGraveyardFromAnywhere((e, ability) =>
+                e.ArrivedCard is not Permanent { IsToken: true } && e.ArrivedCard.HasType(CardType.Land)
                 // "your graveyard" is Slogurk's controller's now (CR 109.5), not its owner's.
                 && ReferenceEquals(e.ArrivedCard.Owner, Triggers.You(ability, owner))),
             effects: new IEffect[] { counterEffect },
@@ -241,7 +240,7 @@ public static class SlogurkTheOverslimeFactory
         var ltbTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
+            condition: Triggers.OnLeavesBattlefield((e, _) =>
                 ReferenceEquals(e.Card, abilitySource)
                 && e.FromZone == ZoneType.Battlefield),
             effects: new IEffect[] { ltbEffect },

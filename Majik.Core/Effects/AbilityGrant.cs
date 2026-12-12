@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Layers;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.Effects;
 
@@ -60,6 +61,7 @@ public sealed record GrantedAbility(AbilityDef Def, Func<Permanent, IReadOnlyLis
         ArgumentNullException.ThrowIfNull(ability);
         AbilityDef def = ability switch
         {
+            KeywordAbility keyword => new AbilityDef.Keyword(keyword.Keyword) { Value = keyword.Arg },
             ITriggeredAbility => new AbilityDef.Triggered(text),
             IActivatedAbility or IManaAbility or LoyaltyAbility => new AbilityDef.Activated(text),
             _ => new AbilityDef.Other(text),
@@ -71,14 +73,6 @@ public sealed record GrantedAbility(AbilityDef Def, Func<Permanent, IReadOnlyLis
     public static GrantedAbility Other(string text, Func<Permanent, IAbility> build) =>
         new(new AbilityDef.Other(text), bearer => [build(bearer)]);
 }
-
-/// <summary>
-/// CR 603.10a — a triggered ability a grant had put on a permanent, with the
-/// trigger manager that had it registered: what the permanent's last known
-/// information keeps of its granted abilities, for the abilities that look back
-/// at its leaving the battlefield (<see cref="Cards.PermanentState.GrantedTriggers"/>).
-/// </summary>
-internal readonly record struct GrantedTrigger(ITriggeredAbility Ability, TriggerManager Manager);
 
 /// <summary>
 /// The ability objects one grant has put on its bearers (until step 9.1). It
@@ -121,21 +115,37 @@ internal sealed class AbilityGrant
     public IReadOnlyList<IAbility> On(Permanent bearer) =>
         _bearers.TryGetValue(bearer, out var held) ? held.Abilities : [];
 
-    /// <summary>The triggered abilities of this grant that are registered on
-    /// <paramref name="bearer"/> now (CR 603.10a: the ones a leaves-the-battlefield
-    /// ability of it can still look back at).</summary>
-    public IEnumerable<GrantedTrigger> TriggersOn(Permanent bearer)
-    {
-        if (!_bearers.TryGetValue(bearer, out var held) || held.RegisteredWith is not { } triggers) yield break;
-        foreach (var ability in held.Abilities)
+    // These mutations can be ruled out by a declarative selector. A new selector,
+    // custom candidate source or ability builder input takes the conservative path.
+    internal GrantMutation Reads(Selector selector) =>
+        Candidates is not null || While is not null || BuiltFrom is not null ? GrantMutation.All : selector switch
         {
-            if (ability is ITriggeredAbility triggered && triggers.IsRegistered(triggered))
-                yield return new GrantedTrigger(triggered, triggers);
-        }
-    }
+            ZoneSelector zone => Reads(zone.Filter),
+            SourceSelector source => Reads(source.Filter),
+            AttachedToSelector attached => Reads(attached.Filter),
+            _ => GrantMutation.All,
+        };
+
+    private static GrantMutation Reads(ObjectFilter filter) => filter switch
+    {
+        ObjectFilter.And both => Reads(both.A) | Reads(both.B),
+        ObjectFilter.Or either => Reads(either.A) | Reads(either.B),
+        ObjectFilter.Not negated => Reads(negated.A),
+        ObjectFilter.YouControlOne any => Reads(any.Matching),
+        ObjectFilter.WithAttached attached => Reads(attached.Attachment),
+        ObjectFilter.SourceCounters or ObjectFilter.WithCounters => GrantMutation.Counters,
+        ObjectFilter.WithKeyword => GrantMutation.Keywords,
+        ObjectFilter.IsTappedNow => GrantMutation.Tapped,
+        ObjectFilter.NoSpellCastByYouThisTurn => GrantMutation.SpellsCast,
+        ObjectFilter.AnyObject or ObjectFilter.HasCardType or ObjectFilter.HasCardSubtype
+            or ObjectFilter.HasCardSupertype or ObjectFilter.HasColor or ObjectFilter.ControlledByYou
+            or ObjectFilter.OwnedByTheController or ObjectFilter.NotTheSource or ObjectFilter.HasName
+            or ObjectFilter.SharesTheSourcesName => GrantMutation.None,
+        _ => GrantMutation.All,
+    };
 
     /// <summary>Makes the bearers exactly <paramref name="desired"/> (CR 611.3a).</summary>
-    public void Reconcile(IReadOnlyCollection<Permanent> desired)
+    public void Reconcile(HashSet<Permanent> desired)
     {
         if (_refresh)
         {
@@ -152,9 +162,9 @@ internal sealed class AbilityGrant
             }
         }
 
-        if (_bearers.Count > 0)
-            foreach (var bearer in _bearers.Keys.Where(b => !desired.Contains(b, ReferenceEqualityComparer.Instance)).ToList())
-                RevokeFrom(bearer);
+        // Dictionary supports removing the current entry during enumeration.
+        foreach (var bearer in _bearers.Keys)
+            if (!desired.Contains(bearer)) RevokeFrom(bearer);
 
         foreach (var bearer in desired)
             if (!_bearers.ContainsKey(bearer)) GiveTo(bearer);
@@ -205,7 +215,7 @@ internal sealed class AbilityGrant
                 && (manager ?? (bearer.Controller ?? bearer.Owner)?.Game?.Services.Triggers ?? TriggerManagerRegistry.Get())
                     is { } triggers)
             {
-                triggers.RegisterGrantedTrigger(triggered);
+                triggers.RegisterTriggeredAbility(triggered);
                 registeredWith = triggers;
             }
         }
@@ -223,9 +233,8 @@ internal sealed class AbilityGrant
         foreach (var ability in abilities)
         {
             bearer.RemoveAbility(ability);
-            // CR 113.7a, 603.10a — what has triggered stays: the ability stops
-            // being registered, and the permanent's last known information still
-            // holds it for the move that is being announced.
+            // CR 113.7a, 603.10a. Retirement preserves both earlier pending firings
+            // and the matches already recorded on the departing event.
             if (ability is ITriggeredAbility triggered) manager?.RetireTriggeredAbility(triggered);
         }
     }
