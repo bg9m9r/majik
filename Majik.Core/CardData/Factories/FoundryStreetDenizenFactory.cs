@@ -177,7 +177,7 @@ public static class FoundryStreetDenizenFactory
         // Active only while Denizen is on the battlefield (activeZones
         // gate; CR 603.6c).
         // ----------------------------------------------------------------
-        var etbCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var etbCondition = Triggers.AfterZoneChange((e, _) =>
             e.ToZone == ZoneType.Battlefield
             && !ReferenceEquals(e.Card, abilitySource)
             && e.Card.HasType(CardType.Creature)

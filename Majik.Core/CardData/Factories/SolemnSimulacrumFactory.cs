@@ -119,9 +119,7 @@ public static class SolemnSimulacrumFactory
         // ----------------------------------------------------------------
         // Dies triggered ability — CR 603.6c / 700.4.
         //   "When this creature dies, you may draw a card."
-        // Active in Battlefield + Graveyard: ZoneService stamps the zone
-        // before publishing the CardMovedEvent (mirrors Aven Fisher /
-        // Stitcher's Supplier). "You may" auto-accepts in v1.
+        // The ability triggers from the battlefield immediately before the move (CR 603.10a). "You may" auto-accepts in v1.
         // ----------------------------------------------------------------
         var diesEffect = Effect.WithContext(
             $"{CardName} dies: draw a card (you may — v1 auto-accepts)",
@@ -137,7 +135,7 @@ public static class SolemnSimulacrumFactory
             controller: owner,
             condition: Triggers.OnDies(card),
             effects: new IEffect[] { diesEffect },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard },
+            activeZones: [ZoneType.Battlefield],
             optionalPrompt: new OptionalTriggerPrompt("Solemn Simulacrum: draw a card?", BotIntent.Draw));
 
         card.AddAbility(diesTrigger);

@@ -24,6 +24,7 @@ public partial class ZoneService
 {
     private readonly IEventBus? _eventBus;
     private readonly ReplacementBus? _replacements;
+    internal TriggerManager? Triggers { get => field ?? (_eventBus as EventBus)?.ZoneTriggers; init; }
 
     public ZoneService(IEventBus? eventBus = null, ReplacementBus? replacements = null)
     {
@@ -94,6 +95,9 @@ public partial class ZoneService
     {
         var intent = IntentFor(move, fromZone);
         if (intent is null) return;
+        // An instruction naming even one card may be replaced by several moves (CR 614.6).
+        using var eventScope = _simultaneous is null && move.Card.Zone == fromZone && _replacements?.Has<ZoneMoveIntent>() == true
+            ? Simultaneously() : null;
         if (_replacements != null)
         {
             var replaced = _replacements.Apply(intent);
@@ -230,13 +234,20 @@ public partial class ZoneService
                 ReleaseReplacedEntry(original, null);
                 return null;
             }
-            var move = new PendingMove(card, original.FromZone, intent, CaptureLki(card, original.FromZone),
+            var move = new PendingMove(card, original.FromZone, intent,
                 null, direct, onEntered, null, expected);
             var ready = await PrepareAsync(move, ctx).ConfigureAwait(false);
             ctx.Ct.ThrowIfCancellationRequested();
             if (move.IsCurrent && !RefusedForALeaver(card, intent.ToZone, intent.Controller)) return ready;
             ReleaseReplacedEntry(original, null);
             return null;
+        }
+        catch (EntryBoardChanged) when (original.ToZone == ZoneType.Battlefield && card is Permanent entrant)
+        {
+            // The same token may enter on the next preparation. Its creation text
+            // survives while mutable as-enters choices are made again (CR 111.3).
+            CopyGifts.AbandonEntry(entrant, keepTokenBuild: true);
+            throw;
         }
         catch
         {
@@ -381,13 +392,12 @@ public partial class ZoneService
     /// <see cref="CardMovedEvent.RevealedCard"/> = the card.
     /// </summary>
     private Announcement CommitStandInLeave(Card standIn, Card card, ZoneType fromZone, ZoneMoveIntent intent,
-        (Zone Zone, int? Index)? direct, CommitScope commit, MoveLki lki)
+        (Zone Zone, int? Index)? direct, CommitScope commit, Announcement announcement)
     {
         var to = intent.ToZone;
         var owner = card.Owner ?? standIn.Owner;
 
         (standIn as ManifestedCreature)?.TurnFaceUp();   // revealed
-        var departing = standIn.Ref;
         if (standIn.BackFaceOf is not null) card.ContinueIncarnation(standIn);
         standIn.SetZone(to);                             // leave reset; in no zone list
         standIn.HeldBy?.RemoveCard(standIn);
@@ -398,19 +408,13 @@ public partial class ZoneService
         card.SetController(owner);
         card.SetZone(to);
         if (direct is { } d && d.Zone.Type == to) d.Zone.Place(card, d.Index);
-        else owner?.Zones.GetZone(to).AddCard(card);
+        else (owner?.Zones.GetZone(to) as Zone)?.Place(card, index: null);
 
         intent.CompleteExile(card);
         commit.End();
-        return new Announcement(new CardMovedEvent(standIn, fromZone, to, lki.Controller)
-        {
-            Departure = lki.Departure,
-            Arrival = card.Owner?.Game?.ObserveCard?.Invoke(card, to),
-            RevealedCard = card,
-            LkiCardTypes = lki.Types,
-            LkiSubtypes = lki.Subtypes,
-            Departed = standIn.Memory?.Of(departing),
-        }, [], SacrificeOf(intent, fromZone, standIn, lki));
+        announcement.Moved.Arrival = card.Owner?.Game?.ObserveCard?.Invoke(card, to);
+        announcement.Moved.CompleteDeparture();
+        return announcement;
     }
 
     /// <summary>
@@ -548,11 +552,12 @@ public partial class ZoneService
     {
         var announcements = new List<Announcement>();
         foreach (var card in objects)
+            if (!card.HasLeftTheGame && card.Zone == ZoneType.Battlefield)
+                announcements.Add(Occurrence(card, card.Zone, ZoneType.None));
+        MatchDepartures(announcements);
+        foreach (var card in objects)
         {
             if (card.HasLeftTheGame) continue;
-            var from = card.Zone;
-            var lki = CaptureLki(card, from);
-            var departing = card.Ref;
             var commit = new CommitScope(card);
             try
             {
@@ -565,16 +570,8 @@ public partial class ZoneService
             {
                 commit.End();
             }
-
-            if (from != ZoneType.Battlefield) continue;
-            announcements.Add(new Announcement(new CardMovedEvent(card, from, ZoneType.None, lki.Controller)
-            {
-                Departure = lki.Departure,
-                LkiCardTypes = lki.Types,
-                LkiSubtypes = lki.Subtypes,
-                Departed = card.Memory?.Of(departing),
-            }, []));
         }
+        foreach (var announcement in announcements) announcement.Moved.CompleteDeparture();
 
         // CR 603.10a — one event: they left together (CR 800.4a).
         AnnounceTogether(announcements);
@@ -682,6 +679,12 @@ public partial class ZoneService
         AuraEntry? auraEntry = null, Action<Permanent>? onEntered = null)
     {
         if (NewObjectEntry(obj, controller, from, entersTapped, plusOneCounters, auraEntry) is not { } intent) return;
+        if (_simultaneous is { Batch: not null } preparing)
+        {
+            preparing.Include([new(intent, ((Zone)controller.Zones.Battlefield, null), onEntered)],
+                preparing.Context!, null);
+            return;
+        }
         if (_replacements != null)
         {
             var replaced = _replacements.Apply(intent);
@@ -880,16 +883,23 @@ public partial class ZoneService
         // apply to them. A no-op when MoveCardAsync already resolved them.
         intent = BattleProtection.BeforeEntry(intent);
         intent = EntryCounters.Resolve(intent, _replacements);
-        // CR 603.10a — what it was immediately before the move.
-        var lki = CaptureLki(card, fromZone);
-        var move = new PendingMove(card, fromZone, intent, lki, faceDownLookers, direct, onEntered, decisions);
+        var move = new PendingMove(card, fromZone, intent, faceDownLookers, direct, onEntered, decisions);
         if (_simultaneous is { } together && (direct is null || intent.ToZone == ZoneType.Battlefield || direct.Value.Zone.Type == ZoneType.Battlefield))
         {
             together.Add(move);
             return;
         }
 
-        if (Prepare(move) is { } prepared) AnnounceTogether([Commit(prepared)]);
+        if (Prepare(move) is { } prepared) CommitAndAnnounce(prepared);
+    }
+
+    private void CommitAndAnnounce(PreparedMove prepared, Action? beforeCommit = null)
+    {
+        Announcement[] occurrences = [Occurrence(prepared.Move)];
+        MatchDepartures(occurrences);
+        beforeCommit?.Invoke();
+        occurrences[0] = Commit(prepared, occurrences[0]);
+        AnnounceTogether(occurrences);
     }
 
     private static void RestoreSameZone(ICard card, ZoneType fromZone)
@@ -900,14 +910,14 @@ public partial class ZoneService
     }
 
     // Only a prepared move can enter or announce. Rule 303.4f/g/i.
-    private Announcement Commit(PreparedMove prepared, bool deferEntryNotification = false)
+    private Announcement Commit(PreparedMove prepared, Announcement occurrence, bool deferEntryNotification = false)
     {
         var move = prepared.Move;
         var commit = new CommitScope(move.Card);
         try
         {
             var made = CommitMoveCore(move.Card, move.From, move.Intent, move.FaceDownLookers,
-                move.Direct, commit, move.Lki, prepared.Host?.Current, deferEntryNotification);
+                move.Direct, commit, occurrence, prepared.Host?.Current, deferEntryNotification);
             if (!deferEntryNotification && move.Intent.ToZone == ZoneType.Battlefield && move.Card is Permanent entrant)
                 move.OnEntered?.Invoke(entrant);
             return made;
@@ -946,20 +956,11 @@ public partial class ZoneService
     }
 
     private Announcement CommitMoveCore(ICard card, ZoneType fromZone, ZoneMoveIntent intent,
-        IReadOnlyCollection<Player>? faceDownLookers, (Zone Zone, int? Index)? direct, CommitScope commit, MoveLki lki,
+        IReadOnlyCollection<Player>? faceDownLookers, (Zone Zone, int? Index)? direct, CommitScope commit, Announcement occurrence,
         object? enchant, bool deferEntryNotification)
     {
-        if (card is ManifestedCreature { IsFaceDown: true } faceDown
-            && fromZone == ZoneType.Battlefield && intent.ToZone != ZoneType.Battlefield)
-        {
-            return CommitStandInLeave(faceDown, (Card)faceDown.UnderlyingCard, fromZone, intent, direct, commit, lki);
-        }
-        // CR 712.8a — a back face exists only on the stack and the battlefield.
-        if (card is Card { BackFaceOf: { } doubleFaced } backFace
-            && intent.ToZone != fromZone && intent.ToZone is not (ZoneType.Battlefield or ZoneType.Stack))
-        {
-            return CommitStandInLeave(backFace, doubleFaced, fromZone, intent, direct, commit, lki);
-        }
+        if (occurrence.Moved.RevealedCard is Card revealed)
+            return CommitStandInLeave((Card)card, revealed, fromZone, intent, direct, commit, occurrence);
 
         var finalToZone = intent.ToZone;
         var finalController = intent.Controller;
@@ -971,8 +972,6 @@ public partial class ZoneService
         // CR 122.6 — the counters it entered with, announced after the move.
         IReadOnlyList<(CounterType Type, int Amount)> entryCounters = [];
 
-        // CR 400.7 — the object the move ends.
-        var departing = (card as Card)?.Ref;
         // Rule 709.5d. The door the spell represented enters unlocked, before ETB is observed.
         int? enteringDoor = fromZone == ZoneType.Stack && finalToZone == ZoneType.Battlefield
             && card is Permanent { CastFace: { } castDoor } room
@@ -1022,6 +1021,19 @@ public partial class ZoneService
             entryCounters = EntryCounters.Place(permanent, intent, _replacements);
         }
 
+        MoveBetweenZones(card, fromZone, finalToZone, finalController, direct);
+
+        intent.CompleteExile(card);
+        commit.End();
+        occurrence.Moved.Arrival = card.Owner?.Game?.ObserveCard?.Invoke(card, finalToZone);
+        occurrence.Moved.CompleteDeparture();
+        return occurrence with { EntryCounters = entryCounters, UnlockedDoor = enteringDoor };
+    }
+
+    // Physical placement after the move and all entry choices have been committed.
+    private static void MoveBetweenZones(ICard card, ZoneType fromZone, ZoneType finalToZone,
+        Player? finalController, (Zone Zone, int? Index)? direct)
+    {
         if (direct is { } d)
         {
             // The caller takes the card out of its source zone itself.
@@ -1031,25 +1043,13 @@ public partial class ZoneService
             else ((finalToZone == ZoneType.Battlefield ? finalController ?? card.Owner : card.Owner)
                     ?.Zones.GetZone(finalToZone) as Zone)?.Place(card, index: null);
         }
-        else if (card.Owner != null)
+        else if ((card.Owner ?? ((card as Card)?.HeldBy as Zone)?.Player) is { } owner)
         {
+            // Cards placed in detached player zones can lack an assigned owner.
             // CR 110.2 — it enters the battlefield on its controller's side.
-            var side = finalToZone == ZoneType.Battlefield ? card.Controller ?? card.Owner : card.Owner;
-            card.Owner.Zones.MoveCard(card, fromZone, finalToZone, side.Zones);
+            var side = finalToZone == ZoneType.Battlefield ? card.Controller ?? owner : owner;
+            owner.Zones.MoveCard(card, fromZone, finalToZone, side.Zones);
         }
-
-        intent.CompleteExile(card);
-        commit.End();
-        return new Announcement(new CardMovedEvent(card, fromZone, finalToZone, lki.Controller, lki.LeftFaceDownExile)
-        {
-            LkiCardTypes = lki.Types,
-            LkiSubtypes = lki.Subtypes,
-            Departure = lki.Departure,
-            CastX = finalToZone == ZoneType.Battlefield ? intent.CastX : null,
-            Arrival = card.Owner?.Game?.ObserveCard?.Invoke(card, finalToZone),
-            Departed = departing is { } ended ? ((Card)card).Memory?.Of(ended) : null,
-            LeftFaceDown = lki.LeftFaceDown,
-        }, entryCounters, SacrificeOf(intent, fromZone, card, lki), enteringDoor);
     }
 
     /// <summary>Announce one move (a batch of one, or one move of a

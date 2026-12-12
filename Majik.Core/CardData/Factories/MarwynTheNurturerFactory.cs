@@ -120,7 +120,7 @@ public static class MarwynTheNurturerFactory
         //   * the entering card is an Elf creature,
         //   * its controller is this card's controller ("you control"),
         //   * it is NOT Marwyn herself ("another").
-        var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var condition = Triggers.AfterZoneChange((e, _) =>
         {
             if (e.ToZone != ZoneType.Battlefield) return false;
             if (ReferenceEquals(e.Card, card)) return false; // "another"

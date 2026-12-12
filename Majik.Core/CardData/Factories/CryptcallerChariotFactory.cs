@@ -161,7 +161,7 @@ public static class CryptcallerChariotFactory
         var triggerMarker = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<CardMovedEvent>((e, _) => IsControllerDiscard(e)),
+            condition: Triggers.AfterZoneChange((e, _) => IsControllerDiscard(e)),
             effects: new IEffect[]
             {
                 Effect.WithContext(

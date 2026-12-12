@@ -22,11 +22,7 @@ namespace Majik.Core.CardData.Factories;
 /// - 1/2 Creature — Human Scout (CardSubtype.Human + CardSubtype.Scout),
 ///   mana cost {1}{G}.
 /// - <b>Death-trigger basic-land tutor (CR 603.6c / CR 700.4)</b> wired via
-///   the shared <see cref="Triggers.OnDies"/> condition (ActiveZones =
-///   Battlefield + Graveyard so the trigger still matches after
-///   ZoneService stamps Zone=Graveyard before publishing the
-///   <see cref="Majik.Core.Events.CardMovedEvent"/> — same posture as
-///   Matter Reshaper / Wurmcoil Engine).
+///   the shared <see cref="Triggers.OnDies"/> condition (CR 603.10a).
 /// - On resolution iterates every player in APNAP order (CR 101.4) and
 ///   offers each player a TWO-land tutor (CR 701.19a): the agent's
 ///   <see cref="IPlayerAgent.ChooseLibraryPickAsync"/> is called up to
@@ -115,9 +111,7 @@ public static class VeteranExplorerFactory
         //    for up to two basic land cards, put them onto the battlefield,
         //    then shuffle."
         //
-        // ActiveZones = Battlefield + Graveyard (Wurmcoil posture) so the
-        // trigger still matches after ZoneService has stamped the card's
-        // Zone = Graveyard before publishing CardMovedEvent.
+        // The ability triggers from the battlefield immediately before the move (CR 603.10a).
         // ----------------------------------------------------------------
         var diesEffect = new Effect(
             $"{CardName}: each player may tutor up to two basic lands to battlefield, then shuffle",
@@ -142,9 +136,8 @@ public static class VeteranExplorerFactory
             controller: owner,
             condition: Triggers.OnDies(card),
             effects: new IEffect[] { diesEffect },
-            // ActiveZones = Battlefield + Graveyard so the trigger matches
-            // after ZoneService stamps Zone = Graveyard pre-publish.
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            // The ability triggers from the battlefield immediately before the move (CR 603.10a).
+            activeZones: [ZoneType.Battlefield]);
 
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);

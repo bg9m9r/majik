@@ -162,7 +162,7 @@ public static class OutcasterTrailblazerFactory
         // Reprisal). Self-exclusion (!ReferenceEquals) means Outcaster's own
         // ETB — it is itself power 4 — does NOT draw ("ANOTHER creature").
         // ----------------------------------------------------------------
-        var drawCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var drawCondition = Triggers.AfterZoneChange((e, _) =>
             e.ToZone == ZoneType.Battlefield
             && e.Card.HasType(CardType.Creature)
             && !ReferenceEquals(e.Card, abilitySource)

@@ -135,23 +135,18 @@ public static class InsidiousRootsFactory
         var leavesTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: BatchedTriggerCondition.On<CardMovedEvent>((e, _) =>
-            {
-                if (e.FromZone != ZoneType.Graveyard) return false;
-                // "Your graveyard" — the controller of this trigger's source.
-                var triggerController = abilitySource.Controller;
-                if (triggerController is null
-                    || !ReferenceEquals(e.Card.Owner, triggerController))
-                {
-                    return false;
-                }
-                return e.Card.HasType(CardType.Creature);
-            }),
+            condition: new BatchedTriggerCondition(Triggers.OnLeavesGraveyard((e, a) =>
+                ReferenceEquals(e.DepartedCard.Owner, a.Controller) && e.LkiHasType(CardType.Creature))),
             effects: new IEffect[]
             {
-                Fx.Inline(
+                new Effect(
                     $"{CardName}: create a 0/1 green Plant, then +1/+1 on each Plant you control",
-                    () => CreatePlantThenCounterPlants(abilitySource)),
+                    async ctx =>
+                    {
+                        var controller = ctx.You(abilitySource);
+                        await TokenFactory.CreateOnBattlefieldAsync(PlantSpec, controller, ctx).ConfigureAwait(false);
+                        CounterPlants(controller);
+                    }),
             },
             // CR 603.6d / 700.4 — the trigger lives on the enchantment, which
             // stays on the battlefield, so battlefield-only active zone is
@@ -209,22 +204,17 @@ public static class InsidiousRootsFactory
 
         var controller = card.Controller;
         if (controller is null) return;
-
-        // CR 111.4 — a 0/1 green Plant creature token. Colour stamped green.
-        // Route token creation through the controller's live ZoneService when
-        // one is registered so CardMovedEvent fires (the group mana-grant +
-        // any ETB triggers pick the token up); raw-zone fallback otherwise.
-        var spec = new TokenFactory.TokenSpec(
-            Name: TokenName,
-            Power: 0,
-            Toughness: 1,
-            Subtypes: new[] { CardSubtype.Plant },
-            Keywords: null,
-            Colors: new[] { ManaColor.Green });
-
+        var spec = PlantSpec;
         TokenFactory.CreateOnBattlefield(
             spec, controller, ZoneServiceRegistry.Get(controller));
+        CounterPlants(controller);
+    }
 
+    private static readonly TokenFactory.TokenSpec PlantSpec =
+        new(TokenName, 0, 1, [CardSubtype.Plant], Colors: [ManaColor.Green]);
+
+    private static void CounterPlants(Player controller)
+    {
         // CR 122 — "then put a +1/+1 counter on each Plant you control." The
         // just-created token is itself a Plant the controller controls, so it
         // gets a counter too (becoming 1/2). Read the live battlefield fresh.

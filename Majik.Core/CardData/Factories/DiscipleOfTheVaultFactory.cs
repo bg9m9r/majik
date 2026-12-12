@@ -116,7 +116,7 @@ public static class DiscipleOfTheVaultFactory
         // Legendary Artifact, Artifact Creature) — printed wording is
         // unqualified.
         // ----------------------------------------------------------------
-        var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var condition = Triggers.OnLeavesBattlefield((e, _) =>
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;

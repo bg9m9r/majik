@@ -1,0 +1,12 @@
+class Demo
+{
+    void Transfer(Player p, List<ICard> chosen)
+    {
+        Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(chosen, Majik.Core.Zones.ZoneType.Exile);
+        foreach (var card in chosen)
+        {
+            p.Zones.Library.RemoveCard(card);
+            p.Zones.Library.AddCard(card);
+        }
+    }
+}

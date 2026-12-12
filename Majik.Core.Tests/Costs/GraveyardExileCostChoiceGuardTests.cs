@@ -51,7 +51,10 @@ public sealed class GraveyardExileCostChoiceGuardTests(ITestOutputHelper output)
                 var start = matches[i].Index;
                 var end = i + 1 < matches.Count ? matches[i + 1].Index : text.Length;
                 var body = text[start..end];
-                if (FromGraveyard.IsMatch(body) && body.Contains("Exile", StringComparison.Ordinal))
+                var batch = body.Contains("MoveNonbattlefieldCards(", StringComparison.Ordinal)
+                    && body.Contains("ZoneType.Exile", StringComparison.Ordinal)
+                    && (body.Contains("Zones.Graveyard", StringComparison.Ordinal) || body.Contains("ZoneType.Graveyard", StringComparison.Ordinal));
+                if (batch || FromGraveyard.IsMatch(body) && body.Contains("Exile", StringComparison.Ordinal))
                     found.Add(matches[i].Groups["name"].Value);
             }
         }

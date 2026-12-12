@@ -152,7 +152,7 @@ public static class MaulOfTheSkyclavesFactory
         // --------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
 
-        var etbCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var etbCondition = Triggers.AfterZoneChange((e, _) =>
         {
             if (e.ToZone != ZoneType.Battlefield) return false;
             return ReferenceEquals(e.Card, abilitySource);

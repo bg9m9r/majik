@@ -47,14 +47,8 @@ namespace Majik.Core.CardData.Factories;
 ///   discrete clauses, not as a lifelink-style combined event).
 ///
 /// ## Notes
-/// - <b>Self-trigger</b>: Blood Artist's own death triggers its ability
-///   (CR 603.6c — a leaves-the-battlefield-style trigger that names
-///   itself looks back to the last known information just before
-///   leaving; the trigger is active in the graveyard for resolution).
-///   v1 keeps activeZones at Battlefield + Graveyard for self-trigger
-///   correctness — the IsTriggered predicate fires on the move event,
-///   then the ability resolves from the graveyard. Same shape used by
-///   Falkenrath Noble (a strict cousin printed earlier in Innistrad).
+/// - The ability sees its own death and other qualifying creatures dying
+///   at the same time, from the battlefield (CR 603.10a).
 /// - <b>Targeting</b>: "target player" is a single-player target (CR
 ///   115.1). v1 surfaces this via the resolver lambda — the bot / UI
 ///   picks a player, the resolver returns them, the drain executes.
@@ -125,7 +119,7 @@ public static class BloodArtistFactory
         // Blood Artist is itself a creature — one predicate spanning
         // every creature regardless of controller.
         // ----------------------------------------------------------------
-        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var diesCondition = Triggers.OnLeavesBattlefield((e, _) =>
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
@@ -158,7 +152,7 @@ public static class BloodArtistFactory
             // the graveyard so Blood Artist's OWN death still resolves
             // the drain/gain. Same posture as Falkenrath Noble.
             interveningIf: null,
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard },
+            activeZones: [ZoneType.Battlefield],
             targetRequests: new[]
             {
                 TargetRequest.For(TargetSpec.Player(), BotIntent.Burn, bringsItsPool: true),

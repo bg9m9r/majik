@@ -112,7 +112,7 @@ public static class TirelessTrackerFactory
         ZoneService? zoneService,
         TriggerManager? triggers)
     {
-        var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var condition = Triggers.AfterZoneChange((e, _) =>
         {
             if (e.ToZone != ZoneType.Battlefield) return false;
             if (!e.Card.HasType(CardType.Land)) return false;

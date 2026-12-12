@@ -149,7 +149,7 @@ public static class SengirVampireFactory
         var triggerMarker = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
+            condition: Triggers.OnLeavesBattlefield((e, _) =>
                 e.FromZone == ZoneType.Battlefield
                 && e.ToZone == ZoneType.Graveyard
                 && e.DepartedCard is Creature

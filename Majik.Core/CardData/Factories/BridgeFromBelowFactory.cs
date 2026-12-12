@@ -110,7 +110,7 @@ public static class BridgeFromBelowFactory
         // your graveyard, create a 2/2 black Zombie creature token."
         // CR 603.1 + CR 603.4 (intervening-if).
         // ----------------------------------------------------------------
-        var zombieCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var zombieCondition = Triggers.OnLeavesBattlefield((e, _) =>
         {
             // Battlefield → Graveyard
             if (e.FromZone != ZoneType.Battlefield) return false;
@@ -154,7 +154,7 @@ public static class BridgeFromBelowFactory
         // based actions, but the move event still publishes before SBAs
         // cull the token).
         // ----------------------------------------------------------------
-        var exileCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var exileCondition = Triggers.OnLeavesBattlefield((e, _) =>
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;

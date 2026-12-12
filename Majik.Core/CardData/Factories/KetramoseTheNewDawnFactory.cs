@@ -234,9 +234,9 @@ public static class KetramoseTheNewDawnFactory
         // "During your turn": without a supplied check, the live service's
         // active player (set at each turn's start) is read; a shape build with
         // neither keeps the old always-true posture.
-        bool ControllersTurn() => isControllersTurn?.Invoke()
+        bool ControllersTurn(Player controller) => isControllersTurn?.Invoke()
             ?? (continuousEffects?.ActivePlayer is { } active
-                ? ReferenceEquals(active, abilitySource.Controller ?? owner)
+                ? ReferenceEquals(active, controller)
                 : continuousEffects is null);
 
         var drawAndLose = Effect.WithContext(
@@ -251,10 +251,8 @@ public static class KetramoseTheNewDawnFactory
         var exileTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: BatchedTriggerCondition.On<CardMovedEvent>((e, _) =>
-                e.ToZone == ZoneType.Exile
-                && (e.FromZone == ZoneType.Graveyard || e.FromZone == ZoneType.Battlefield)
-                && ControllersTurn()),
+            condition: new BatchedTriggerCondition(Triggers.OnLeavesBattlefieldOrGraveyard((e, a) =>
+                e.ToZone == ZoneType.Exile && ControllersTurn(a.Controller))),
             effects: new IEffect[] { drawAndLose },
             activeZones: new[] { ZoneType.Battlefield });
 

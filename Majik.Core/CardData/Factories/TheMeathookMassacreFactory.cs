@@ -175,7 +175,7 @@ public static class TheMeathookMassacreFactory
         // (e.LkiController) captured at the instant of death, not the
         // post-reset live card.
         // ----------------------------------------------------------------
-        var oppDiesCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
+        var oppDiesCondition = Triggers.OnLeavesBattlefield((e, ability) =>
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
@@ -212,7 +212,7 @@ public static class TheMeathookMassacreFactory
         // pattern). A defensive ReferenceEquals filter skips the
         // controller if the resolver returns the full Game.Players list.
         // ----------------------------------------------------------------
-        var ownDiesCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
+        var ownDiesCondition = Triggers.OnLeavesBattlefield((e, ability) =>
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;

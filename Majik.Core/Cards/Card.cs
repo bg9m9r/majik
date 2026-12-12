@@ -51,6 +51,9 @@ public partial class Card : ICard
     /// written.</summary>
     internal ChoiceSlots ChoicesToWrite => CurrentObject.Choices ??= new ChoiceSlots();
 
+    internal List<HiddenZoneReveals.Grant>? Reveals => _object?.Reveals;
+    internal List<HiddenZoneReveals.Grant> RevealsToWrite => CurrentObject.Reveals ??= [];
+
     /// <summary>CR 602.5b — how often this object's ability printed as
     /// <paramref name="ability"/> was activated on turn
     /// <paramref name="turn"/>.</summary>
@@ -450,6 +453,12 @@ public partial class Card : ICard
         if (src.Controller is { } c && players.TryGetValue(c, out var cc))
             Controller = cc;   // internal setter — ActiveEffects is null on clones, so no cache bump
 
+        // CR 701.20. A fork has its own grants naming its own seats.
+        if (src.Reveals is { Count: > 0 } grants)
+            lock (grants)
+                foreach (var grant in grants)
+                    if (grant.Live(src)) RevealsToWrite.Add(grant.ForCopy(players));
+
         // CR 406.3 — who may look at a face-down exiled card, as cloned players.
         if (src.Lookers.Length > 0)
             ExileWrite.FaceDownLookers = System.Array.ConvertAll(src.Lookers,
@@ -605,8 +614,6 @@ public partial class Card : ICard
         var copiable = asItLeaves?.Copiable ?? (previousZone == ZoneType.Graveyard && value == ZoneType.Exile
             && this is Permanent cardInGraveyard ? Effects.CopyEffects.CopiableValuesOf(cardInGraveyard) : null);
         var body = asItLeaves?.Body ?? default;
-        var granted = asItLeaves?.Granted ?? [];
-        var lost = asItLeaves?.Lost;
         _zone = value;
         // CR 400.7 — an object that changes zones is a new object. This is
         // the one place that ends the old one: every move funnels through
@@ -628,7 +635,7 @@ public partial class Card : ICard
                 var cast = _object?.Cast;
                 var choices = _object?.Choices;
                 BecomeNewObject(previousZone, value);
-                var gone = (this as Permanent)?.OnBecameNewObject(previousZone, value, was, body.Power, body.Toughness, granted, lost);
+                var gone = (this as Permanent)?.OnBecameNewObject(previousZone, value, was, body.Power, body.Toughness);
                 Remember(departed, previousZone, value, gone, cast, choices, copiable);
             }
             // A new object's first zone (a token): it may have been created attached.
@@ -639,6 +646,7 @@ public partial class Card : ICard
                 (this as Permanent)?.NameAgainOnItsHost();
             }
         }
+        if (leaving is { IsToken: true }) Effects.CopyGifts.RestoreTokenText(leaving);
         // CR 400.7 / 120.6 — a permanent that enters the battlefield is a
         // new object with no damage marked on it, including a card set up
         // with damage before its first placement.

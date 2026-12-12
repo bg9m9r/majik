@@ -57,10 +57,8 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="TriggeredAbility"/> watches <see cref="CardMovedEvent"/> for
 ///   the currently/last-enchanted artifact entering the graveyard
 ///   (ToZone == Graveyard). On resolution the bearer card is moved from its
-///   owner's graveyard to its owner's hand. The bearer reference is captured
-///   via <see cref="Permanent.AttachedTo"/> at trigger time and latched in
-///   <see cref="_lastBearer"/> so the return still fires after the aura
-///   detaches (the artifact dying detaches the aura before/as it LTBs).
+///   owner's graveyard to its owner's hand. Each firing retains the bearer it saw immediately
+///   before the move (CR 603.10a).
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Sorcery-speed cast restriction</b>: not enforced — same gap as every
@@ -149,13 +147,10 @@ public sealed class TezzeretsTouchFactory
         // Latch the last-known bearer for the resolving effect: the aura is
         // unattached once the artifact has left (CR 603.10a).
         // -----------------------------------------------------------------
-        ICard? lastBearer = null;
-
-        var ltbCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
+        var ltbCondition = Triggers.OnLeavesBattlefield((e, ability) =>
         {
             if (e.FromZone != ZoneType.Battlefield || e.ToZone != ZoneType.Graveyard) return false;
             if (!e.LeftWithAttached(abilitySource)) return false;
-            lastBearer = e.ArrivedCard; // "return that card" (latched for the resolving effect)
             if (e.ArrivedCard is Card named) (ability as TriggeredAbility)?.SetTriggeringObject(named);
             return true;
         });
@@ -167,7 +162,7 @@ public sealed class TezzeretsTouchFactory
                 // CR 400.7 — a card that has left the graveyard is a new object.
                 if (rc.TriggeringObject is { Card: var named } && !rc.TriggeringCardIsStillThatCard(named, ZoneType.Graveyard))
                     return;
-                ReturnToOwnersHand(lastBearer ?? abilitySource.AttachedTo, ResolvingGame.Zones(rc, zoneService));
+                ReturnToOwnersHand(rc.TriggeringObject?.Card ?? abilitySource.AttachedTo, ResolvingGame.Zones(rc, zoneService));
             });
 
         var ltbTrigger = new TriggeredAbility(

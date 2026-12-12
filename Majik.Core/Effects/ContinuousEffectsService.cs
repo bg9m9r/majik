@@ -1269,20 +1269,6 @@ public sealed partial class ContinuousEffectsService
         }
     }
 
-    /// <summary>CR 603.10a — the triggered abilities grants have on
-    /// <paramref name="permanent"/> now, for its last known information as it
-    /// leaves the battlefield.</summary>
-    internal IReadOnlyList<GrantedTrigger> GrantedTriggersOf(Permanent permanent)
-    {
-        List<GrantedTrigger>? triggers = null;
-        foreach (var effect in _effects)
-        {
-            if (DefinedEffects.GrantOf(effect) is not { } grant) continue;
-            foreach (var trigger in grant.TriggersOn(permanent)) (triggers ??= []).Add(trigger);
-        }
-        return triggers ?? (IReadOnlyList<GrantedTrigger>)[];
-    }
-
     /// <summary>
     /// CR 613.1f, 707.2 — where each keyword and ability of <paramref name="permanent"/>
     /// comes from, as the layers have it now: native (its copiable values: printed, or

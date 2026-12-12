@@ -56,11 +56,7 @@ namespace Majik.Core.CardData.Factories;
 ///     <item>ETB trigger via <see cref="Triggers.OnEnterBattlefieldSelf"/>
 ///       (CR 603.6a), active in <see cref="ZoneType.Battlefield"/>.</item>
 ///     <item>Dies trigger via <see cref="Triggers.OnDies"/> (CR 603.6c /
-///       CR 700.4), active in <see cref="ZoneType.Battlefield"/> +
-///       <see cref="ZoneType.Graveyard"/> (Mogg War Marshal / Wurmcoil
-///       posture so the zone-guard still matches after
-///       <see cref="ZoneService"/> stamps the card's Zone = Graveyard before
-///       publishing <see cref="CardMovedEvent"/>).</item>
+///       CR 700.4), active on the battlefield.</item>
 ///   </list>
 ///   The shared body creates one 1/1 BLACK Bat creature token with Flying
 ///   (CR 111.4) under the entering / dying card's controller via
@@ -214,16 +210,13 @@ public static class SanguineEvangelistFactory
         card.AddAbility(etbTrigger);
         triggers?.RegisterTriggeredAbility(etbTrigger);
 
-        // CR 603.6c / CR 700.4 — dies trigger. ActiveZones =
-        // Battlefield + Graveyard (Mogg War Marshal / Wurmcoil posture) so the
-        // zone-guard still matches after ZoneService stamps Zone = Graveyard
-        // before publishing the CardMovedEvent.
+        // CR 603.6c / CR 700.4 — dies trigger. The ability triggers from the battlefield immediately before the move (CR 603.10a).
         var diesTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
             condition: Triggers.OnDies(card),
             effects: new IEffect[] { MakeTokenEffect("dies") },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
 
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);

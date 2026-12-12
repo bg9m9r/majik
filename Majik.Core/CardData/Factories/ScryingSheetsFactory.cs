@@ -159,6 +159,7 @@ public static class ScryingSheetsFactory
 
         // CR 701.16 — reveal the snow card (controller "may"; upside, so we
         // accept). Publish CardRevealedEvent so clients can flash it.
+        using var showing = HiddenZoneReveals.Show([top], ZoneType.Library);
         eventBus?.Publish(new CardRevealedEvent(
             top, controller, ZoneType.Library, reason: CardName));
 

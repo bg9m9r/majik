@@ -1,0 +1,14 @@
+class Demo
+{
+    static void Bind()
+    {
+        var leaves = new EventTriggerCondition<CardMovedEvent>((e, _) => e.FromZone == ZoneType.Battlefield);
+        var enters = new EventTriggerCondition<CardMovedEvent>((e, _) => e.FromZone != ZoneType.Battlefield
+            && e.ToZone == ZoneType.Battlefield);
+        var both = new EventTriggerCondition<CardMovedEvent>((e, _) => e.FromZone == ZoneType.Battlefield
+            || e.ToZone == ZoneType.Battlefield);
+        var graveyard = BatchedTriggerCondition.On<CardMovedEvent>((e, _) => e.FromZone == ZoneType.Graveyard);
+        var ambiguous = new EventTriggerCondition<CardMovedEvent>((e, _) => e.FromZone == ZoneType.Exile);
+        var sacrifice = new EventTriggerCondition<PermanentSacrificedEvent>((e, _) => true);
+    }
+}

@@ -41,11 +41,8 @@ namespace Majik.Core.CardData.Factories;
 ///   clause).
 ///
 /// ## Notes
-/// - <b>Self-trigger</b>: Cutthroat's own death triggers its ability
-///   (CR 603.6c — self-naming dies trigger reads LKI just before
-///   leaving the battlefield; trigger resolves from the graveyard).
-///   v1 keeps activeZones at Battlefield + Graveyard so the self-death
-///   case still drains correctly.
+/// - The ability sees its own death and other qualifying creatures dying
+///   at the same time, from the battlefield (CR 603.10a).
 /// - <b>Each-opponent semantics</b>: CR 102.2, 806 — each opponent of the
 ///   Cutthroat's controller loses the life.
 /// - <b>Discrete life events</b>: CR 119.3 — lifegain and lifeloss are
@@ -113,7 +110,7 @@ public static class ZulaportCutthroatFactory
         // creature you control" because Cutthroat is itself a creature
         // it controls.
         // ----------------------------------------------------------------
-        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
+        var diesCondition = Triggers.OnLeavesBattlefield((e, ability) =>
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
@@ -156,7 +153,7 @@ public static class ZulaportCutthroatFactory
             // CR 603.6c — self-naming dies trigger must remain active in
             // the graveyard so Cutthroat's OWN death still resolves the
             // drain/gain. Same posture as Blood Artist / Falkenrath Noble.
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
 
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);

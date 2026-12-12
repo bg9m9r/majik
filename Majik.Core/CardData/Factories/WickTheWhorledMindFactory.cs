@@ -157,7 +157,7 @@ public static class WickTheWhorledMindFactory
         // Predicate: a Rat the same player controls entering the battlefield.
         // Wick itself is a Rat, so its own ETB satisfies the "Wick or another
         // Rat" clause (CR 603.6e) without a separate self branch.
-        var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var condition = Triggers.AfterZoneChange((e, _) =>
             e.ToZone == ZoneType.Battlefield
             && e.Card is Creature entering
             && entering.HasSubtype(CardSubtype.Rat)

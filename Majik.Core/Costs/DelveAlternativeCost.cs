@@ -105,15 +105,8 @@ public sealed class DelveAlternativeCost : IPaysPartOfTotalCost
     {
         if (caster == null) throw new ArgumentNullException(nameof(caster));
 
-        foreach (var c in Chosen)
-        {
-            if (c.Owner != null && c.Zone == ZoneType.Graveyard)
-            {
-                c.Owner.Zones.Graveyard.RemoveCard(c);
-                c.Owner.Zones.Exile.AddCard(c);
-                c.SetZone(ZoneType.Exile);
-            }
-        }
+        var payable = Chosen.Where(chosen => chosen.Owner != null && chosen.Zone == ZoneType.Graveyard);
+        Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(payable, ZoneType.Exile);
     }
 
     /// <summary>CR 601.2h — the chosen objects are still where the cost takes them from.</summary>

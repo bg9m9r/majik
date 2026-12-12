@@ -47,10 +47,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Dies trigger — CR 603.6c / CR 700.4</b>: "When this Aura is put into
 ///   a graveyard from the battlefield, return it to its owner's hand." Fires
 ///   on a Battlefield → Graveyard <see cref="CardMovedEvent"/> matching this
-///   specific card via <see cref="Triggers.OnDies"/>. <c>activeZones</c>
-///   includes both Battlefield and Graveyard so the trigger still matches
-///   after <see cref="ZoneService"/> stamps the card's Zone = Graveyard before
-///   publishing the event (Mosswood Dreadknight / Wurmcoil posture). On
+///   specific card via <see cref="Triggers.OnDies"/>. The ability triggers from the battlefield immediately before the move (CR 603.10a). On
 ///   resolution the Aura is moved from its owner's graveyard to its owner's
 ///   hand. CR 400.7 — "owner": the return target is <see cref="ICard.Owner"/>,
 ///   not the controller's hand, so a control-changed Rancor still returns to
@@ -137,10 +134,7 @@ public static class RancorFactory
         //   "When this Aura is put into a graveyard from the battlefield,
         //    return it to its owner's hand."
         //
-        // ActiveZones = {Battlefield, Graveyard} — the trigger's zone-guard
-        // must still match after ZoneService has stamped the card's
-        // Zone = Graveyard before publishing the CardMovedEvent
-        // (Mosswood Dreadknight / Wurmcoil posture).
+        // The ability triggers from the battlefield immediately before the move (CR 603.10a).
         //
         // CR 400.7 — "owner". The return target is card.Owner's hand, not the
         // controller's hand, so a control-changed Rancor still returns to its
@@ -180,7 +174,7 @@ public static class RancorFactory
             controller: owner,
             condition: Triggers.OnDies(card),
             effects: new IEffect[] { diesEffect },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
 
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);

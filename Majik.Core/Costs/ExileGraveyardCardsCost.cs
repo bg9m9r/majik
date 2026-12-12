@@ -1,3 +1,4 @@
+using Majik.Core.Zones;
 using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -64,11 +65,8 @@ public sealed class ExileGraveyardCardsCost : ICost, IChooseCardsCost
         var picks = Majik.Core.Costs.ChosenCards.Resolve(this, player).ToList();
         ChosenCards = null;
         _exiled.Clear();
-        foreach (var card in picks)
-        {
-            player.Zones.Graveyard.RemoveCard(card);
-            player.Zones.Exile.AddCard(card); // the zone funnel sets the zone
-            _exiled.Add(card);
-        }
+        var selected = picks.ToArray();
+        Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(selected, ZoneType.Exile);
+        _exiled.AddRange(selected.Where(paymentCard => paymentCard.Zone == ZoneType.Exile));
     }
 }

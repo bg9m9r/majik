@@ -92,6 +92,7 @@ public sealed class RevealHandTopBottomChosenTemplate : ISpellTemplate
 
         // …and the top card of the library (library index 0 is the top).
         var top = victim.Zones.Library.GetCards().FirstOrDefault();
+        using var showing = HiddenZoneReveals.Show(top is null ? [] : [top], ZoneType.Library);
         if (top is not null)
         {
             eventBus?.Publish(new CardRevealedEvent(top, victim, ZoneType.Library, sourceName));

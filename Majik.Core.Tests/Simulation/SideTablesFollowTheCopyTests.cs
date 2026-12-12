@@ -69,6 +69,22 @@ public sealed class SideTablesFollowTheCopyTests(ITestOutputHelper output)
         KeyedByCardNotCarried.Except(byCard).Should().BeEmpty("the list is shrink-only: remove a table that is gone");
     }
 
+    [Fact]
+    public void APrivateHandLookFollowsTheObjectAndViewerIntoTheFork()
+    {
+        using var game = new TestGame(carol: new TestSeat());
+        var card = game.Place(game.Alice, "Grizzly Bears", Majik.Core.Zones.ZoneType.Hand);
+        var scope = HandReveals.ShowTo(game.Bob, [card]);
+        var copy = GameStateCloner.Clone(game.Players);
+        var copiedCard = copy.Players[0].Zones.Hand.GetCards().Single();
+        scope.Dispose();
+
+        HandReveals.IsVisibleTo(card, game.Bob).Should().BeFalse();
+        HandReveals.IsVisibleTo(copiedCard, copy.Players[1]).Should().BeTrue();
+        HandReveals.IsVisibleTo(copiedCard, copy.Players[2]).Should().BeFalse();
+        HandReveals.IsVisibleTo(copiedCard, game.Bob).Should().BeFalse();
+    }
+
     /// <summary>
     /// A simulation sees the creature type a live card chose (#4174): Plague
     /// Engineer's named type is on the object, so the copy has it, as the copy's

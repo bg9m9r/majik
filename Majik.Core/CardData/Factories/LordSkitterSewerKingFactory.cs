@@ -132,7 +132,7 @@ public static class LordSkitterSewerKingFactory
         // another-colorless-creature trigger, narrowed by subtype.) The
         // graveyard exile is an "up to one" optional target (CR 115.1a).
         // ----------------------------------------------------------------
-        var ratEntersCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var ratEntersCondition = Triggers.AfterZoneChange((e, _) =>
             e.ToZone == ZoneType.Battlefield
             && e.Card.HasType(CardType.Creature)
             && !ReferenceEquals(e.Card, abilitySource)

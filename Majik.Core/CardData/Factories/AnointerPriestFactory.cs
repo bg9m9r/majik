@@ -103,7 +103,7 @@ public static class AnointerPriestFactory
         // is the correct reading per CR 603.6d (ETB triggers see the
         // post-ETB game state).
         // ----------------------------------------------------------------
-        var lifegainCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
+        var lifegainCondition = Triggers.AfterZoneChange((e, ability) =>
             e.ToZone == ZoneType.Battlefield
             && e.Card is Permanent perm
             && perm.IsToken

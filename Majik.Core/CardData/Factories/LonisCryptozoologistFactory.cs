@@ -108,7 +108,7 @@ public static class LonisCryptozoologistFactory
         //   - Card != Lonis itself ("another" — CR 109.2 / CR 603.6e:
         //     Lonis's own ETB doesn't trigger her own ability).
         // ----------------------------------------------------------------
-        var investigateCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var investigateCondition = Triggers.AfterZoneChange((e, _) =>
             e.ToZone == ZoneType.Battlefield
             && e.Card.HasType(CardType.Creature)
             && !(e.Card is Permanent perm && perm.IsToken)

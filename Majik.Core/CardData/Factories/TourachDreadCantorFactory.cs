@@ -133,7 +133,7 @@ public static class TourachDreadCantorFactory
         // CardMovedEvent (Hand → Graveyard). Gate to discards by a player
         // who is NOT Tourach's controller (an opponent — CR 102.1).
         // ----------------------------------------------------------------
-        var discardCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var discardCondition = Triggers.AfterZoneChange((e, _) =>
         {
             if (e.FromZone != ZoneType.Hand) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;

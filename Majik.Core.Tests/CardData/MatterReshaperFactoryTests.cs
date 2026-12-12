@@ -58,14 +58,13 @@ public class MatterReshaperFactoryTests
     }
 
     [Fact]
-    public void MatterReshaper_DiesTrigger_ActiveZonesIncludeGraveyard()
+    public void MatterReshaper_DiesTrigger_FunctionsOnTheBattlefield()
     {
         var mr = MatterReshaperFactory.Create(_alice);
         var trigger = mr.Abilities.OfType<TriggeredAbility>().Single();
 
         trigger.ActiveZones.Should().Contain(ZoneType.Battlefield);
-        trigger.ActiveZones.Should().Contain(ZoneType.Graveyard,
-            "ActiveZones must include Graveyard so the dies-trigger guard still matches once ZoneService stamps card.Zone = Graveyard before publishing CardMovedEvent (Wurmcoil posture)");
+        trigger.ActiveZones.Should().NotContain(ZoneType.Graveyard);
     }
 
     [Fact]

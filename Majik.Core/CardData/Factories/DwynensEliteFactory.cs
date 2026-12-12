@@ -109,7 +109,7 @@ public static class DwynensEliteFactory
         //   "When this creature enters, if you control another Elf, create a
         //    1/1 green Elf Warrior creature token."
         // ----------------------------------------------------------------
-        var etbCondition = new EventTriggerCondition<CardMovedEvent>(
+        var etbCondition = Triggers.AfterZoneChange(
             (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(

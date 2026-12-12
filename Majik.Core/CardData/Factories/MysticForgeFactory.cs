@@ -122,7 +122,7 @@ public static class MysticForgeFactory
         ZonePlayPermissions.WhileOnBattlefield(
             forge, LibraryTopPlayPermissions.Permission(TopPlayFilter.Artifacts));
         ZonePlayPermissions.WhileOnBattlefield(
-            forge, LibraryTopPlayPermissions.Permission(TopPlayFilter.Colorless, revealsTop: false));
+            forge, LibraryTopPlayPermissions.Permission(TopPlayFilter.Colorless, LibraryTopVisibility.Hidden));
 
         return forge;
     }

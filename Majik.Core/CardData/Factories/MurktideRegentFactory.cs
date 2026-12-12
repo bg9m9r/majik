@@ -106,7 +106,7 @@ public static class MurktideRegentFactory
         // or sorcery card in any graveyard. On resolution: exile target,
         // then place +1/+1 counters = delve-count + (ETB-exiled ? 1 : 0).
         TriggeredAbility? etb = null;
-        var condition = new EventTriggerCondition<CardMovedEvent>(
+        var condition = Triggers.AfterZoneChange(
             (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(

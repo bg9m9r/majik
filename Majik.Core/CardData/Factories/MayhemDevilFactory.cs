@@ -103,7 +103,7 @@ public static class MayhemDevilFactory
         // player" is any player, so no SacrificingPlayer filter (CR 603.1).
         // ----------------------------------------------------------------
         TriggeredAbility? sacTrigger = null;
-        var sacCondition = new EventTriggerCondition<PermanentSacrificedEvent>((e, _) => true);
+        var sacCondition = Triggers.OnSacrifice((e, _) => true);
 
         var pingEffect = new Effect(
             $"{CardName}: deal 1 damage to any target",

@@ -84,7 +84,7 @@ public class AvenFisherFactoryTests
     // ------------------------------------------------------------------
 
     [Fact]
-    public void AvenFisher_DiesTrigger_IsActiveInGraveyardZone()
+    public void AvenFisher_DiesTrigger_FunctionsOnTheBattlefield()
     {
         // The dies trigger must include Graveyard in its active zones because
         // ZoneService stamps card.Zone = Graveyard BEFORE publishing the
@@ -92,8 +92,7 @@ public class AvenFisherFactoryTests
         var card = (Creature)_game.Game.CreateCard(_alice, "Aven Fisher");
 
         var trigger = card.Abilities.OfType<TriggeredAbility>().Single();
-        trigger.ActiveZones.Should().Contain(ZoneType.Graveyard,
-            "dies trigger must remain observable after zone stamp (CR 603.6c)");
+        trigger.ActiveZones.Should().NotContain(ZoneType.Graveyard);
         trigger.ActiveZones.Should().Contain(ZoneType.Battlefield);
     }
 

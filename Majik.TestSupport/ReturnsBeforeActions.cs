@@ -46,7 +46,8 @@ public static class ReturnsBeforeActions
                 if (type.Name.IndexOf('>') is > 1 and var end) name = type.Name[1..end];
                 type = outer;
             }
-            if (type.Namespace?.StartsWith("System", StringComparison.Ordinal) == true || Carriers.Contains(type.Name)) continue;
+            if (type.Namespace?.StartsWith("System", StringComparison.Ordinal) == true || Carriers.Contains(type.Name)
+                || type.DeclaringType == typeof(Majik.Core.Services.ZoneService)) continue;
             if (type.Assembly != typeof(Game).Assembly) return null;
             var origin = $"{type.Name}.{name}";
             return SettledByTheNextCheck.Contains(origin) ? null : origin;

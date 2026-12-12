@@ -142,18 +142,15 @@ public static class HeapedHarvestFactory
         // the sacrificed permanent. The bus-aware SacrificeSelfCost (the JSON
         // sacrifice_self cost on the Food ability) publishes this event when
         // paid through the bus seam, so the {2}{T}-Sac ability ALSO tutors.
-        // activeZones includes Graveyard because the sacrificed artifact is
-        // already in the graveyard by the time the event publishes (CR 701.16a;
-        // ZoneService stamps the zone before publish — Lembas / Aven Fisher
-        // posture).
+        // The ability triggers from the battlefield immediately before the move (CR 603.10a).
         // ----------------------------------------------------------------
         var sacTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<PermanentSacrificedEvent>(
+            condition: Triggers.OnSacrifice(
                 (e, _) => ReferenceEquals(e.SacrificedCard, abilitySource)),
             effects: new IEffect[] { MakeTutorEffect("when you sacrifice it") },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
 
         card.AddAbility(sacTrigger);
         triggers?.RegisterTriggeredAbility(sacTrigger);

@@ -209,7 +209,7 @@ public static class SpellQuellerFactory
         // is now released" and lets the caller pump it through SpellCastFlow
         // with a CastFromExileAlternativeCost (mirrors Cascade — CR 702.85a).
         // ----------------------------------------------------------------
-        var ltbCondition = new EventTriggerCondition<CardMovedEvent>(
+        var ltbCondition = Triggers.OnLeavesBattlefield(
             (e, _) => ReferenceEquals(e.Card, abilitySource)
                       && e.FromZone == ZoneType.Battlefield);
 

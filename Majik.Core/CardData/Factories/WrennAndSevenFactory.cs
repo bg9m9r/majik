@@ -177,12 +177,7 @@ public static class WrennAndSevenFactory
             var permanentCards = controller.Zones.Graveyard.GetCards()
                 .Where(IsPermanentCard)
                 .ToList();
-            foreach (var card in permanentCards)
-            {
-                controller.Zones.Graveyard.RemoveCard(card);
-                controller.Zones.Hand.AddCard(card);
-                card.SetZone(ZoneType.Hand);
-            }
+            Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(permanentCards, Majik.Core.Zones.ZoneType.Hand);
 
             // CR 114 — emblem in the controller's command zone; its
             // "You have no maximum hand size" (CR 402.2) is the player switch.

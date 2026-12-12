@@ -25,9 +25,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="CardMovedEvent"/>, with an intervening-if (CR 603.4) that
 ///   checks the creature had no +1/+1 counters at death. On resolve it
 ///   raw-moves Young Wolf graveyard → battlefield, clears the counter bag
-///   (CR 121.2), and adds exactly one +1/+1 counter. Active zones include
-///   Graveyard so the trigger evaluates after ZoneService stamps Zone =
-///   Graveyard before publishing.
+///   (CR 121.2), and adds exactly one +1/+1 counter. The ability triggers from the battlefield immediately before the move (CR 603.10a).
 ///
 /// ## Wiring
 /// - <see cref="Create(Player)"/> attaches the keyword marker + Undying

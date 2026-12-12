@@ -286,7 +286,7 @@ public class ArcboundRavagerTests
     }
 
     [Fact]
-    public void ModularDeathTrigger_ActiveZones_IncludeBattlefieldAndGraveyard()
+    public void ModularDeathTrigger_FunctionsOnTheBattlefield()
     {
         // The trigger source is Arcbound Ravager itself, and its zone at
         // resolution time is Graveyard (it just died). The active-zones
@@ -296,6 +296,6 @@ public class ArcboundRavagerTests
         var modular = ravager.Abilities.OfType<TriggeredAbility>().Single();
 
         modular.ActiveZones.Should().Contain(ZoneType.Battlefield);
-        modular.ActiveZones.Should().Contain(ZoneType.Graveyard);
+        modular.ActiveZones.Should().NotContain(ZoneType.Graveyard);
     }
 }
