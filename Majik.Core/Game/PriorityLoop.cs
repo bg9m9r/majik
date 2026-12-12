@@ -311,6 +311,7 @@ public sealed class PriorityLoop
                 // round-trip. Bot agents are unaffected: the wiring at
                 // GameFacade returns null for bot seats so this branch
                 // never short-circuits a bot's decision path.
+                current.Game?.Checkpoint(DepartureBoundary.Action);
                 if (TryAutoPass(current, ctx, out var autoAction))
                 {
                     // Apply the synthesized pass directly. This mirrors
@@ -341,6 +342,7 @@ public sealed class PriorityLoop
                     _priority.SetDecidingPlayer(null);
                 }
 
+                activePlayer.Game?.Checkpoint(DepartureBoundary.Action);
                 if (action is PriorityAction.PassAction)
                 {
                     _priority.PassPriority();
@@ -420,6 +422,7 @@ public sealed class PriorityLoop
                 }
             }
 
+            activePlayer.Game?.Checkpoint(DepartureBoundary.Stack);
             if (_stack.IsEmpty)
             {
                 return;

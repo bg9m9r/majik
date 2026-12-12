@@ -224,7 +224,7 @@ public sealed class DecisionChannel : IDecisions
         CancellationToken ct)
     {
         if (policy.RequiresCorrection && decision.CorrectionReason is { } reason)
-            return await AwaitCorrection(decider, kind, policy, decision, sequence, reason, decision.Fallback, ct)
+            return await AwaitCorrection(decider, kind, policy, decision, sequence, reason, decision.Fallback, 1, ct)
                 .ConfigureAwait(false);
 
         for (var refusals = 0; ;)
@@ -235,6 +235,7 @@ public sealed class DecisionChannel : IDecisions
             try
             {
                 Interlocked.Increment(ref _put);
+                decision.For.Game?.BeginDecisionAttempt(refusals + 1, Game.DeparturePhase.Attempt);
                 answer = decision.Read(await decider.Decide(decision, limit?.Token ?? ct).ConfigureAwait(false));
             }
             catch (UnansweredDecisionException)
@@ -266,7 +267,7 @@ public sealed class DecisionChannel : IDecisions
                     continue;
                 }
                 return await AwaitCorrection(decider, kind, policy, decision, sequence, check.Problem!,
-                    decision.Corrected(answer), ct).ConfigureAwait(false);
+                    decision.Corrected(answer), refusals + 1, ct).ConfigureAwait(false);
             }
             if (refusals++ < decision.AsksAgain) continue;
             // A defect of the seat's program. The diagnostic lets hosts and tests report it.
@@ -281,7 +282,7 @@ public sealed class DecisionChannel : IDecisions
 
     private async Task<TAnswer> AwaitCorrection<TAnswer>(
         IDecider decider, SeatKind kind, SeatPolicy policy, Decision<TAnswer> decision, int sequence,
-        string reason, TAnswer suggestion, CancellationToken ct)
+        string reason, TAnswer suggestion, int attempt, CancellationToken ct)
     {
         if (decider is not ICorrectionDecider interactive) throw new UnsupportedCorrectionException(decision);
 
@@ -293,6 +294,7 @@ public sealed class DecisionChannel : IDecisions
         try
         {
             Interlocked.Increment(ref _put);
+            decision.For.Game?.BeginDecisionAttempt(attempt, Game.DeparturePhase.Correction);
             answer = decision.Read(await interactive.Correct(correction, limit?.Token ?? ct).ConfigureAwait(false));
         }
         catch (CorrectionSeatClosedException)

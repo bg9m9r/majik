@@ -387,7 +387,8 @@ public sealed partial class GameFacade : IDisposable
         {
             var player = game.Players[i];
             var remote = new RemoteAgent(player, id => LookupCard(id, player), LookupPlayer) { Layers = ContinuousEffects };
-            remote.PromptRaised = (kinds, payload) => OnPromptRaised(player, kinds, payload);
+            remote.HostLog = _log;
+            remote.PromptRaised = (kinds, payload, accepted) => OnPromptRaised(player, kinds, payload, accepted);
             _seats[i] = new FacadeSeat(i, remote);
         }
         _seatsById = _seats.ToDictionary(s => s.Player.Id);
@@ -407,7 +408,7 @@ public sealed partial class GameFacade : IDisposable
         EventBus.Subscribe<TurnStartedEvent>(e => { _currentTurn = e.TurnNumber; _currentActivePlayer = e.Player; });
         EventBus.Subscribe<StepStartedEvent>(e => { _currentPhase = e.StepType; });
         EventBus.Subscribe<PhaseStateChangedEvent>(e => { _currentTurnState = e.CurrentState; });
-        EventBus.Subscribe<PlayerLostEvent>(e => { lock (_concedeLock) _lossPublished.Add(e.Player.Id); });
+        EventBus.Subscribe<PlayerLostEvent>(e => { lock (_game.InputGate) _lossPublished.Add(e.Player.Id); });
         // Quiescent points between prompts (bot seats raise none): a player
         // receiving priority (CR 117.3, after SBAs and triggers, CR 117.5) and
         // a step starting. Refresh only the views an off-engine reader asked for.
@@ -463,13 +464,13 @@ public sealed partial class GameFacade : IDisposable
         foreach (var seat in _seats) AgentRegistry.Set(seat.Player, seat.Agent);
     }
 
-    private void PublishOnEngineFlow(bool allViews)
+    private void PublishOnEngineFlow(bool allViews, int? accepted = null)
     {
         // Not running: foreign reads build live, nothing to publish. Off the
         // engine flow: must not touch live objects.
         if (_engineRunning && ReferenceEquals(Majik.Core.Game.EngineFlow.Current, this))
         {
-            PublishSnapshot(allViews);
+            PublishSnapshot(allViews, accepted);
         }
     }
 
@@ -630,6 +631,7 @@ public sealed partial class GameFacade : IDisposable
             var driver = new GameDriver(_game, turnOrder: Seats, agents: AgentsByPlayer());
             using var run = driver.Open();
             await driver.PriorityRoundAsync(ct).ConfigureAwait(false);
+            await _game.SettleConcessionsAsync().ConfigureAwait(false);
         }
         finally
         {
@@ -793,11 +795,7 @@ public sealed partial class GameFacade : IDisposable
                 result = new GameDriver.GameResult(_currentTurn, null, startingPlayer);
             }
             // CR 104.3a — a concession the run stopped before taking up.
-            if (_game.HasPendingConcession)
-            {
-                using var scope = _game.EnterRegistryScope();
-                await _game.SettleConcessionsAsync().ConfigureAwait(false);
-            }
+            await _game.SettleConcessionsAsync().ConfigureAwait(false);
             BeforeGameResultForTest?.Invoke();
             result = FixGameResult(result);
             AfterGameResultForTest?.Invoke();
@@ -820,7 +818,7 @@ public sealed partial class GameFacade : IDisposable
     /// </summary>
     private GameDriver.GameResult FixGameResult(GameDriver.GameResult driverResult)
     {
-        lock (_concedeLock)
+        lock (_game.InputGate)
         {
             _gameResultFixed = true;
             // The standing as the game stands now: the driver's result was
@@ -835,7 +833,6 @@ public sealed partial class GameFacade : IDisposable
     /// when only <see cref="StartAsync"/> was called.</summary>
     public Task<GameDriver.GameResult>? FullGameTask => _fullGameTask;
 
-    private readonly object _concedeLock = new();
     private Player? _concedingPlayer;
     private bool _concessionPublished;
     private bool _gameResultFixed;
@@ -854,7 +851,7 @@ public sealed partial class GameFacade : IDisposable
 
     private Player? ConcedingPlayer
     {
-        get { lock (_concedeLock) return _concedingPlayer; }
+        get { lock (_game.InputGate) return _concedingPlayer; }
     }
 
     /// <summary>
@@ -891,7 +888,7 @@ public sealed partial class GameFacade : IDisposable
         // CR 800.4 — set when the game goes on after this concession.
         Task? left = null;
 
-        // Ordering (all under _concedeLock, then every seat's agent lock):
+        // Ordering (all under _game.InputGate, then every seat's agent lock):
         //   1. decide: a concession already recorded, a fixed game result
         //      (FixGameResult), a finished run, one player left, or this
         //      player already lost ⇒ no-op;
@@ -907,7 +904,7 @@ public sealed partial class GameFacade : IDisposable
         // decline value (RemoteAgent.DeliverUnlessClosed); one the engine was
         // already applying when the concession landed finishes — it was
         // made before the concession.
-        lock (_concedeLock)
+        lock (_game.InputGate)
         {
             var gameOver = _concedingPlayer != null
                 || _gameResultFixed
@@ -961,8 +958,8 @@ public sealed partial class GameFacade : IDisposable
                 }
                 if (!left.IsCompleted)
                 {
-                    using var scope = _game.EnterRegistryScope();
-                    await _game.SettleConcessionsAsync().ConfigureAwait(false);
+                    await _game.TakeUpConcessionsAsync(started is null
+                        ? DepartureBoundary.PreStart : DepartureBoundary.Settlement).ConfigureAwait(false);
                 }
             }
             await left.ConfigureAwait(false);
@@ -995,7 +992,7 @@ public sealed partial class GameFacade : IDisposable
     private void PublishConcessionLoss()
     {
         Player? loser;
-        lock (_concedeLock)
+        lock (_game.InputGate)
         {
             if (_concedingPlayer == null || _concessionPublished) return;
             _concessionPublished = true;
@@ -1101,8 +1098,8 @@ public sealed partial class GameFacade : IDisposable
 
     private RecoveryBoundary? _recovery;
     private int _startingSeat;
-    private RecoveryBoundary CaptureBoundary(GameStateDto state) =>
-        new(state, _log.Count, BuildInstanceNameMap(), _game.ReplayInstances.Snapshot());
+    private RecoveryBoundary CaptureBoundary(GameStateDto state, int? accepted = null) =>
+        new(state, accepted ?? _log.Count, BuildInstanceNameMap(), _game.ReplayInstances.Snapshot());
 
     /// <summary>
     /// Map every live card instance id → its name, so <see cref="FromSnapshot"/>
@@ -1558,7 +1555,7 @@ public sealed partial class GameFacade : IDisposable
     /// at start and end); otherwise only the views an off-engine reader has
     /// asked for (zero cost when nobody reads off-engine, e.g. bot sims).
     /// </summary>
-    private void PublishSnapshot(bool allViews)
+    private void PublishSnapshot(bool allViews, int? accepted = null)
     {
         var mask = allViews ? AllViews : Volatile.Read(ref _requestedViews);
         if (mask == 0) return;
@@ -1569,7 +1566,7 @@ public sealed partial class GameFacade : IDisposable
                 (mask & SpectatorView) != 0 ? BuildState(null) : previous?.Spectator,
                 Array.ConvertAll(_seats, seat =>
                     (mask & ViewOf(seat)) != 0 ? BuildState(seat.Player) : previous?.BySeat[seat.Index]));
-            if (allViews) Volatile.Write(ref _recovery, CaptureBoundary(next.Spectator!));
+            if (allViews) Volatile.Write(ref _recovery, CaptureBoundary(next.Spectator!, accepted));
             Volatile.Write(ref _published, next);
         }
         catch (Exception) when (!allViews)
@@ -1660,9 +1657,9 @@ public sealed partial class GameFacade : IDisposable
     ///     can't strip the payload: it was captured up front).</item>
     /// </list>
     /// </summary>
-    private void OnPromptRaised(Player player, IReadOnlyList<Type> kinds, PromptPayload? payload)
+    private void OnPromptRaised(Player player, IReadOnlyList<Type> kinds, PromptPayload? payload, int accepted)
     {
-        PublishOnEngineFlow(allViews: true);
+        PublishOnEngineFlow(allViews: true, accepted);
         var prompt = BuildPrompt(player, kinds, payload);
         // Swap the signal BEFORE the fan-out: a SubmitAsync an observer starts
         // during the fan-out captures the NEW signal and is released by the

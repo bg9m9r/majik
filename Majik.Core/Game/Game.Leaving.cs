@@ -15,9 +15,15 @@ public sealed partial class Game
     // Written on the game's flow, and by the one concession that ends the game
     // (ConcedeEndingTheGame, any thread): read and written under its own lock.
     private readonly List<Departure> _departures = new();
-    // A plain queue under its own lock (not a ConcurrentQueue): a simulated
-    // copy of the game copies it like any other collection (SimRebinder).
-    private readonly Queue<(Player Player, TaskCompletionSource Applied)> _concessions = new();
+    private readonly record struct Request(int Seat, LeaveReason Reason, TaskCompletionSource Applied);
+    private readonly Queue<Request> _concessions = new();
+    private TaskCompletionSource?[]? _requested;
+    // Outermost lock for input, before any remote's seat lock. Never hold
+    // across cleanup, event publication, prompt delivery or an await.
+    internal object InputGate => _concessions;
+    internal DeparturePoint LastDeparturePoint { get; private set; }
+    // Installed only alongside replay. The sole writer appends to the host log.
+    internal Action<DepartureInput>? RecordDeparture { get; set; }
     private TaskCompletionSource? _entryConcession;
 
     /// <summary>The number of the turn in progress; 0 before the first turn.
@@ -107,7 +113,11 @@ public sealed partial class Game
     public void Leave(IReadOnlyList<Player> players, LeaveReason reason)
     {
         ArgumentNullException.ThrowIfNull(players);
-        var leaving = Record(players, reason);
+        FinishLeave(Record(players, reason), reason);
+    }
+
+    private void FinishLeave(IReadOnlyList<Player> leaving, LeaveReason reason)
+    {
         if (leaving.Count == 0) return;
 
         // CR 104.2a — the last player in the game wins at once, and with
@@ -274,18 +284,24 @@ public sealed partial class Game
     /// of one. Safe to call from any thread. The task completes once the player
     /// has left the game.
     /// </summary>
-    public Task ConcedeWhenNextChecked(Player player)
+    public Task ConcedeWhenNextChecked(Player player) => QueueDeparture(player, LeaveReason.Conceded);
+
+    internal Task QueueDeparture(Player player, LeaveReason reason)
     {
         RequireSeated(player);
-        var applied = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (player.HasLost)
+        var seat = 0;
+        while (!ReferenceEquals(Players[seat], player)) seat++;
+        TaskCompletionSource applied;
+        lock (InputGate)
         {
-            applied.TrySetResult();
-            return applied.Task;
-        }
-        lock (_concessions)
-        {
-            _concessions.Enqueue((player, applied));
+            // Keep the request through PlayerLost and immediate returns. A
+            // reentrant duplicate joins exactly the same completion.
+            if (_requested?[seat] is { } pending) return pending.Task;
+            if (player.HasLost) return Task.CompletedTask;
+            _requested ??= new TaskCompletionSource?[Players.Count];
+            _requested[seat] = applied = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            _concessions.Enqueue(new(seat, reason, applied));
+            // RunContinuationsAsynchronously ensures no preparation runs here.
             _entryConcession?.TrySetResult();
             _entryConcession = null;
         }
@@ -319,62 +335,101 @@ public sealed partial class Game
     /// they change nothing (CR 104.3a concedes a game in progress). Called on
     /// the game's flow, or with no flow running.
     /// </summary>
-    internal async ValueTask SettleConcessionsAsync()
-    {
-        if (Players.Count(p => !p.HasLost) >= 2)
-        {
-            await TakeUpConcessionsAsync().ConfigureAwait(false);
-            return;
-        }
-        while (TryDequeueConcession(out var concession)) concession.Applied.TrySetResult();
-    }
+    internal ValueTask<bool> SettleConcessionsAsync() =>
+        TakeUpConcessionsAsync(DepartureBoundary.Settlement);
 
-    /// <summary>True while a concession waits to be taken up.</summary>
     public bool HasPendingConcession
     {
-        get { lock (_concessions) return _concessions.Count > 0; }
+        get { lock (InputGate) return _concessions.Count > 0; }
     }
 
     internal Task WaitForEntryConcession()
     {
-        lock (_concessions)
+        lock (InputGate)
             return _concessions.Count != 0 ? Task.CompletedTask
                 : (_entryConcession ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
     }
 
-    private bool TryDequeueConcession(out (Player Player, TaskCompletionSource Applied) concession)
+    // Reserve these points even before the corresponding procedure owns
+    // retries. Moving an existing drain into an unprepared procedure would
+    // let it use an offer made against the old board.
+    // Caller holds InputGate. Count both points of an attempt under one
+    // lock and check the queue in the same critical section as its ordinal.
+    private DeparturePoint AdvanceCheckpoint(DepartureBoundary boundary, int attempt = 0,
+        DeparturePhase phase = DeparturePhase.Drain) =>
+        LastDeparturePoint = new(LastDeparturePoint.Ordinal + 1, boundary, attempt, phase);
+
+    internal DeparturePoint Checkpoint(DepartureBoundary boundary)
     {
-        lock (_concessions) return _concessions.TryDequeue(out concession);
+        lock (InputGate) return AdvanceCheckpoint(boundary);
     }
 
-    /// <summary>
-    /// CR 104.3a — the players who conceded since the last check leave the
-    /// game now. Called by the game's own flow wherever it checks state.
-    /// Returns whether anyone left.
-    /// </summary>
-    internal async ValueTask<bool> TakeUpConcessionsAsync(CancellationToken ct = default)
+    internal void BeginDecisionAttempt(int attempt, DeparturePhase phase)
     {
-        if (!HasPendingConcession) return false;
-        var anyone = false;
-        while (TryDequeueConcession(out var concession))
+        lock (InputGate)
         {
+            AdvanceCheckpoint(DepartureBoundary.Decision, attempt, DeparturePhase.BeforeOffer);
+            AdvanceCheckpoint(DepartureBoundary.Decision, attempt, phase);
+        }
+    }
+
+    internal ValueTask<bool> TakeUpConcessionsAsync(DepartureBoundary boundary, CancellationToken ct = default)
+    {
+        DeparturePoint point;
+        lock (InputGate)
+        {
+            point = AdvanceCheckpoint(boundary);
+            if (_concessions.Count == 0) return new(false);
+        }
+        return DrainDeparturesAsync(point, ct);
+    }
+
+    // CR 104.1, 104.2a, 800.4a. Once a winner exists, settle the remaining
+    // waiters without recording or applying another loss.
+    internal async ValueTask<bool> DrainDeparturesAsync(DeparturePoint point, CancellationToken ct)
+    {
+        using var scope = point.Boundary is DepartureBoundary.PreStart or DepartureBoundary.Settlement
+            ? EnterRegistryScope() : null;
+        var order = 0;
+        while (true)
+        {
+            Request request;
+            lock (InputGate)
+                if (!_concessions.TryDequeue(out request)) return order != 0;
             try
             {
-                if (!concession.Player.HasLost)
+                var player = Players[request.Seat];
+                IReadOnlyList<Player> leaving = [];
+                lock (InputGate)
                 {
-                    Leave(concession.Player, LeaveReason.Conceded);
-                    if (Players.Count(player => !player.HasLost) >= 2)
-                        await Services.Triggers.DrainReturnsAsync(ct: ct).ConfigureAwait(false);
-                    anyone = true;
+                    lock (_departures)
+                    {
+                        if (!player.HasLost && Players.Count(p => !p.HasLost) >= 2)
+                            leaving = Record([player], request.Reason);
+                    }
+                    if (leaving.Count != 0)
+                    {
+                        RecordDeparture?.Invoke(new(request.Seat, request.Reason, point, order));
+                        order++;
+                    }
                 }
-                concession.Applied.TrySetResult();
+                if (leaving.Count != 0)
+                {
+                    FinishLeave(leaving, request.Reason);
+                    if (Players.Count(p => !p.HasLost) >= 2)
+                        await Services.Triggers.DrainReturnsAsync(ct: ct).ConfigureAwait(false);
+                }
+                request.Applied.TrySetResult();
             }
             catch (Exception error)
             {
-                concession.Applied.TrySetException(error);
+                request.Applied.TrySetException(error);
                 throw;
             }
+            finally
+            {
+                lock (InputGate) _requested![request.Seat] = null;
+            }
         }
-        return anyone;
     }
 }

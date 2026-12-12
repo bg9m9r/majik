@@ -139,7 +139,7 @@ public sealed class BattleAttackCommandTests
                 if (processDeparture)
                 {
                     // Also check the live judge independently of concession scheduling (#5009).
-                    await engine.TakeUpConcessionsAsync();
+                    await engine.TakeUpConcessionsAsync(DepartureBoundary.Decision);
                     await left.WaitAsync(HangGuard.Bound);
                     table.Carol.HasLost.Should().BeTrue();
                 }

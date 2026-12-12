@@ -162,8 +162,8 @@ internal static class TriggeredMana
             }
 
             var liveGame = firing.Recipient.Game;
-            if (liveGame?.HasPendingConcession == true)
-                await liveGame.TakeUpConcessionsAsync(ct).ConfigureAwait(false);
+            if (liveGame is not null)
+                await liveGame.TakeUpConcessionsAsync(DepartureBoundary.Mana, ct).ConfigureAwait(false);
             pending.ApplyOutput(firing, output, retain, choices);
             if (liveGame is not null)
                 await liveGame.Services.Triggers.DrainReturnsAsync(ct: ct).ConfigureAwait(false);

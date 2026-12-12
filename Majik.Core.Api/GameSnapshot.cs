@@ -1,4 +1,6 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
+using Majik.Core.Game;
 using Majik.Core.Api.Commands;
 using Majik.Core.Api.Dtos;
 
@@ -60,12 +62,48 @@ public sealed record GameSnapshot(
         SeatIds ?? (AliceId == default && BobId == default ? [] : [AliceId, BobId]);
 }
 
-public sealed record LoggedCommand(DateTime At, GameCommand Command, IReadOnlyList<ReplayOperand>? Operands = null,
+public sealed record LoggedCommand(DateTime At,
+    [property: JsonConverter(typeof(LoggedCommandConverter))] GameCommand Command, IReadOnlyList<ReplayOperand>? Operands = null,
     ReplayOffer? OfferedChoice = null, IReadOnlyList<ReplayReference>? References = null)
 {
     /// <summary>Host-only trigger identities, in the order the player submitted.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<ReplayTriggerEntry>? TriggerEntries { get; init; }
+}
+
+/// <summary>Host log only. Never a wire command or an answer to a prompt.</summary>
+public sealed record LoggedDeparture(DepartureInput Input) : GameCommand;
+
+// Only the two log properties opt in. Ordinary commands keep the wire
+// polymorphism and caller options, including the original "$type" tag.
+internal sealed class LoggedCommandConverter : JsonConverter<GameCommand>
+{
+    public override GameCommand Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+    {
+        var probe = reader;
+        if (probe.TokenType != JsonTokenType.StartObject || !probe.Read()
+            || probe.TokenType != JsonTokenType.PropertyName || !probe.ValueTextEquals("$departure"))
+            return JsonSerializer.Deserialize<GameCommand>(ref reader, options)!;
+
+        reader = probe;
+        if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject) throw new JsonException();
+        var input = JsonSerializer.Deserialize<DepartureInput>(ref reader, options);
+        if (!reader.Read() || reader.TokenType != JsonTokenType.EndObject) throw new JsonException();
+        return new LoggedDeparture(input);
+    }
+
+    public override void Write(Utf8JsonWriter writer, GameCommand value, JsonSerializerOptions options)
+    {
+        if (value is not LoggedDeparture marker)
+        {
+            JsonSerializer.Serialize(writer, value, options);
+            return;
+        }
+        writer.WriteStartObject();
+        writer.WritePropertyName("$departure");
+        JsonSerializer.Serialize(writer, marker.Input, options);
+        writer.WriteEndObject();
+    }
 }
 
 /// <summary>An accepted non-card operand and its ordinal among equivalent offers on that source.</summary>
