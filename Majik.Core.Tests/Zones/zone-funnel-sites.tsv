@@ -63,7 +63,6 @@ hand-add	CardData/Factories/PeerThroughDepthsFactory.cs	1
 hand-add	CardData/Factories/PiecesOfThePuzzleFactory.cs	1
 hand-add	CardData/Factories/PilgrimsEyeFactory.cs	1
 hand-add	CardData/Factories/PulseOfMurasaFactory.cs	1
-hand-add	CardData/Factories/RancorFactory.cs	1
 hand-add	CardData/Factories/RangerCaptainOfEosFactory.cs	1
 hand-add	CardData/Factories/RecruiterOfTheGuardFactory.cs	1
 hand-add	CardData/Factories/RecruitmentOfficerFactory.cs	1

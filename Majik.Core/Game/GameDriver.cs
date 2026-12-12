@@ -328,6 +328,7 @@ public sealed class GameDriver
         var idSource = _game?.CopyIdSource ?? DeterministicIdScope.Current ?? _idSource;
         if (_game is not null)
         {
+            _game.Checkpoint(DepartureBoundary.PreStart);
             _game.StartWith(idSource);
             return _game.EnterScope();
         }

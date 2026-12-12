@@ -148,6 +148,7 @@ public sealed class EntryConcessionStagesInAGameTests
             new Seat(Battlefield: ["Phyrexian Metamorph"]),
             new Seat(Battlefield: ["Phyrexian Metamorph"]));
         var dan = table.Facade.Seats[3];
+        table.Facade.Game.RecordDeparture = table.Facade.Log.AppendDeparture;
         var seats = new Dictionary<string, Majik.Core.Players.Player>
         {
             ["Alice"] = table.Alice, ["Bob"] = table.Bob, ["Carol"] = table.Carol, ["Dan"] = dan,
@@ -196,6 +197,10 @@ public sealed class EntryConcessionStagesInAGameTests
         concession.Should().NotBeNull();
         await concession!.WaitAsync(HangGuard.Bound);
         table.Problems.Should().BeEmpty();
+        var input = table.Facade.SaveSnapshot().Log.Select(row => row.Command)
+            .OfType<LoggedDeparture>().Should().ContainSingle().Which.Input;
+        input.Point.Boundary.Should().Be(Majik.Core.Game.DepartureBoundary.Entry);
+        table.Facade.Seats[input.Seat].Should().BeSameAs(seats[leaver]);
         seats[leaver].HasLost.Should().BeTrue();
         seats[leaver].Zones.Battlefield.CardsView.Should().BeEmpty();
         var staying = new[] { (Seat: "Carol", Card: carols), (Seat: "Dan", Card: dans) }.Where(m => m.Seat != leaver).ToArray();
