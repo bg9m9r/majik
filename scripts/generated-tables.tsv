@@ -35,6 +35,8 @@ banned	*/BannedApiBaseline.tsv	2	total	scripts/banned-api-baseline.py	-	-	-	-	1	
 records	Majik.Core/CardData/Records/*.tsv	2	3=-	MAJIK_UPDATE_CARD_RECORDS	Majik.Core.Api.Tests	CardRecordGuardTests.EveryCardWithADefinition_HasItsRecord_AndTheRecordIsCurrent	CardRecordGuardTests	-	1	permanent
 overloads	Majik.Core/CardData/uncalled-overload-losses.tsv	0	-	MAJIK_UPDATE_UNCALLED_OVERLOADS	Majik.Core.Tests	UncalledOverloadGuardTests.NoCardGetsLess,UncalledOverloadGuardTests.NoFactoryGains	UncalledOverloadGuardTests	-	1	deleted with #4631
 overloads	Majik.Core.Tests/CardData/uncalled-overload-factories.txt	0	-	MAJIK_UPDATE_UNCALLED_OVERLOADS	Majik.Core.Tests	-	-	-	1	deleted with #4631
+overload-services	Majik.Core.Tests/CardData/uncalled-overload-services.tsv	2	-	MAJIK_UPDATE_UNCALLED_OVERLOAD_SERVICES	Majik.Core.Tests	UncalledOverloadGuardTests.UnavailableServiceInventory_IsCurrentAndOnlyShrinks	UncalledOverloadGuardTests	-	2	deleted with #4631
+overload-services	Majik.Core.Tests/CardData/uncalled-overload-bus.tsv	2	-	MAJIK_UPDATE_UNCALLED_OVERLOAD_SERVICES	Majik.Core.Tests	-	-	-	2	zero by #3819
 factory-value-inputs	Majik.Core.Tests/CardData/factory-value-inputs.tsv	2	-	-	Majik.Core.Tests	-	UncalledOverloadGuardTests	-	2	deleted with #4631
 seats	Majik.Core/CardData/three-seat-proofs.tsv	3	4=-	MAJIK_UPDATE_THREE_SEAT_TABLE	Majik.Core.Tests	ThreeSeatTableTests.TheTable_IsCurrent	ThreeSeatTableTests	Majik.Core.Tests/Multiplayer/UnprovedThreeSeatLines.cs	1	permanent
 zones	Majik.Core.Tests/Zones/zone-funnel-sites.tsv	2	count	MAJIK_UPDATE_ZONE_FUNNEL_SITES	Majik.Core.Tests	ZoneFunnelScanTests.NoNewSiteGoesAroundTheZoneFunnel	ZoneFunnelScanTests	-	2	undecided
