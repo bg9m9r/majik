@@ -264,7 +264,8 @@ public static class CopyEffects
             Subtypes = source.PrintedSubtypes.ToImmutableHashSet(),
             Supertypes = source.Supertypes.ToImmutableHashSet(),
             Abilities = Keywords(keywords.Select(k => k.Name!)
-                .Concat(source.UpBackFace?.Keywords ?? Array.Empty<string>())),
+                .Concat((source.UpBackFace?.Keywords ?? Array.Empty<string>()).Where(name =>
+                    !keywords.Any(k => string.Equals(k.Name, name, StringComparison.OrdinalIgnoreCase))))),
             Power = numbers?.Power,
             Toughness = numbers?.Toughness,
         })
@@ -314,7 +315,7 @@ public static class CopyEffects
     }
 
     private static ImmutableArray<AbilityInstance> Keywords(IEnumerable<string> names) =>
-        names.Distinct().Select(n => AbilityInstance.Printed(new AbilityDef.Keyword(n))).ToImmutableArray();
+        names.Select(n => AbilityInstance.Printed(new AbilityDef.Keyword(n))).ToImmutableArray();
 
     /// <summary>The copied values with their power and toughness abilities bound to the copy.</summary>
     private static CopySpec OnCopier(CopySpec copied, Permanent copier)
