@@ -1,10 +1,13 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using FluentAssertions;
+using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Effects;
+using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
@@ -181,6 +184,106 @@ public sealed class UncalledOverloadGuardTests
             .ToList();
 
         Check(found, FactoriesFile, line => line, (_, _) => false);
+    }
+
+    [Fact]
+    public void UnavailableServiceInventory_IsCurrentAndOnlyShrinks()
+    {
+        const string servicesFile = "Majik.Core.Tests/CardData/uncalled-overload-services.tsv";
+        const string busFile = "Majik.Core.Tests/CardData/uncalled-overload-bus.tsv";
+        var inventory = UncalledOverloadScan.ServiceInventory();
+        var serviceKeys = inventory.Select(row => (row.Key, row.Service)).ToList();
+        serviceKeys.Should().OnlyHaveUniqueItems();
+
+        // The first PR establishes the inventories. Once they are on main,
+        // compare identities before writing as well as when checking it.
+        var main = Ratchet.Base;
+        var previousServices = main?.Read(servicesFile);
+        var previousBus = main?.Read(busFile);
+        if (previousServices is not null || previousBus is not null)
+        {
+            var onMain = Ratchet.Rows(previousServices).Concat(Ratchet.Rows(previousBus)).Select(r => (r[0], r[1]));
+            NewServiceDependencies(serviceKeys, onMain).Should().BeEmpty(
+                "a live factory must get its services through CardBuildContext (#4206, #3819)");
+        }
+
+        CheckInventory(servicesFile, inventory.Where(row => row.Service != nameof(IEventBus)));
+        CheckInventory(busFile, inventory.Where(row => row.Service == nameof(IEventBus)));
+    }
+
+    private static void CheckInventory(string file, IEnumerable<UncalledOverloadScan.ServiceRow> rows)
+    {
+        var actual = "# Selected key\tUnavailable service\tDeck route\tBuilt-in decks\tMeasured deficits\n"
+            + string.Concat(rows.Select(row => $"{row.Key}\t{row.Service}\t{row.Route}\t{row.Decks}\t{row.Deficits}\n"));
+        if (Environment.GetEnvironmentVariable("MAJIK_UPDATE_UNCALLED_OVERLOAD_SERVICES") == "1")
+        {
+            File.WriteAllText(Path.Combine(Ratchet.RepoRoot(), file), actual);
+            return;
+        }
+
+        Ratchet.Working.Read(file)?.ReplaceLineEndings("\n").Should().Be(actual,
+            GeneratedTables.HowToRegenerate("overload-services"));
+    }
+
+    private static IEnumerable<string> NewServiceDependencies(
+        IEnumerable<(string Key, string Service)> current, IEnumerable<(string Key, string Service)> onMain) =>
+        current.Except(onMain).Select(row => $"{row.Key}: {row.Service}");
+
+    [Fact]
+    public void OptionalNullBusOverload_CannotReplaceAnotherServiceLoss()
+    {
+        const string key = "Existing factory card";
+        var now = UncalledOverloadScan.ServiceKeys(key, typeof(OptionalBusFactory), suppliesEffects: false);
+        (string Key, string Service)[] onMain = [(key, nameof(ReplacementBus))];
+
+        now.Should().HaveCount(onMain.Length);
+        NewServiceDependencies(now, onMain).Should().ContainSingle().Which.Should()
+            .Contain(key).And.Contain(nameof(IEventBus));
+    }
+
+    [Fact]
+    public void PreviouslySafeFactory_CannotGainAPrivateCapturedService()
+    {
+        const string key = "Previously safe card";
+        var before = UncalledOverloadScan.ServiceKeys(key, typeof(SafeFactory), suppliesEffects: true);
+        var now = UncalledOverloadScan.ServiceKeys(key, typeof(PrivateServiceFactory), suppliesEffects: true);
+        var onMain = before.Append(("Repaired card", nameof(ReplacementBus))).ToList();
+
+        before.Should().BeEmpty();
+        now.Should().HaveCount(onMain.Count);
+        NewServiceDependencies(now, onMain).Should().ContainSingle().Which.Should()
+            .Contain(key).And.Contain(nameof(ReplacementBus));
+    }
+
+    private static class OptionalBusFactory
+    {
+        public static Card Create(Player owner, IEventBus? eventBus = null)
+        {
+            var card = new Creature("Existing factory card", "1G", 2, 2);
+            eventBus?.Subscribe<TurnStartedEvent>(static _ => { });
+            return card;
+        }
+    }
+
+    private static class SafeFactory
+    {
+        public static Card Create(Player owner, ContinuousEffectsService effects) => new Creature("Previously safe card", "1G", 2, 2);
+    }
+
+    private static class PrivateServiceFactory
+    {
+        public static Card Create(Player owner, ContinuousEffectsService effects) => Create(owner, replacements: null);
+
+        private static Card Create(Player owner, ReplacementBus? replacements)
+        {
+            var card = new Creature("Previously safe card", "1G", 2, 2);
+            var effect = Effect.WithContext("Gain 1 life if there is a replacement service", _ =>
+            {
+                if (replacements is not null) Fx.GainLife(owner, 1);
+            });
+            card.AddAbility(new ActivatedAbility(card, owner, effects: [effect]));
+            return card;
+        }
     }
 
     private const string ValueInputsFile = "Majik.Core.Tests/CardData/factory-value-inputs.tsv";

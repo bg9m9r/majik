@@ -1,0 +1,1161 @@
+# Selected key	Unavailable service	Deck route	Built-in decks	Measured deficits
+Abbot of Keral Keep	ContinuousEffectsService	Factory:owner/name/args	-	-
+Abbot of Keral Keep	TriggerManager	Factory:owner/name/args	-	-
+Abhorrent Oculus	TriggerManager	Factory:owner/name/args	GrixisReanimator | SultaiMidrange	-
+Abhorrent Oculus	ZoneService	Factory:owner/name/args	GrixisReanimator | SultaiMidrange	-
+Aboleth Spawn	TriggerManager	Factory:owner/name/args	-	-
+Abuelo, Ancestral Echo	TriggerManager	Factory:owner/name/args	-	-
+Acidic Slime	TriggerManager	Factory:owner/name/args	-	-
+Adeline, Resplendent Cathar	TriggerManager	Factory:owner/name/args	-	-
+Adventuring Gear	TriggerManager	Factory:owner/name/args	-	-
+Aether Channeler	TriggerManager	Factory:owner/name/args	-	-
+Aether Vial	TriggerManager	Factory:owner/name/args	AzoriusBlink	-
+Aether Vial	ZoneService	Factory:owner/name/args	AzoriusBlink	-
+Aftermath Analyst	TriggerManager	Factory:owner/name/args	-	-
+Ajani's Pridemate	ReplacementBus	Factory:owner/name/args	-	-
+Ajani's Pridemate	TriggerManager	Factory:owner/name/args	-	-
+Ajani, Caller of the Pride	ZoneService	Factory:owner/name/args	-	-
+Akoum Hellhound	TriggerManager	Factory:owner/name/args	-	-
+Akroan Crusader	TriggerManager	Factory:owner/name/args	-	-
+Akroan Crusader	ZoneService	Factory:owner/name/args	-	-
+Alms of the Vein	ReplacementBus	Factory:owner/name/args	-	replacement:MadnessReplacement
+Amalia Benavides Aguirre	TriggerManager	Factory:owner/name/args	-	-
+Amped Raptor	TriggerManager	Factory:owner/name/args	-	-
+Amulet of Vigor	TriggerManager	Factory:owner/name/args	-	-
+Anim Pakal, Thousandth Moon	ReplacementBus	Factory:owner/name/args	-	-
+Anim Pakal, Thousandth Moon	TriggerManager	Factory:owner/name/args	-	-
+Animate Dead	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Animate Dead	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Animate Dead	ZoneService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Animation Module	ReplacementBus	Factory:owner/name/args	-	-
+Animation Module	TriggerManager	Factory:owner/name/args	-	-
+Animation Module	ZoneService	Factory:owner/name/args	-	-
+Anointer Priest	TriggerManager	Factory:owner/name/args	-	-
+Arboreal Grazer	TriggerManager	Factory:owner/name/args	-	-
+Arboreal Grazer	ZoneService	Factory:owner/name/args	-	-
+Arcbound Ravager	ReplacementBus	Factory:owner/name/args	Affinity	-
+Arcbound Ravager	TriggerManager	Factory:owner/name/args	Affinity	-
+Arcbound Stinger	ReplacementBus	Factory:owner/name/args	-	-
+Arcbound Stinger	TriggerManager	Factory:owner/name/args	-	-
+Arcbound Worker	ReplacementBus	Factory:owner/name/args	-	-
+Arcbound Worker	TriggerManager	Factory:owner/name/args	-	-
+Architects of Will	TriggerManager	Factory:owner/name/args	-	-
+Archmage of Runes	TriggerManager	Factory:owner/name/args	-	-
+Archon of Cruelty	TriggerManager	Factory:owner/name/args	GrixisReanimator	-
+Ardent Plea	TriggerManager	Factory:owner/name/args	-	-
+Artist's Talent	TriggerManager	Factory:owner/name/args	RubyStorm	-
+Ashiok, Dream Render	ContinuousEffectsService	Factory:owner/name/args	-	-
+Ashiok, Dream Render	ReplacementBus	Factory:owner/name/args	-	-
+Asmoranomardicadaistinaculdacar	TriggerManager	Factory:owner/name/args	-	-
+Asylum Visitor	ReplacementBus	Factory:owner/name/args	-	replacement:MadnessReplacement
+Asylum Visitor	TriggerManager	Factory:owner/name/args	-	replacement:MadnessReplacement
+Atarka, World Render	TriggerManager	Factory:owner/name/args	-	-
+Augur of Bolas	TriggerManager	Factory:owner/name/args	-	-
+Auriok Champion	TriggerManager	Factory:owner/name/args	-	-
+Aven Fisher	TriggerManager	Factory:owner/name/args	-	-
+Badgermole Cub	TriggerManager	Factory:owner/name/args	Yawg	-
+Ball Lightning	TriggerManager	Factory:effects	-	-
+Ball Lightning	ZoneService	Factory:effects	-	-
+Bandit's Talent	TriggerManager	Factory:owner/name/args	-	-
+Bane of Bala Ged	TriggerManager	Factory:owner/name/args	-	-
+Banishing Light	TriggerManager	Factory:owner/name/args	-	-
+Basking Broodscale	ReplacementBus	Factory:owner/name/args	-	-
+Basking Broodscale	TriggerManager	Factory:owner/name/args	-	-
+Basking Broodscale	ZoneService	Factory:owner/name/args	-	-
+Bastion of Remembrance	TriggerManager	Factory:owner/name/args	-	-
+Bastion of Remembrance	ZoneService	Factory:owner/name/args	-	-
+Beast Whisperer	TriggerManager	Factory:owner/name/args	-	-
+Beastbond Outcaster	TriggerManager	Factory:owner/name/args	-	-
+Bedlam Reveler	ContinuousEffectsService	Factory:owner/name/args	-	-
+Bedlam Reveler	TriggerManager	Factory:owner/name/args	-	-
+Bedlam Reveler	ZoneService	Factory:owner/name/args	-	-
+Bellowing Crier	TriggerManager	Factory:owner/name/args	-	-
+Beza, the Bounding Spring	TriggerManager	Factory:owner/name/args	-	-
+Big Game Hunter	TriggerManager	Factory:owner/name/args	-	-
+Birgi, God of Storytelling	TriggerManager	FrontFactory:owner/name/args	-	-
+Birthing Ritual	TriggerManager	Factory:owner/name/args	SultaiMidrange	-
+Birthing Ritual	ZoneService	Factory:owner/name/args	SultaiMidrange	-
+Bitterblossom	TriggerManager	Factory:owner/name/args	-	-
+Bitterblossom	ZoneService	Factory:owner/name/args	-	-
+Bituminous Blast	TriggerManager	Factory:owner/name/args	-	-
+Blade of the Bloodchief	ReplacementBus	Factory:owner/name/args	-	-
+Blade of the Bloodchief	TriggerManager	Factory:owner/name/args	-	-
+Blood Artist	TriggerManager	Factory:owner/name/args	-	-
+Bloodbraid Elf	TriggerManager	Factory:owner/name/args	-	-
+Bloodbraid Marauder	TriggerManager	Factory:effects	-	-
+Bloodchief Ascension	TriggerManager	Factory:owner/name/args	-	-
+Bloodhall Priest	TriggerManager	Factory:owner/name/args	-	-
+Bloodmad Vampire	ReplacementBus	Factory:owner/name/args	-	-
+Bloodmad Vampire	TriggerManager	Factory:owner/name/args	-	-
+Bloodthirsty Conqueror	TriggerManager	Factory:owner/name/args	-	-
+Bloodtithe Harvester	TriggerManager	Factory:owner/name/args	-	-
+Bloodtithe Harvester	ZoneService	Factory:owner/name/args	-	-
+Boggart Harbinger	TriggerManager	Factory:owner/name/args	-	-
+Boggart Harbinger	ZoneService	Factory:owner/name/args	-	-
+Boggart Trawler	TriggerManager	FrontFactory:owner/name/args	EsperBlink | MonoBlackMidrange	-
+Bomat Courier	TriggerManager	Factory:owner/name/args	-	-
+Bomat Courier	ZoneService	Factory:owner/name/args	-	-
+Bonecrusher Giant	TriggerManager	FrontFactory:owner/name/args	-	-
+Bonehoard Dracosaur	ReplacementBus	Factory:owner/name/args	-	-
+Bonehoard Dracosaur	TriggerManager	Factory:owner/name/args	-	-
+Bonehoard Dracosaur	ZoneService	Factory:owner/name/args	-	-
+Bonny Pall, Clearcutter	TriggerManager	Factory:owner/name/args	-	-
+Bonny Pall, Clearcutter	ZoneService	Factory:owner/name/args	-	-
+Borderland Ranger	TriggerManager	Factory:owner/name/args	-	-
+Boromir, Warden of the Tower	ContinuousEffectsService	Factory:owner/name/args	BorosEnergy	-
+Boromir, Warden of the Tower	Stack	Factory:owner/name/args	BorosEnergy	-
+Boromir, Warden of the Tower	TriggerManager	Factory:owner/name/args	BorosEnergy	-
+Boros Reckoner	TriggerManager	Factory:owner/name/args	-	-
+Borrowed Time	TriggerManager	Factory:owner/name/args	-	-
+Brago, King Eternal	TriggerManager	Factory:owner/name/args	-	-
+Brago, King Eternal	ZoneService	Factory:owner/name/args	-	-
+Brain Freeze	Stack	Factory:owner/name/args	-	-
+Brain Freeze	TriggerManager	Factory:owner/name/args	-	-
+Brain Maggot	TriggerManager	Factory:owner/name/args	-	-
+Bridge from Below	TriggerManager	Factory:owner/name/args	-	-
+Bridge from Below	ZoneService	Factory:owner/name/args	-	-
+Brightglass Gearhulk	TriggerManager	Factory:owner/name/args	-	-
+Brimaz, King of Oreskos	TriggerManager	Factory:owner/name/args	-	-
+Brimaz, King of Oreskos	ZoneService	Factory:owner/name/args	-	-
+Bringer of the Last Gift	TriggerManager	Factory:owner/name/args	-	-
+Bristlebud Farmer	TriggerManager	Factory:owner/name/args	-	-
+Bristlebud Farmer	ZoneService	Factory:owner/name/args	-	-
+Bristly Bill, Spine Sower	TriggerManager	Factory:owner/name/args	-	-
+Brutal Cathar	TriggerManager	FrontFactory:owner/name/args	-	-
+Burglar Rat	TriggerManager	Factory:owner/name/args	-	-
+Burrenton Forge-Tender	ReplacementBus	Factory:owner/name/args	-	-
+Bygone Bishop	TriggerManager	Factory:owner/name/args	-	-
+Bygone Bishop	ZoneService	Factory:owner/name/args	-	-
+Cabal Therapist	TriggerManager	Factory:owner/name/args	-	-
+Cackling Prowler	ReplacementBus	Factory:owner/name/args	-	-
+Cackling Prowler	TriggerManager	Factory:owner/name/args	-	-
+Cadaver Imp	TriggerManager	Factory:owner/name/args	-	-
+Cadaver Imp	ZoneService	Factory:owner/name/args	-	-
+Call to the Netherworld	ReplacementBus	Factory:owner/name/args	-	replacement:MadnessReplacement
+Caretaker's Talent	ContinuousEffectsService	Factory:owner/name/args	-	handler:TurnStartedEvent
+Caretaker's Talent	TriggerManager	Factory:owner/name/args	-	handler:TurnStartedEvent
+Caretaker's Talent	ZoneService	Factory:owner/name/args	-	handler:TurnStartedEvent
+Carrot Cake	TriggerManager	Factory:owner/name/args	-	-
+Carrot Cake	ZoneService	Factory:owner/name/args	-	-
+Cartouche of Solidarity	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Cartouche of Solidarity	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Cartouche of Solidarity	ZoneService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Cast Out	TriggerManager	Factory:owner/name/args	-	-
+Cauldron Familiar	TriggerManager	Factory:owner/name/args	-	-
+Cauldron Familiar	ZoneService	Factory:owner/name/args	-	-
+Cenote Scout	TriggerManager	Factory:owner/name/args	-	-
+Chalice of the Void	Stack	Factory:owner/name/args	EldraziTron	-
+Chalice of the Void	TriggerManager	Factory:owner/name/args	EldraziTron	-
+Champion of the Parish	ReplacementBus	Factory:owner/name/args	-	-
+Champion of the Parish	TriggerManager	Factory:owner/name/args	-	-
+Chandra, Torch of Defiance	TriggerManager	Factory:owner/name/args	-	-
+Charming Prince	TriggerManager	Factory:owner/name/args	-	-
+Chromatic Star	TriggerManager	Factory:owner/name/args	-	-
+Cindervines	TriggerManager	Factory:effects	-	-
+Civic Wayfinder	TriggerManager	Factory:owner/name/args	-	-
+Cliffhaven Vampire	TriggerManager	Factory:owner/name/args	-	-
+Cloudkin Seer	TriggerManager	Factory:owner/name/args	-	-
+Coalition Relic	TriggerManager	Factory:owner/name/args	-	-
+Coiling Oracle	TriggerManager	Factory:owner/name/args	SultaiMidrange	-
+Coldsteel Heart	ReplacementBus	Factory:owner/name/args	-	-
+Conclave Tribunal	TriggerManager	Factory:owner/name/args	-	-
+Conduit of Ruin	TriggerManager	Factory:owner/name/args	-	-
+Conspiracy Theorist	TriggerManager	Factory:owner/name/args	-	-
+Containment Construct	TriggerManager	Factory:owner/name/args	-	-
+Conversion	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffect | handler:CardMovedEvent
+Conversion	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffect | handler:CardMovedEvent
+Cori-Steel Cutter	ContinuousEffectsService	Factory:owner/name/args	Prowess	effect:DefinedStaticEffectx2 | handler:TurnStartedEvent
+Cori-Steel Cutter	TriggerManager	Factory:owner/name/args	Prowess	effect:DefinedStaticEffectx2 | handler:TurnStartedEvent
+Cori-Steel Cutter	ZoneService	Factory:owner/name/args	Prowess	effect:DefinedStaticEffectx2 | handler:TurnStartedEvent
+Coruscation Mage	TriggerManager	Factory:owner/name/args	-	-
+Counterbalance	Stack	Factory:owner/name/args	-	-
+Counterbalance	TriggerManager	Factory:owner/name/args	-	-
+Courser of Kruphix	TriggerManager	Factory:owner/name/args	-	-
+Court Homunculus	ContinuousEffectsService	Factory:owner/name/args	-	effect:ConditionalSelfPumpStaticEffect | handler:CardMovedEvent
+Craterhoof Behemoth	TriggerManager	Factory:owner/name/args	-	-
+Creeping Chill	TriggerManager	Factory:owner/name/args	-	-
+Creeping Chill	ZoneService	Factory:owner/name/args	-	-
+Crime Novelist	ReplacementBus	Factory:owner/name/args	-	-
+Crime Novelist	TriggerManager	Factory:owner/name/args	-	-
+Crippling Blight	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffect | handler:CardMovedEvent
+Cruel Celebrant	TriggerManager	Factory:owner/name/args	-	-
+Cryptcaller Chariot	ZoneService	Factory:owner/name/args	-	handler:CardMovedEvent
+Cryptic Coat	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffectx2
+Cryptic Coat	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffectx2
+Cryptic Coat	ZoneService	Factory:owner/name/args	-	effect:DefinedStaticEffectx2
+Cultivator Colossus	TriggerManager	Factory:owner/name/args	-	-
+Cultivator Colossus	ZoneService	Factory:owner/name/args	-	-
+Curator of Mysteries	TriggerManager	Factory:owner/name/args	LivingEnd	-
+Curious Cadaver	TriggerManager	Factory:owner/name/args	-	-
+Curious Cadaver	ZoneService	Factory:owner/name/args	-	-
+Cursecatcher	Stack	Factory:effects	-	-
+Cynical Loner	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedEffect
+Cynical Loner	TriggerManager	Factory:owner/name/args	-	effect:DefinedEffect
+Cynical Loner	ZoneService	Factory:owner/name/args	-	effect:DefinedEffect
+Dark Confidant	TriggerManager	Factory:owner/name/args	-	-
+Darksteel Reactor	TriggerManager	Factory:owner/name/args	-	-
+Dauntless Veteran	ContinuousEffectsService	Factory:owner/name/args	-	-
+Dauntless Veteran	TriggerManager	Factory:owner/name/args	-	-
+Deathcap Marionette	TriggerManager	Factory:owner/name/args	-	-
+Decree of Pain	TriggerManager	Factory:owner/name/args	-	-
+Demonic Dread	TriggerManager	Factory:owner/name/args	-	-
+Desolation Twin	TriggerManager	Factory:owner/name/args	-	-
+Desolation Twin	ZoneService	Factory:owner/name/args	-	-
+Destiny Spinner	ContinuousEffectsService	Factory:owner/name/args	-	-
+Detention Sphere	TriggerManager	Factory:owner/name/args	-	-
+Devoted Druid	ReplacementBus	Factory:owner/name/args	-	-
+Devourer of Destiny	TriggerManager	Factory:owner/name/args	EldraziRamp | EldraziTron	-
+Devourer of Destiny	ZoneService	Factory:owner/name/args	EldraziRamp | EldraziTron	-
+Diamond Mare	TriggerManager	Factory:owner/name/args	-	-
+Diamond Pick-Axe	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Diamond Pick-Axe	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Diamond Pick-Axe	ZoneService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Disciple of the Vault	TriggerManager	Factory:owner/name/args	-	-
+Disturbing Mirth	TriggerManager	Factory:owner/name/args	-	-
+Disturbing Mirth	ZoneService	Factory:owner/name/args	-	-
+Dominator Drone	TriggerManager	Factory:owner/name/args	-	-
+Doomed Dissenter	TriggerManager	Factory:owner/name/args	-	-
+Doomed Dissenter	ZoneService	Factory:owner/name/args	-	-
+Doomed Traveler	TriggerManager	Factory:owner/name/args	-	-
+Doomed Traveler	ZoneService	Factory:owner/name/args	-	-
+Dragon's Claw	TriggerManager	Factory:owner/name/args	-	-
+Dragonback Lancer	TriggerManager	Factory:owner/name/args	-	-
+Drakuseth, Maw of Flames	TriggerManager	Factory:owner/name/args	-	-
+Dress Down	ContinuousEffectsService	Factory:owner/name/args	-	-
+Dress Down	TriggerManager	Factory:owner/name/args	-	-
+Dryad Militant	ReplacementBus	Factory:owner/name/args	-	-
+Dryad of the Ilysian Grove	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffectx5 | handler:CardMovedEventx5
+Dwynen's Elite	TriggerManager	Factory:owner/name/args	-	-
+Dwynen's Elite	ZoneService	Factory:owner/name/args	-	-
+Dwynen, Gilt-Leaf Daen	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Dwynen, Gilt-Leaf Daen	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Eidolon of the Great Revel	TriggerManager	Factory:owner/name/args	Burn	-
+Eldrazi Displacer	ZoneService	Factory:owner/name/args	AzoriusBlink	-
+Eldrazi Mimic	ContinuousEffectsService	Factory:owner/name/args	-	-
+Eldrazi Mimic	TriggerManager	Factory:owner/name/args	-	-
+Eldrazi Skyspawner	TriggerManager	Factory:owner/name/args	-	-
+Eldrazi Skyspawner	ZoneService	Factory:owner/name/args	-	-
+Electrostatic Field	TriggerManager	Factory:owner/name/args	-	-
+Elvish Reclaimer	ContinuousEffectsService	Factory:owner/name/args	-	effect:ThreeLandThresholdPumpEffect | handler:CardMovedEvent
+Elvish Reclaimer	ZoneService	Factory:owner/name/args	-	effect:ThreeLandThresholdPumpEffect | handler:CardMovedEvent
+Elvish Visionary	TriggerManager	Factory:owner/name/args	-	-
+Elvish Warmaster	TriggerManager	Factory:owner/name/args	-	handler:TurnStartedEvent
+Elvish Warmaster	ZoneService	Factory:owner/name/args	-	handler:TurnStartedEvent
+Emberheart Challenger	ContinuousEffectsService	Factory:owner/name/args	-	handler:TurnStartedEvent
+Emberheart Challenger	TriggerManager	Factory:owner/name/args	-	handler:TurnStartedEvent
+Empty the Warrens	Stack	Factory:owner/name/args	RubyStorm	-
+Empty the Warrens	TriggerManager	Factory:owner/name/args	RubyStorm	-
+Emrakul's Hatcher	TriggerManager	Factory:owner/name/args	-	-
+Emrakul's Hatcher	ZoneService	Factory:owner/name/args	-	-
+Emrakul, the Aeons Torn	TriggerManager	Factory:owner/name/args	-	-
+Emrakul, the Aeons Torn	TurnManager	Factory:owner/name/args	-	-
+Emrakul, the World Anew	TriggerManager	Factory:owner/name/args	-	-
+Emry, Lurker of the Loch	TriggerManager	Factory:owner/name/args	Affinity	-
+Endless One	ReplacementBus	Factory:owner/name/args	-	-
+Endless One	TriggerManager	Factory:owner/name/args	-	-
+Enduring Courage	TriggerManager	Factory:effects	-	-
+Enduring Courage	ZoneService	Factory:effects	-	-
+Enduring Curiosity	ContinuousEffectsService	Factory:owner/name/args	-	-
+Enduring Curiosity	TriggerManager	Factory:owner/name/args	-	-
+Enduring Curiosity	ZoneService	Factory:owner/name/args	-	-
+Enduring Innocence	ContinuousEffectsService	Factory:owner/name/args	-	handler:TurnStartedEvent
+Enduring Innocence	TriggerManager	Factory:owner/name/args	-	handler:TurnStartedEvent
+Enduring Innocence	ZoneService	Factory:owner/name/args	-	handler:TurnStartedEvent
+Enduring Tenacity	ContinuousEffectsService	Factory:owner/name/args	-	-
+Enduring Tenacity	TriggerManager	Factory:owner/name/args	-	-
+Enduring Tenacity	ZoneService	Factory:owner/name/args	-	-
+Enduring Vitality	ZoneService	Factory:effects	-	-
+Engineered Plague	ContinuousEffectsService	Factory:owner/name/args	-	-
+Esika's Chariot	TriggerManager	Factory:owner/name/args	-	-
+Esika's Chariot	ZoneService	Factory:owner/name/args	-	-
+Esper Sentinel	TriggerManager	Factory:owner/name/args	-	handler:TurnStartedEvent
+Essence Warden	TriggerManager	Factory:owner/name/args	-	-
+Etali, Primal Storm	TriggerManager	Factory:owner/name/args | FrontFactory:owner/name/args	-	-
+Etched Oracle	ReplacementBus	Factory:owner/name/args	-	-
+Eternal Witness	TriggerManager	Factory:owner/name/args	-	-
+Eternal Witness	ZoneService	Factory:owner/name/args	-	-
+Evolution Sage	TriggerManager	Factory:owner/name/args	-	-
+Experiment One	ReplacementBus	Factory:owner/name/args	-	-
+Experiment One	TriggerManager	Factory:owner/name/args	-	-
+Experimental Synthesizer	TriggerManager	Factory:owner/name/args	-	-
+Experimental Synthesizer	ZoneService	Factory:owner/name/args	-	-
+Exquisite Blood	TriggerManager	Factory:owner/name/args	-	-
+Fable of the Mirror-Breaker	TriggerManager	FrontFactory:owner/name/args	BorosEnergy	-
+Fable of the Mirror-Breaker	ZoneService	FrontFactory:owner/name/args	BorosEnergy	-
+Faerie Mastermind	TriggerManager	Factory:owner/name/args	-	handler:TurnStartedEvent
+Faerie Seer	TriggerManager	Factory:owner/name/args	-	-
+Falkenrath Noble	TriggerManager	Factory:owner/name/args	-	-
+Fallen Shinobi	TriggerManager	Factory:owner/name/args	-	-
+Fallen Shinobi	ZoneService	Factory:owner/name/args	-	-
+Fanatic of the Harrowing	TriggerManager	Factory:owner/name/args	-	-
+Farhaven Elf	TriggerManager	Factory:owner/name/args	-	-
+Favored Hoplite	ReplacementBus	Factory:owner/name/args	-	-
+Favored Hoplite	TriggerManager	Factory:owner/name/args	-	-
+Fblthp, the Lost	TriggerManager	Factory:owner/name/args	SultaiMidrange	-
+Fear of Falling	TriggerManager	Factory:owner/name/args	-	-
+Fear of Lost Teeth	TriggerManager	Factory:owner/name/args	-	-
+Fear of Missing Out	TriggerManager	Factory:owner/name/args	-	handler:TurnStartedEvent
+Fear of the Dark	ContinuousEffectsService	Factory:owner/name/args	-	-
+Fear of the Dark	TriggerManager	Factory:owner/name/args	-	-
+Felidar Guardian	TriggerManager	Factory:owner/name/args	-	-
+Felidar Guardian	ZoneService	Factory:owner/name/args	-	-
+Felidar Retreat	TriggerManager	Factory:owner/name/args	-	-
+Felidar Retreat	ZoneService	Factory:owner/name/args	-	-
+Felidar Savior	ReplacementBus	Factory:owner/name/args	-	-
+Felidar Savior	TriggerManager	Factory:owner/name/args	-	-
+Felothar, Dawn of the Abzan	ReplacementBus	Factory:owner/name/args	-	-
+Felothar, Dawn of the Abzan	TriggerManager	Factory:owner/name/args	-	-
+Fertile Ground	TriggerManager	Factory:owner/name/args	-	-
+Fervent Champion	TriggerManager	Factory:owner/name/args	-	-
+Festering Mummy	ReplacementBus	Factory:owner/name/args	-	-
+Festering Mummy	TriggerManager	Factory:owner/name/args	-	-
+Festival Crasher	TriggerManager	Factory:effects	-	-
+Festival of Embers	ReplacementBus	Factory:owner/name/args	-	replacement:FestivalOfEmbersGraveToExileReplacement
+Fierce Empath	TriggerManager	Factory:owner/name/args	-	-
+Fiery Temper	ReplacementBus	Factory:owner/name/args	-	replacement:MadnessReplacement
+Filigree Familiar	TriggerManager	Factory:owner/name/args	-	-
+Firebrand Archer	TriggerManager	Factory:owner/name/args	-	-
+Flameblade Adept	ContinuousEffectsService	Factory:owner/name/args	-	-
+Flameblade Adept	TriggerManager	Factory:owner/name/args	-	-
+Flickerwisp	TriggerManager	Factory:owner/name/args	AzoriusBlink | EsperBlink	-
+Flinthoof Boar	ContinuousEffectsService	Factory:owner/name/args	-	effect:MountainSelfPumpStaticEffect | handler:CardMovedEvent
+Foundry Street Denizen	ContinuousEffectsService	Factory:owner/name/args	-	-
+Foundry Street Denizen	TriggerManager	Factory:owner/name/args	-	-
+Frenzied Goblin	TriggerManager	Factory:owner/name/args	-	-
+Frilled Mystic	Stack	Factory:owner/name/args	-	-
+Frilled Mystic	TriggerManager	Factory:owner/name/args	-	-
+Frost Lynx	TriggerManager	Factory:owner/name/args	-	-
+Galvanic Relay	Stack	Factory:owner/name/args	-	-
+Galvanic Relay	TriggerManager	Factory:owner/name/args	-	-
+Garruk's Uprising	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Garruk's Uprising	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Geist of Saint Traft	TriggerManager	Factory:owner/name/args	-	-
+Geist of Saint Traft	ZoneService	Factory:owner/name/args	-	-
+Generous Ent	TriggerManager	Factory:owner/name/args	LivingEnd | Neobrand	-
+Generous Stray	TriggerManager	Factory:owner/name/args	-	-
+Generous Visitor	TriggerManager	Factory:owner/name/args	-	-
+Genesis Chamber	TriggerManager	Factory:owner/name/args	-	-
+Genesis Chamber	ZoneService	Factory:owner/name/args	-	-
+Geralf's Messenger	ReplacementBus	Factory:owner/name/args	-	-
+Geralf's Messenger	TriggerManager	Factory:owner/name/args	-	-
+Ghitu Lavarunner	ContinuousEffectsService	Factory:owner/name/args	-	effect:GhituHasteStaticEffect | effect:GhituPumpStaticEffect | handler:CardMovedEvent
+Gibbering Descent	TriggerManager	Factory:owner/name/args	-	-
+Gilded Goose	TriggerManager	Factory:owner/name/args	-	-
+Gilded Goose	ZoneService	Factory:owner/name/args	-	-
+Glaring Fleshraker	TriggerManager	Factory:owner/name/args	-	-
+Glaring Fleshraker	ZoneService	Factory:owner/name/args	-	-
+Glass Casket	TriggerManager	Factory:owner/name/args	-	-
+Glen Elendra Archmage	Stack	Factory:effects	-	-
+Glimmerlight	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Glimmerlight	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Glimmerlight	ZoneService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Glint Hawk	TriggerManager	Factory:owner/name/args	-	-
+Glint Hawk	ZoneService	Factory:owner/name/args	-	-
+Glint-Horn Buccaneer	TriggerManager	Factory:owner/name/args	-	-
+Glint-Nest Crane	TriggerManager	Factory:owner/name/args	-	-
+Glint-Sleeve Siphoner	TriggerManager	Factory:owner/name/args	-	-
+Glissa Sunslayer	TriggerManager	Factory:owner/name/args	-	-
+Goblin Engineer	TriggerManager	Factory:effects	-	-
+Goblin Engineer	ZoneService	Factory:effects	-	-
+Goblin Guide	TriggerManager	Factory:owner/name/args	Burn	-
+Goblin Guide	ZoneService	Factory:owner/name/args	Burn	-
+Goblin Instigator	TriggerManager	Factory:owner/name/args	-	-
+Goblin Instigator	ZoneService	Factory:owner/name/args	-	-
+Goblin Lackey	TriggerManager	Factory:owner/name/args	-	-
+Goblin Lackey	ZoneService	Factory:owner/name/args	-	-
+Goblin Matron	TriggerManager	Factory:owner/name/args	-	-
+Goblin Matron	ZoneService	Factory:owner/name/args	-	-
+Goblin Piledriver	TriggerManager	Factory:owner/name/args	-	-
+Goblin Rabblemaster	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Goblin Rabblemaster	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Goblin Rabblemaster	ZoneService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Goblin Recruiter	TriggerManager	Factory:owner/name/args	-	-
+Goblin Recruiter	ZoneService	Factory:owner/name/args	-	-
+Goblin Ringleader	TriggerManager	Factory:owner/name/args	-	-
+Goblin Tomb Raider	ContinuousEffectsService	Factory:owner/name/args	-	effect:ArtifactHasteStaticEffect | effect:ArtifactSelfPumpStaticEffect | handler:CardMovedEvent
+Goblin Wardriver	TriggerManager	Factory:owner/name/args	-	-
+Goblin Welder	ZoneService	Factory:owner/name/args	-	-
+Goldspan Dragon	TriggerManager	Factory:owner/name/args	-	-
+Goldspan Dragon	ZoneService	Factory:owner/name/args	-	-
+Goldvein Hydra	ContinuousEffectsService	Factory:owner/name/args	-	-
+Goldvein Hydra	TriggerManager	Factory:owner/name/args	-	-
+Goldvein Hydra	ZoneService	Factory:owner/name/args	-	-
+Goldvein Pick	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Goldvein Pick	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Goldvein Pick	ZoneService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Golgari Grave-Troll	ReplacementBus	Factory:owner/name/args	-	replacement:LambdaReplacement`1
+Golgari Grave-Troll	TriggerManager	Factory:owner/name/args	-	replacement:LambdaReplacement`1
+Gorgon Recluse	TriggerManager	Factory:owner/name/args	-	-
+Grapeshot	Stack	Factory:owner/name/args	RubyStorm	-
+Grapeshot	TriggerManager	Factory:owner/name/args	RubyStorm	-
+Grave Scrabbler	TriggerManager	Factory:effects	-	-
+Grave Titan	TriggerManager	Factory:owner/name/args	-	-
+Grave Titan	ZoneService	Factory:owner/name/args	-	-
+Gravedigger	TriggerManager	Factory:owner/name/args	-	-
+Gravedigger	ZoneService	Factory:owner/name/args	-	-
+Graveyard Trespasser	TriggerManager	FrontFactory:owner/name/args	MonoBlackMidrange	-
+Gray Merchant of Asphodel	TriggerManager	Factory:owner/name/args	-	-
+Grim Flayer	ContinuousEffectsService	Factory:owner/name/args	-	effect:DeliriumPumpEffect | handler:CardMovedEvent
+Grim Flayer	TriggerManager	Factory:owner/name/args	-	effect:DeliriumPumpEffect | handler:CardMovedEvent
+Grist, the Hunger Tide	ZoneService	Factory:owner/name/args	Yawg	-
+Guardian Idol	ContinuousEffectsService	Factory:owner/name/args	-	-
+Guardian Idol	ReplacementBus	Factory:owner/name/args	-	-
+Guttersnipe	TriggerManager	Factory:owner/name/args	-	-
+Hammer of Nazahn	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffectx2
+Hammer of Nazahn	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffectx2
+Hand That Feeds	ContinuousEffectsService	Factory:owner/name/args	-	-
+Hand That Feeds	TriggerManager	Factory:owner/name/args	-	-
+Hangarback Walker	ReplacementBus	Factory:owner/name/args	-	-
+Hangarback Walker	TriggerManager	Factory:owner/name/args	-	-
+Hangarback Walker	ZoneService	Factory:owner/name/args	-	-
+Hanweir Garrison	TriggerManager	Factory:owner/name/args	-	-
+Hauntwoods Shrieker	TriggerManager	Factory:owner/name/args	-	-
+Hauntwoods Shrieker	ZoneService	Factory:owner/name/args	-	-
+Haywire Mite	TriggerManager	Factory:owner/name/args	-	-
+Healer of the Glade	TriggerManager	Factory:owner/name/args	-	-
+Heaped Harvest	TriggerManager	Factory:owner/name/args	-	-
+Hedron Crab	TriggerManager	Factory:owner/name/args	-	-
+Helga, Skittish Seer	TriggerManager	Factory:owner/name/args	-	-
+Heliod's Pilgrim	TriggerManager	Factory:owner/name/args	-	-
+Hellrider	TriggerManager	Factory:owner/name/args	-	-
+Hellspark Elemental	TriggerManager	Factory:effects	-	-
+Hellspark Elemental	ZoneService	Factory:effects	-	-
+Helpful Hunter	TriggerManager	Factory:owner/name/args	-	-
+Hero of Bladehold	TriggerManager	Factory:owner/name/args	-	-
+Hivespine Wolverine	TriggerManager	Factory:owner/name/args	-	-
+Hollow Marauder	TriggerManager	Factory:owner/name/args	-	-
+Honest Rutstein	TriggerManager	Factory:owner/name/args	-	-
+Honest Rutstein	ZoneService	Factory:owner/name/args	-	-
+Honored Crop-Captain	TriggerManager	Factory:owner/name/args	-	-
+Horizon Spellbomb	TriggerManager	Factory:effects	-	-
+Horror of the Broken Lands	ContinuousEffectsService	Factory:owner/name/args	-	-
+Horror of the Broken Lands	TriggerManager	Factory:owner/name/args	-	-
+Howling Mine	TriggerManager	Factory:owner/name/args	-	-
+Hugs, Grisly Guardian	TriggerManager	Factory:owner/name/args	-	-
+Hulking Raptor	TriggerManager	Factory:owner/name/args	-	-
+Hydroelectric Specimen	Stack	FrontFactory:owner/name/args	AzoriusLotusBelcher	-
+Hydroid Krasis	TriggerManager	Factory:owner/name/args	-	-
+Ice-Fang Coatl	ContinuousEffectsService	Factory:owner/name/args	SultaiMidrange	-
+Ice-Fang Coatl	TriggerManager	Factory:owner/name/args	SultaiMidrange	-
+Ichor Wellspring	TriggerManager	Factory:owner/name/args	-	-
+Ichorclaw Myr	TriggerManager	Factory:owner/name/args	-	-
+Ignoble Hierarch	TriggerManager	Factory:owner/name/args	-	-
+Imperial Recruiter	TriggerManager	Factory:owner/name/args	-	-
+Implement of Combustion	TriggerManager	Factory:effects	-	-
+Inferno Titan	TriggerManager	Factory:owner/name/args	-	-
+Ingot Chewer	TriggerManager	Factory:owner/name/args	-	-
+Innocuous Rat	TriggerManager	Factory:owner/name/args	-	-
+Innocuous Rat	ZoneService	Factory:owner/name/args	-	-
+Inti, Seneschal of the Sun	ContinuousEffectsService	Factory:owner/name/args	-	-
+Inti, Seneschal of the Sun	TriggerManager	Factory:owner/name/args	-	-
+Iridescent Vinelasher	TriggerManager	Factory:owner/name/args	-	-
+Isochron Scepter	TriggerManager	Factory:owner/name/args	AzoriusControl	-
+It That Betrays	TriggerManager	Factory:owner/name/args	-	-
+It That Betrays	ZoneService	Factory:owner/name/args	-	-
+Jadelight Ranger	TriggerManager	Factory:owner/name/args	-	-
+Journey to Nowhere	TriggerManager	Factory:owner/name/args	-	-
+Kalitas, Traitor of Ghet	TriggerManager	Factory:owner/name/args	-	-
+Kalitas, Traitor of Ghet	ZoneService	Factory:owner/name/args	-	-
+Kambal, Consul of Allocation	TriggerManager	Factory:owner/name/args	-	-
+Kappa Cannoneer	ContinuousEffectsService	Factory:owner/name/args	Affinity	-
+Kappa Cannoneer	ReplacementBus	Factory:owner/name/args	Affinity	-
+Kappa Cannoneer	TriggerManager	Factory:owner/name/args	Affinity	-
+Kari Zev, Skyship Raider	TriggerManager	Factory:owner/name/args	-	-
+Karn, Legacy Reforged	TriggerManager	Factory:owner/name/args	-	-
+Karn, Scion of Urza	ContinuousEffectsService	Factory:owner/name/args	-	-
+Karn, Scion of Urza	ZoneService	Factory:owner/name/args	-	-
+Kataki, War's Wage	TriggerManager	Factory:effects	BorosEnergy	-
+Kazandu Mammoth	TriggerManager	FrontFactory:owner/name/args	-	-
+Kemba, Kha Regent	ReplacementBus	Factory:owner/name/args	-	-
+Kemba, Kha Regent	TriggerManager	Factory:owner/name/args	-	-
+Kemba, Kha Regent	ZoneService	Factory:owner/name/args	-	-
+Kessig Flamebreather	TriggerManager	Factory:owner/name/args	-	-
+Ketramose, the New Dawn	TriggerManager	Factory:effects	-	-
+Kiki-Jiki, Mirror Breaker	TriggerManager	Factory:owner/name/args	-	-
+Kiki-Jiki, Mirror Breaker	ZoneService	Factory:owner/name/args	-	-
+Kiln Fiend	TriggerManager	Factory:effects	-	-
+Kitesail Freebooter	TriggerManager	Factory:owner/name/args	-	-
+Knight of Autumn	TriggerManager	Factory:owner/name/args	-	-
+Knight of the Ebon Legion	ContinuousEffectsService	Factory:owner/name/args	-	-
+Knight of the Ebon Legion	ReplacementBus	Factory:owner/name/args	-	-
+Knight of the Ebon Legion	TriggerManager	Factory:owner/name/args	-	-
+Knight of the White Orchid	TriggerManager	Factory:owner/name/args	-	-
+Kona, Rescue Beastie	TriggerManager	Factory:owner/name/args	-	-
+Kona, Rescue Beastie	ZoneService	Factory:owner/name/args	-	-
+Kor Firewalker	TriggerManager	Factory:owner/name/args	Burn	-
+Kor Outfitter	TriggerManager	Factory:owner/name/args	-	-
+Kor Skyfisher	TriggerManager	Factory:owner/name/args	-	-
+Kor Skyfisher	ZoneService	Factory:owner/name/args	-	-
+Koth of the Hammer	ContinuousEffectsService	Factory:owner/name/args	-	-
+Kozilek's Predator	TriggerManager	Factory:owner/name/args	-	-
+Kozilek's Predator	ZoneService	Factory:owner/name/args	-	-
+Kozilek's Return	TriggerManager	Factory:owner/name/args	EldraziRamp	-
+Kozilek, Butcher of Truth	TriggerManager	Factory:owner/name/args	-	-
+Kozilek, the Great Distortion	Stack	Factory:owner/name/args	-	-
+Kozilek, the Great Distortion	TriggerManager	Factory:owner/name/args	-	-
+Krang, Master Mind	TriggerManager	Factory:owner/name/args	Affinity	-
+Krenko, Baron of Tin Street	TriggerManager	Factory:owner/name/args	-	-
+Krenko, Baron of Tin Street	ZoneService	Factory:owner/name/args	-	-
+Krenko, Mob Boss	ZoneService	Factory:owner/name/args	-	-
+Krenko, Tin Street Kingpin	ContinuousEffectsService	Factory:owner/name/args	-	-
+Krenko, Tin Street Kingpin	TriggerManager	Factory:owner/name/args	-	-
+Krenko, Tin Street Kingpin	ZoneService	Factory:owner/name/args	-	-
+Krosan Tusker	TriggerManager	Factory:owner/name/args	-	-
+Kroxa, Titan of Death's Hunger	TriggerManager	Factory:effects	-	-
+Kutzil's Flanker	TriggerManager	Factory:owner/name/args	-	-
+Lathliss, Dragon Queen	ZoneService	Factory:owner/name/args	-	-
+Legion Warboss	TriggerManager	Factory:owner/name/args	-	-
+Legion Warboss	ZoneService	Factory:owner/name/args	-	-
+Lembas	TriggerManager	Factory:owner/name/args	-	-
+Lembas	ZoneService	Factory:owner/name/args	-	-
+Leonin Arbiter	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Leonin Relic-Warder	TriggerManager	Factory:owner/name/args	-	-
+Leyline Binding	TriggerManager	Factory:owner/name/args	DomainZoo	-
+Leyline of Combustion	TriggerManager	Factory:owner/name/args	-	-
+Leyline of Lightning	TriggerManager	Factory:owner/name/args	-	-
+Leyline of Resonance	TriggerManager	Factory:owner/name/args	-	-
+Lifecreed Duo	TriggerManager	Factory:owner/name/args	-	-
+Lightning Rift	TriggerManager	Factory:owner/name/args	-	-
+Lightning Skelemental	TriggerManager	Factory:effects	-	-
+Lightning Skelemental	ZoneService	Factory:effects	-	-
+Liliana, the Last Hope	ContinuousEffectsService	Factory:owner/name/args	-	-
+Liliana, the Last Hope	TriggerManager	Factory:owner/name/args	-	-
+Llanowar Loamspeaker	ContinuousEffectsService	Factory:owner/name/args	-	-
+Llanowar Visionary	TriggerManager	Factory:owner/name/args	-	-
+Long Road Home	TriggerManager	Factory:owner/name/args	-	-
+Lonis, Cryptozoologist	TriggerManager	Factory:owner/name/args	-	-
+Lonis, Cryptozoologist	ZoneService	Factory:owner/name/args	-	-
+Loran of the Third Path	TriggerManager	Factory:owner/name/args	-	-
+Lord Skitter, Sewer King	TriggerManager	Factory:owner/name/args	-	-
+Lord Skitter, Sewer King	ZoneService	Factory:owner/name/args	-	-
+Lotleth Troll	ReplacementBus	Factory:owner/name/args	-	-
+Lotus Cobra	TriggerManager	Factory:owner/name/args	-	-
+Lumbering Worldwagon	TriggerManager	Factory:owner/name/args	-	-
+Lumra, Bellow of the Woods	TriggerManager	Factory:owner/name/args	-	-
+Lurking Roper	TriggerManager	Factory:owner/name/args	-	-
+Mabel, Heir to Cragflame	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Mabel, Heir to Cragflame	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Mabel, Heir to Cragflame	ZoneService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Mage's Attendant	Stack	Factory:effects	-	-
+Mage's Attendant	TriggerManager	Factory:effects	-	-
+Mage's Attendant	ZoneService	Factory:effects	-	-
+Magebane Lizard	TriggerManager	Factory:owner/name/args	-	-
+Magmatic Channeler	ContinuousEffectsService	Factory:owner/name/args	-	effect:GraveyardThresholdPumpEffect | handler:CardMovedEvent
+Magmatic Hellkite	TriggerManager	Factory:owner/name/args | FrontFactory:owner/name/args	-	-
+Magus of the Moon	ContinuousEffectsService	Factory:owner/name/args	BorosLandDestruction	effect:DefinedStaticEffect | handler:CardMovedEvent
+Maha, Its Feathers Night	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Maha, Its Feathers Night	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Mana Crypt	TriggerManager	Factory:owner/name/args	-	-
+Mana Vault	TriggerManager	Factory:owner/name/args	-	handler:CardMovedEvent
+Manabarbs	TriggerManager	Factory:owner/name/args	-	-
+Manifold Mouse	TriggerManager	Factory:owner/name/args	-	-
+Marauding Blight-Priest	TriggerManager	Factory:owner/name/args	-	-
+Marauding Mako	ReplacementBus	Factory:owner/name/args	-	handler:CardMovedEvent
+Mardu Woe-Reaper	TriggerManager	Factory:owner/name/args	-	-
+Marketwatch Phantom	ContinuousEffectsService	Factory:owner/name/args	-	-
+Marketwatch Phantom	TriggerManager	Factory:owner/name/args	-	-
+Marshal of the Lost	ContinuousEffectsService	Factory:owner/name/args	-	-
+Marshal of the Lost	TriggerManager	Factory:owner/name/args	-	-
+Marwyn, the Nurturer	TriggerManager	Factory:owner/name/args	-	-
+Mask of Memory	TriggerManager	Factory:owner/name/args	-	-
+Massacre Wurm	TriggerManager	Factory:owner/name/args	-	-
+Master of Waves	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Master of Waves	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Master of Waves	ZoneService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Matter Reshaper	TriggerManager	Factory:owner/name/args	EldraziTron	-
+Matter Reshaper	ZoneService	Factory:owner/name/args	EldraziTron	-
+Maul of the Skyclaves	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffectx3
+Maul of the Skyclaves	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffectx3
+Mausoleum Wanderer	Stack	Factory:effects	-	-
+Mausoleum Wanderer	TriggerManager	Factory:effects	-	-
+Mayhem Devil	TriggerManager	Factory:owner/name/args	-	-
+Mazemind Tome	TriggerManager	Factory:owner/name/args	-	-
+Mentor of the Meek	TriggerManager	Factory:owner/name/args	-	-
+Merchant of Secrets	TriggerManager	Factory:owner/name/args	-	-
+Merfolk Branchwalker	TriggerManager	Factory:owner/name/args	-	-
+Merrow Reejerey	TriggerManager	Factory:effects	-	-
+Metalwork Colossus	ZoneService	Factory:owner/name/args	-	-
+Meteor Golem	TriggerManager	Factory:owner/name/args	-	-
+Midnight Reaper	TriggerManager	Factory:owner/name/args	-	-
+Mimeoplasm, Revered One	ContinuousEffectsService	Factory:owner/name/args	-	-
+Mimeoplasm, Revered One	ReplacementBus	Factory:owner/name/args	-	-
+Mimeoplasm, Revered One	TriggerManager	Factory:owner/name/args	-	-
+Mind Drill Assailant	ContinuousEffectsService	Factory:owner/name/args	-	effect:ThresholdPumpEffect | handler:CardMovedEvent
+Mindcrank	TriggerManager	Factory:owner/name/args	-	-
+Mirari's Wake	TriggerManager	Factory:effects	-	-
+Mischievous Mystic	TriggerManager	Factory:owner/name/args	-	handler:TurnStartedEvent
+Mischievous Mystic	ZoneService	Factory:owner/name/args	-	handler:TurnStartedEvent
+Mishra's Bauble	TriggerManager	Factory:effects	Affinity | Prowess	-
+Mishra's Research Desk	TriggerManager	Factory:owner/name/args	-	-
+Mishra's Research Desk	ZoneService	Factory:owner/name/args	-	-
+Mishra's Self-Replicator	TriggerManager	Factory:owner/name/args	-	-
+Mishra's Self-Replicator	ZoneService	Factory:owner/name/args	-	-
+Mistbind Clique	TriggerManager	Factory:owner/name/args	-	-
+Mistbreath Elder	TriggerManager	Factory:owner/name/args	-	-
+Mistbreath Elder	ZoneService	Factory:owner/name/args	-	-
+Mogg War Marshal	TriggerManager	Factory:owner/name/args	-	-
+Mogg War Marshal	ZoneService	Factory:owner/name/args	-	-
+Monastery Mentor	ContinuousEffectsService	Factory:owner/name/args	-	-
+Monastery Mentor	TriggerManager	Factory:owner/name/args	-	-
+Monastery Mentor	ZoneService	Factory:owner/name/args	-	-
+Moonshaker Cavalry	TriggerManager	Factory:owner/name/args	-	-
+Mortician Beetle	ReplacementBus	Factory:owner/name/args	-	-
+Mortician Beetle	TriggerManager	Factory:owner/name/args	-	-
+Mossborn Hydra	TriggerManager	Factory:owner/name/args	-	-
+Mosswood Dreadknight	TriggerManager	FrontFactory:owner/name/args	-	-
+Mosswood Dreadknight	ZoneService	FrontFactory:owner/name/args	-	-
+Most Valuable Slayer	TriggerManager	Factory:effects	-	-
+Mox Diamond	ReplacementBus	Factory:owner/name/args	-	replacement:LambdaReplacement`1
+Muck Drubb	ReplacementBus	Factory:owner/name/args	-	replacement:MadnessReplacement
+Muck Drubb	Stack	Factory:owner/name/args	-	replacement:MadnessReplacement
+Murasa Sproutling	TriggerManager	Factory:owner/name/args	-	-
+Murasa Sproutling	ZoneService	Factory:owner/name/args	-	-
+Murmuring Mystic	TriggerManager	Factory:owner/name/args	-	-
+Murmuring Mystic	ZoneService	Factory:owner/name/args	-	-
+Mutable Explorer	ContinuousEffectsService	Factory:owner/name/args	EldraziRamp	-
+Mutable Explorer	TriggerManager	Factory:owner/name/args	EldraziRamp	-
+Mutable Explorer	ZoneService	Factory:owner/name/args	EldraziRamp	-
+Muxus, Goblin Grandee	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Muxus, Goblin Grandee	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Muxus, Goblin Grandee	ZoneService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Myr Battlesphere	TriggerManager	Factory:owner/name/args	-	-
+Myr Battlesphere	ZoneService	Factory:owner/name/args	-	-
+Mystic Sanctuary	TriggerManager	Factory:owner/name/args	-	-
+Nadu, Winged Wisdom	TriggerManager	Factory:owner/name/args	-	handler:TurnStartedEvent
+Nahiri, the Harbinger	GameRandom	Factory:owner/name/args	BorosLandDestruction	-
+Nahiri, the Harbinger	TriggerManager	Factory:owner/name/args	BorosLandDestruction	-
+Nahiri, the Harbinger	ZoneService	Factory:owner/name/args	BorosLandDestruction	-
+Narcomoeba	TriggerManager	Factory:owner/name/args	-	-
+Narcomoeba	ZoneService	Factory:owner/name/args	-	-
+Narnam Renegade	ReplacementBus	Factory:owner/name/args	-	-
+Necropede	ReplacementBus	Factory:owner/name/args	-	-
+Necropede	TriggerManager	Factory:owner/name/args	-	-
+Nekrataal	TriggerManager	Factory:owner/name/args	-	-
+Nest Invader	TriggerManager	Factory:owner/name/args	-	-
+Nest Invader	ZoneService	Factory:owner/name/args	-	-
+Nettle Drone	TriggerManager	Factory:owner/name/args	-	-
+Nettle Sentinel	TriggerManager	Factory:owner/name/args	-	handler:CardMovedEvent
+Nettlecyst	TriggerManager	Factory:effects	-	-
+Nettlecyst	ZoneService	Factory:effects	-	-
+Nightshade Assassin	TriggerManager	Factory:owner/name/args	-	-
+Nihil Spellbomb	TriggerManager	Factory:effects	-	-
+Niko, Light of Hope	ContinuousEffectsService	Factory:owner/name/args	-	-
+Niko, Light of Hope	TriggerManager	Factory:owner/name/args	-	-
+Niko, Light of Hope	ZoneService	Factory:owner/name/args	-	-
+Nimble Obstructionist	Stack	Factory:owner/name/args	-	-
+Nimble Obstructionist	TriggerManager	Factory:owner/name/args	-	-
+Nivix Cyclops	ContinuousEffectsService	Factory:owner/name/args	-	-
+Nivix Cyclops	TriggerManager	Factory:owner/name/args	-	-
+Noble Hierarch	TriggerManager	Factory:owner/name/args	-	-
+Novice Inspector	TriggerManager	Factory:owner/name/args	-	-
+Novice Inspector	ZoneService	Factory:owner/name/args	-	-
+Nurturing Pixie	TriggerManager	Factory:owner/name/args	-	-
+Nurturing Pixie	ZoneService	Factory:owner/name/args	-	-
+Oblivion Ring	TriggerManager	Factory:owner/name/args	-	-
+Obstinate Baloth	TriggerManager	Factory:owner/name/args	-	-
+Ocelot Pride	TriggerManager	Factory:owner/name/args	BorosEnergy	handler:CombatDamageDealtEvent | handler:TurnStartedEvent
+Ocelot Pride	ZoneService	Factory:owner/name/args	BorosEnergy	handler:CombatDamageDealtEvent | handler:TurnStartedEvent
+Oko, Thief of Crowns	ContinuousEffectsService	Factory:owner/name/args	-	-
+Old-Growth Troll	ContinuousEffectsService	Factory:owner/name/args	-	-
+Old-Growth Troll	TriggerManager	Factory:owner/name/args	-	-
+Old-Growth Troll	ZoneService	Factory:owner/name/args	-	-
+Oliphaunt	TriggerManager	Factory:owner/name/args	LivingEnd	-
+Omen of the Sea	TriggerManager	Factory:effects	-	-
+Omnath, Locus of Creation	TriggerManager	Factory:owner/name/args	-	handler:TurnStartedEvent
+Origin Spellbomb	TriggerManager	Factory:effects	-	-
+Origin Spellbomb	ZoneService	Factory:effects	-	-
+Outcaster Greenblade	ContinuousEffectsService	Factory:owner/name/args	-	effect:DesertPumpStaticEffect | handler:CardMovedEvent
+Outcaster Trailblazer	TriggerManager	Factory:owner/name/args	-	-
+Ovalchase Daredevil	TriggerManager	Factory:owner/name/args	-	-
+Ovalchase Daredevil	ZoneService	Factory:owner/name/args	-	-
+Overgrowth	TriggerManager	Factory:owner/name/args	-	-
+Overlord of the Balemurk	TriggerManager	Factory:owner/name/args	EsperBlink	-
+Overlord of the Boilerbilges	TriggerManager	Factory:owner/name/args	-	-
+Overlord of the Floodpits	TriggerManager	Factory:owner/name/args	-	-
+Overlord of the Hauntwoods	TriggerManager	Factory:owner/name/args	-	-
+Overlord of the Mistmoors	TriggerManager	Factory:owner/name/args	-	-
+Painful Quandary	TriggerManager	Factory:owner/name/args	-	-
+Pashalik Mons	TriggerManager	Factory:owner/name/args	-	-
+Pashalik Mons	ZoneService	Factory:owner/name/args	-	-
+Patchwork Automaton	ReplacementBus	Factory:owner/name/args	-	-
+Patchwork Automaton	TriggerManager	Factory:owner/name/args	-	-
+Patient Naturalist	TriggerManager	Factory:owner/name/args	-	-
+Pawpatch Recruit	TriggerManager	Factory:owner/name/args	-	-
+Pelt Collector	ContinuousEffectsService	Factory:owner/name/args	-	effect:PeltCollectorTrampleEffect
+Pelt Collector	ReplacementBus	Factory:owner/name/args	-	effect:PeltCollectorTrampleEffect
+Pelt Collector	TriggerManager	Factory:owner/name/args	-	effect:PeltCollectorTrampleEffect
+Pentad Prism	ReplacementBus	Factory:owner/name/args	-	-
+Phantasmal Bear	TriggerManager	Factory:owner/name/args	-	-
+Phelia, Exuberant Shepherd	TriggerManager	Factory:owner/name/args	EsperBlink	-
+Phoenix Chick	TriggerManager	Factory:owner/name/args	-	-
+Phyrexian Arena	TriggerManager	Factory:owner/name/args	-	-
+Phyrexian Obliterator	TriggerManager	Factory:owner/name/args	-	-
+Pilgrim's Eye	TriggerManager	Factory:owner/name/args	-	-
+Pinnacle Emissary	TriggerManager	Factory:owner/name/args	Affinity	-
+Pinnacle Emissary	ZoneService	Factory:owner/name/args	Affinity	-
+Pinnacle Monk	ContinuousEffectsService	FrontFactory:owner/name/args	Belcher	ability:TriggeredAbility
+Pinnacle Monk	TriggerManager	FrontFactory:owner/name/args	Belcher	ability:TriggeredAbility
+Plaguecrafter	TriggerManager	Factory:owner/name/args	-	-
+Plated Geopede	TriggerManager	Factory:owner/name/args	-	-
+Plumecreed Escort	ContinuousEffectsService	Factory:owner/name/args	-	-
+Plumecreed Escort	TriggerManager	Factory:owner/name/args	-	-
+Portable Hole	TriggerManager	Factory:owner/name/args	-	-
+Power Conduit	ReplacementBus	Factory:owner/name/args	-	-
+Preacher of the Schism	TriggerManager	Factory:owner/name/args	-	-
+Preacher of the Schism	ZoneService	Factory:owner/name/args	-	-
+Priest of Fell Rites	TriggerManager	Factory:owner/name/args	-	-
+Priest of Fell Rites	ZoneService	Factory:owner/name/args	-	-
+Primeval Titan	TriggerManager	Factory:owner/name/args	-	-
+Prompto Argentum	TriggerManager	Factory:owner/name/args	-	-
+Prompto Argentum	ZoneService	Factory:owner/name/args	-	-
+Psychic Frog	ContinuousEffectsService	Factory:owner/name/args	DimirMidrange | GoryoVengeance | GrixisReanimator	-
+Psychic Frog	ReplacementBus	Factory:owner/name/args	DimirMidrange | GoryoVengeance | GrixisReanimator	-
+Psychic Frog	TriggerManager	Factory:owner/name/args	DimirMidrange | GoryoVengeance | GrixisReanimator	-
+Pteramander	ReplacementBus	Factory:owner/name/args	-	-
+Pugnacious Hammerskull	TriggerManager	Factory:owner/name/args	-	-
+Puresteel Paladin	TriggerManager	Factory:owner/name/args	-	-
+Pyromancer Ascension	Stack	Factory:owner/name/args	RubyStorm	-
+Pyromancer Ascension	TriggerManager	Factory:owner/name/args	RubyStorm	-
+Quantum Riddler	TriggerManager	Factory:owner/name/args	DimirMidrange | EsperBlink | GoryoVengeance | Rhinos	handler:CardMovedEvent | replacement:QuantumRiddlerDrawCountReplacement
+Questing Beast	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedEffect
+Questing Beast	TriggerManager	Factory:owner/name/args	-	effect:DefinedEffect
+Quietus Spike	TriggerManager	Factory:owner/name/args	-	-
+Quirion Beastcaller	TriggerManager	Factory:owner/name/args	-	-
+Raffine, Scheming Seer	TriggerManager	Factory:owner/name/args	-	-
+Ragavan, Nimble Pilferer	TriggerManager	Factory:owner/name/args	BorosEnergy | DomainZoo	-
+Ragavan, Nimble Pilferer	ZoneService	Factory:owner/name/args	BorosEnergy | DomainZoo	-
+Rampaging Baloths	TriggerManager	Factory:owner/name/args	-	-
+Rampaging Baloths	ZoneService	Factory:owner/name/args	-	-
+Rancor	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Rancor	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Rancor	ZoneService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Ranger of Eos	TriggerManager	Factory:owner/name/args	-	-
+Ranger-Captain of Eos	TriggerManager	Factory:owner/name/args	BorosEnergy	-
+Rattlechains	ContinuousEffectsService	Factory:owner/name/args	-	handler:CardMovedEvent
+Rattlechains	TriggerManager	Factory:owner/name/args	-	handler:CardMovedEvent
+Ravenous Chupacabra	TriggerManager	Factory:owner/name/args	-	-
+Razorkin Hordecaller	TriggerManager	Factory:owner/name/args	-	-
+Razorkin Hordecaller	ZoneService	Factory:owner/name/args	-	-
+Razzle-Dazzler	ReplacementBus	Factory:owner/name/args	-	handler:TurnStartedEvent
+Razzle-Dazzler	TriggerManager	Factory:owner/name/args	-	handler:TurnStartedEvent
+Reality Smasher	Stack	Factory:owner/name/args	EldraziTron	-
+Reality Smasher	TriggerManager	Factory:owner/name/args	EldraziTron	-
+Reckless Bushwhacker	TriggerManager	Factory:owner/name/args	-	-
+Reckless Lackey	ZoneService	Factory:owner/name/args	-	-
+Reckoner Bankbuster	TriggerManager	Factory:owner/name/args | FrontFactory:owner/name/args	-	-
+Reckoner Bankbuster	ZoneService	Factory:owner/name/args | FrontFactory:owner/name/args	-	-
+Reclamation Sage	TriggerManager	Factory:owner/name/args	-	-
+Recruiter of the Guard	TriggerManager	Factory:owner/name/args	-	-
+Reflector Mage	TriggerManager	Factory:owner/name/args	AzoriusBlink	-
+Reflector Mage	ZoneService	Factory:owner/name/args	AzoriusBlink	-
+Renegade Rallier	TriggerManager	Factory:owner/name/args	-	-
+Renegade Rallier	ZoneService	Factory:owner/name/args	-	-
+Resolute Reinforcements	TriggerManager	Factory:owner/name/args	-	-
+Resolute Reinforcements	ZoneService	Factory:owner/name/args	-	-
+Resplendent Angel	ContinuousEffectsService	Factory:owner/name/args	-	handler:LifeChangedEvent | handler:TurnStartedEvent
+Resplendent Angel	TriggerManager	Factory:owner/name/args	-	handler:LifeChangedEvent | handler:TurnStartedEvent
+Resplendent Angel	ZoneService	Factory:owner/name/args	-	handler:LifeChangedEvent | handler:TurnStartedEvent
+Rest in Peace	ReplacementBus	Factory:owner/name/args	AzoriusBlink | AzoriusControl | AzoriusLotusBelcher | Belcher | BorosEnergy | BorosLandDestruction | Burn | EsperBlink	-
+Rest in Peace	TriggerManager	Factory:owner/name/args	AzoriusBlink | AzoriusControl | AzoriusLotusBelcher | Belcher | BorosEnergy | BorosLandDestruction | Burn | EsperBlink	-
+Rest in Peace	ZoneService	Factory:owner/name/args	AzoriusBlink | AzoriusControl | AzoriusLotusBelcher | Belcher | BorosEnergy | BorosLandDestruction | Burn | EsperBlink	-
+Restoration Angel	TriggerManager	Factory:owner/name/args	-	-
+Restoration Angel	ZoneService	Factory:owner/name/args	-	-
+Reveillark	TriggerManager	Factory:owner/name/args	-	-
+Reveillark	ZoneService	Factory:owner/name/args	-	-
+Revolutionist	TriggerManager	Factory:owner/name/args	-	-
+Riftwing Cloudskate	TriggerManager	Factory:owner/name/args	-	-
+Riftwing Cloudskate	ZoneService	Factory:owner/name/args	-	-
+Robber of the Rich	TriggerManager	Factory:owner/name/args	-	-
+Robber of the Rich	ZoneService	Factory:owner/name/args	-	-
+Roiling Dragonstorm	TriggerManager	Factory:owner/name/args	-	-
+Roiling Dragonstorm	ZoneService	Factory:owner/name/args	-	-
+Rotting Regisaur	TriggerManager	Factory:owner/name/args	-	-
+Roxanne, Starfall Savant	TriggerManager	Factory:owner/name/args	-	-
+Roxanne, Starfall Savant	ZoneService	Factory:owner/name/args	-	-
+Ruin Crab	TriggerManager	Factory:owner/name/args	-	-
+Ruination Guide	ContinuousEffectsService	Factory:owner/name/args	-	effect:ColorlessCreatureAnthemEffect
+Ruination Guide	TriggerManager	Factory:owner/name/args	-	effect:ColorlessCreatureAnthemEffect
+Rumbling Sentry	TriggerManager	Factory:owner/name/args	-	-
+Rune-Scarred Demon	TriggerManager	Factory:owner/name/args	-	-
+Saffi Eriksdotter	TriggerManager	Factory:owner/name/args	-	-
+Saffi Eriksdotter	ZoneService	Factory:owner/name/args	-	-
+Saheeli, Sublime Artificer	ContinuousEffectsService	Factory:owner/name/args	-	-
+Saheeli, Sublime Artificer	ZoneService	Factory:owner/name/args	-	-
+Sai of the Shinobi	TriggerManager	Factory:owner/name/args	-	-
+Sai, Master Thopterist	TriggerManager	Factory:owner/name/args	-	-
+Sai, Master Thopterist	ZoneService	Factory:owner/name/args	-	-
+Sakura-Tribe Scout	ZoneService	Factory:owner/name/args	-	-
+Samwise Gamgee	TriggerManager	Factory:owner/name/args	-	-
+Samwise Gamgee	ZoneService	Factory:owner/name/args	-	-
+Sanctifier en-Vec	ReplacementBus	Factory:owner/name/args	BorosEnergy	-
+Sanctifier en-Vec	TriggerManager	Factory:owner/name/args	BorosEnergy	-
+Sanctifier en-Vec	ZoneService	Factory:owner/name/args	BorosEnergy	-
+Sandstorm Salvager	ContinuousEffectsService	Factory:owner/name/args	-	-
+Sandstorm Salvager	ReplacementBus	Factory:owner/name/args	-	-
+Sandstorm Salvager	TriggerManager	Factory:owner/name/args	-	-
+Sandstorm Salvager	ZoneService	Factory:owner/name/args	-	-
+Sanguine Bond	TriggerManager	Factory:owner/name/args	-	-
+Sanguine Evangelist	TriggerManager	Factory:owner/name/args	-	-
+Sanguine Evangelist	ZoneService	Factory:owner/name/args	-	-
+Sanguine Syphoner	TriggerManager	Factory:owner/name/args	-	-
+Satyr Wayfinder	TriggerManager	Factory:owner/name/args	Yawg	-
+Sazh's Chocobo	TriggerManager	Factory:owner/name/args	-	-
+Scourge of the Skyclaves	TriggerManager	Factory:owner/name/args	-	-
+Scrapwork Mutt	TriggerManager	Factory:owner/name/args	-	-
+Scrapwork Mutt	ZoneService	Factory:owner/name/args	-	-
+Screaming Nemesis	TriggerManager	Factory:owner/name/args	-	-
+Scute Swarm	TriggerManager	Factory:owner/name/args	-	-
+Scute Swarm	ZoneService	Factory:owner/name/args	-	-
+Sea Gate Oracle	TriggerManager	Factory:owner/name/args	-	-
+Sea Gate Stormcaller	Stack	Factory:owner/name/args	-	-
+Sea Gate Stormcaller	TriggerManager	Factory:owner/name/args	-	-
+Sea's Claim	ContinuousEffectsService	Factory:owner/name/args	-	handler:CardMovedEvent
+Seal Away	TriggerManager	Factory:owner/name/args	-	-
+Seasoned Pyromancer	TriggerManager	Factory:owner/name/args	BorosEnergy | BorosLandDestruction	-
+Seasoned Pyromancer	ZoneService	Factory:owner/name/args	BorosEnergy | BorosLandDestruction	-
+Sedgemoor Witch	TriggerManager	Factory:owner/name/args	-	-
+Sedgemoor Witch	ZoneService	Factory:owner/name/args	-	-
+Seekers' Squire	TriggerManager	Factory:owner/name/args	-	-
+Seer's Sundial	TriggerManager	Factory:owner/name/args	-	-
+Sengir Vampire	ReplacementBus	Factory:owner/name/args	-	handler:CardMovedEvent | handler:CombatDamageDealtEvent | handler:DamageDealtEvent | handler:TurnStartedEvent
+Sentinel of the Nameless City	TriggerManager	Factory:owner/name/args	LivingEnd	-
+Septic Rats	ContinuousEffectsService	Factory:owner/name/args	-	-
+Septic Rats	TriggerManager	Factory:owner/name/args	-	-
+Serra Ascendant	ContinuousEffectsService	Factory:owner/name/args	-	effect:LifeThresholdFlyingStaticEffect | effect:LifeThresholdPumpStaticEffect | handler:CardMovedEvent
+Servant of the Scale	ReplacementBus	Factory:owner/name/args	-	-
+Servant of the Scale	TriggerManager	Factory:owner/name/args	-	-
+Servo Schematic	TriggerManager	Factory:owner/name/args	-	-
+Servo Schematic	ZoneService	Factory:owner/name/args	-	-
+Setessan Champion	TriggerManager	Factory:owner/name/args	-	-
+Severance Priest	TriggerManager	Factory:owner/name/args	-	-
+Severance Priest	ZoneService	Factory:owner/name/args	-	-
+Shaman of Spring	TriggerManager	Factory:owner/name/args	-	-
+Shaman of the Pack	TriggerManager	Factory:owner/name/args	-	-
+Shardless Agent	TriggerManager	Factory:owner/name/args	LivingEnd | Rhinos | SultaiMidrange	-
+Sheltered by Ghosts	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffectx2
+Sheltered by Ghosts	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffectx2
+Sheoldred, Whispering One	TriggerManager	Factory:owner/name/args	-	-
+Sheoldred, Whispering One	ZoneService	Factory:owner/name/args	-	-
+Sheoldred, the Apocalypse	TriggerManager	Factory:owner/name/args	MonoBlackMidrange	-
+Shriekmaw	TriggerManager	Factory:owner/name/args	-	-
+Shrine of Burning Rage	TriggerManager	Factory:effects	-	-
+Siege-Gang Commander	TriggerManager	Factory:owner/name/args	-	-
+Siege-Gang Commander	ZoneService	Factory:owner/name/args	-	-
+Sigarda's Aid	TriggerManager	Factory:owner/name/args	-	handler:CardMovedEvent
+Silvergill Adept	TriggerManager	Factory:owner/name/args	-	-
+Simulacrum Synthesizer	ContinuousEffectsService	Factory:owner/name/args	-	-
+Simulacrum Synthesizer	TriggerManager	Factory:owner/name/args	-	-
+Simulacrum Synthesizer	ZoneService	Factory:owner/name/args	-	-
+Skateboard	ContinuousEffectsService	Factory:owner/name/args	Affinity	effect:DefinedStaticEffectx2
+Skateboard	TriggerManager	Factory:owner/name/args	Affinity	effect:DefinedStaticEffectx2
+Skullcap Snail	TriggerManager	Factory:owner/name/args	-	-
+Skullclamp	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Skullclamp	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Skyclave Apparition	TriggerManager	Factory:owner/name/args	-	-
+Skyscanner	TriggerManager	Factory:owner/name/args	-	-
+Slickshot Show-Off	ContinuousEffectsService	Factory:owner/name/args	Prowess	-
+Slickshot Show-Off	TriggerManager	Factory:owner/name/args	Prowess	-
+Sling-Gang Lieutenant	TriggerManager	Factory:owner/name/args	-	-
+Sling-Gang Lieutenant	ZoneService	Factory:owner/name/args	-	-
+Sliver Legion	ContinuousEffectsService	Factory:owner/name/args	-	effect:SliverLegionAnthemEffect
+Slogurk, the Overslime	TriggerManager	Factory:owner/name/args	-	-
+Slogurk, the Overslime	ZoneService	Factory:owner/name/args	-	-
+Smuggler's Copter	TriggerManager	Factory:owner/name/args | FrontFactory:owner/name/args	-	-
+Snapping Gnarlid	TriggerManager	Factory:owner/name/args	-	-
+Sneak Attack	TriggerManager	Factory:owner/name/args	-	-
+Sneak Attack	ZoneService	Factory:owner/name/args	-	-
+Soaring Thought-Thief	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Soaring Thought-Thief	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Solemn Simulacrum	TriggerManager	Factory:owner/name/args	-	-
+Soul Warden	TriggerManager	Factory:owner/name/args	-	-
+Soul's Attendant	TriggerManager	Factory:owner/name/args	-	-
+Soul-Guide Lantern	TriggerManager	Factory:owner/name/args	Affinity | EldraziTron	-
+Soulherder	ReplacementBus	Factory:owner/name/args	-	-
+Soulherder	TriggerManager	Factory:owner/name/args	-	-
+Soulherder	ZoneService	Factory:owner/name/args	-	-
+Sowing Mycospawn	TriggerManager	Factory:owner/name/args	EldraziRamp	-
+Sowing Mycospawn	ZoneService	Factory:owner/name/args	EldraziRamp	-
+Spark Elemental	TriggerManager	Factory:effects	-	-
+Spark Elemental	ZoneService	Factory:effects	-	-
+Spell Queller	Stack	Factory:owner/name/args	-	-
+Spell Queller	TriggerManager	Factory:owner/name/args	-	-
+Spellgorger Weird	ReplacementBus	Factory:owner/name/args	-	-
+Spellgorger Weird	TriggerManager	Factory:owner/name/args	-	-
+Spellseeker	TriggerManager	Factory:owner/name/args	-	-
+Spellstutter Sprite	Stack	Factory:owner/name/args	AzoriusBlink	-
+Spellstutter Sprite	TriggerManager	Factory:owner/name/args	AzoriusBlink	-
+Sphere of the Suns	TriggerManager	Factory:owner/name/args	-	-
+Spike Feeder	ReplacementBus	Factory:owner/name/args	-	-
+Spineseeker Centipede	ContinuousEffectsService	Factory:owner/name/args	-	effect:DeliriumPumpEffectx2 | handler:CardMovedEvent
+Spineseeker Centipede	TriggerManager	Factory:owner/name/args	-	effect:DeliriumPumpEffectx2 | handler:CardMovedEvent
+Spinewoods Paladin	TriggerManager	Factory:owner/name/args	-	-
+Spirited Companion	TriggerManager	Factory:owner/name/args	-	-
+Spiteful Prankster	ContinuousEffectsService	Factory:owner/name/args	-	effect:ConditionalFirstStrikeStaticEffect | handler:CardMovedEvent
+Spiteful Prankster	TriggerManager	Factory:owner/name/args	-	effect:ConditionalFirstStrikeStaticEffect | handler:CardMovedEvent
+Splash Lasher	TriggerManager	Factory:owner/name/args	-	-
+Splinter Twin	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Splinter Twin	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Splinter Twin	ZoneService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Splitskin Doll	TriggerManager	Factory:owner/name/args	-	-
+Spreading Seas	ContinuousEffectsService	Factory:owner/name/args	-	handler:CardMovedEvent
+Springbloom Druid	TriggerManager	Factory:owner/name/args	-	-
+Sprite Dragon	ReplacementBus	Factory:owner/name/args	-	-
+Sprite Dragon	TriggerManager	Factory:owner/name/args	-	-
+Spyglass Siren	TriggerManager	Factory:owner/name/args	-	-
+Squee, Dubious Monarch	TriggerManager	Factory:owner/name/args	-	-
+Squee, Dubious Monarch	ZoneService	Factory:owner/name/args	-	-
+Squee, Goblin Nabob	TriggerManager	Factory:owner/name/args	-	-
+Squee, Goblin Nabob	ZoneService	Factory:owner/name/args	-	-
+Sram, Senior Edificer	TriggerManager	Factory:owner/name/args	-	-
+Star Pupil	ReplacementBus	Factory:owner/name/args	-	-
+Star Pupil	TriggerManager	Factory:owner/name/args	-	-
+Stasis	TriggerManager	Factory:owner/name/args	-	handler:CardMovedEvent
+Static Prison	TriggerManager	Factory:owner/name/args	BorosEnergy	-
+Steamcore Scholar	TriggerManager	Factory:owner/name/args	-	-
+Steel Overseer	ReplacementBus	Factory:owner/name/args	-	-
+Steppe Lynx	TriggerManager	Factory:owner/name/args	-	-
+Sticky Fingers	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Sticky Fingers	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Stitcher's Supplier	TriggerManager	Factory:owner/name/args	-	-
+Stockpiling Celebrant	TriggerManager	Factory:owner/name/args	-	-
+Stockpiling Celebrant	ZoneService	Factory:owner/name/args	-	-
+Stonecoil Serpent	ReplacementBus	Factory:owner/name/args	-	-
+Stonecoil Serpent	TriggerManager	Factory:owner/name/args	-	-
+Stoneforge Mystic	TriggerManager	Factory:owner/name/args	-	-
+Stoneforge Mystic	ZoneService	Factory:owner/name/args	-	-
+Stormcatch Mentor	ContinuousEffectsService	Factory:owner/name/args	-	-
+Stormcatch Mentor	TriggerManager	Factory:owner/name/args	-	-
+Stormchaser Mage	ContinuousEffectsService	Factory:owner/name/args	-	-
+Stormchaser Mage	TriggerManager	Factory:owner/name/args	-	-
+Stormchaser's Talent	TriggerManager	Factory:owner/name/args	-	-
+Stormchaser's Talent	ZoneService	Factory:owner/name/args	-	-
+Stormscale Scion	Stack	Factory:effects	Belcher	-
+Stormsplitter	TriggerManager	Factory:owner/name/args	-	-
+Stormsplitter	ZoneService	Factory:owner/name/args	-	-
+Stormwing Entity	ContinuousEffectsService	Factory:owner/name/args	-	handler:SpellCastEvent | handler:TurnStartedEvent
+Stormwing Entity	TriggerManager	Factory:owner/name/args	-	handler:SpellCastEvent | handler:TurnStartedEvent
+Strangleroot Geist	ReplacementBus	Factory:owner/name/args	-	-
+Strangleroot Geist	TriggerManager	Factory:owner/name/args	-	-
+Stromkirk Occultist	TriggerManager	Factory:owner/name/args	-	-
+Sublime Archangel	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Sublime Archangel	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Subterranean Schooner	TriggerManager	Factory:owner/name/args	-	-
+Sulfuric Vortex	ReplacementBus	Factory:owner/name/args	-	replacement:CantGainLife
+Sulfuric Vortex	TriggerManager	Factory:owner/name/args	-	replacement:CantGainLife
+Sun Titan	TriggerManager	Factory:owner/name/args	-	-
+Sun Titan	ZoneService	Factory:owner/name/args	-	-
+Suncleanser	ReplacementBus	Factory:owner/name/args	-	-
+Suncleanser	TriggerManager	Factory:owner/name/args	-	-
+Sundering Titan	TriggerManager	Factory:owner/name/args	-	-
+Sunpearl Kirin	TriggerManager	Factory:owner/name/args	-	-
+Sunpearl Kirin	ZoneService	Factory:owner/name/args	-	-
+Superior Spider-Man	ContinuousEffectsService	Factory:owner/name/args	-	replacement:MindSwapReplacement
+Superior Spider-Man	ReplacementBus	Factory:owner/name/args	-	replacement:MindSwapReplacement
+Surrak, Elusive Hunter	TriggerManager	Factory:owner/name/args	-	-
+Svyelun of Sea and Sky	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffect | handler:CardMovedEventx2
+Svyelun of Sea and Sky	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffect | handler:CardMovedEventx2
+Sword of Body and Mind	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffectx3
+Sword of Body and Mind	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffectx3
+Sword of Body and Mind	ZoneService	Factory:owner/name/args	-	effect:DefinedStaticEffectx3
+Sword of Feast and Famine	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffectx3
+Sword of Feast and Famine	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffectx3
+Sword of Fire and Ice	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffectx3
+Sword of Fire and Ice	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffectx3
+Sword of Forge and Frontier	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffectx3
+Sword of Forge and Frontier	LandDropTracker	Factory:owner/name/args	-	effect:DefinedStaticEffectx3
+Sword of Forge and Frontier	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffectx3
+Sword of Hearth and Home	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffectx3
+Sword of Hearth and Home	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffectx3
+Sword of Light and Shadow	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffectx3
+Sword of Light and Shadow	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffectx3
+Sword of Sinew and Steel	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffectx3
+Sword of Sinew and Steel	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffectx3
+Sword of Truth and Justice	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffectx3
+Sword of Truth and Justice	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffectx3
+Sword of War and Peace	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffectx3
+Sword of War and Peace	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffectx3
+Sword of the Meek	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Sword of the Meek	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Sword of the Meek	ZoneService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Sythis, Harvest's Hand	TriggerManager	Factory:owner/name/args	-	-
+Tameshi, Reality Architect	TriggerManager	Factory:owner/name/args	AzoriusLotusBelcher	handler:TurnStartedEvent
+Tarrian's Soulcleaver	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Tarrian's Soulcleaver	ReplacementBus	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Tarrian's Soulcleaver	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Tatyova, Benthic Druid	TriggerManager	Factory:owner/name/args	-	-
+Taurean Mauler	ReplacementBus	Factory:owner/name/args	-	-
+Taurean Mauler	TriggerManager	Factory:owner/name/args	-	-
+Teferi, Hero of Dominaria	TriggerManager	Factory:owner/name/args	AzoriusControl	-
+Tenacious Underdog	TriggerManager	Factory:owner/name/args	-	-
+Tenacious Underdog	ZoneService	Factory:owner/name/args	-	-
+Tender Wildguide	TriggerManager	Factory:owner/name/args	-	-
+Tendrils of Agony	Stack	Factory:owner/name/args	-	-
+Tendrils of Agony	TriggerManager	Factory:owner/name/args	-	-
+Terrarion	ReplacementBus	Factory:owner/name/args	-	-
+Terrarion	TriggerManager	Factory:owner/name/args	-	-
+Territorial Kavu	TriggerManager	Factory:owner/name/args	DomainZoo	-
+Tersa Lightshatter	TriggerManager	Factory:owner/name/args	-	-
+Tezzeret's Touch	ContinuousEffectsService	Factory:owner/name/args	-	effect:AuraAnimateArtifactEffect | effect:DefinedStaticEffect
+Tezzeret's Touch	TriggerManager	Factory:owner/name/args	-	effect:AuraAnimateArtifactEffect | effect:DefinedStaticEffect
+Tezzeret's Touch	ZoneService	Factory:owner/name/args	-	effect:AuraAnimateArtifactEffect | effect:DefinedStaticEffect
+Tezzeret, Agent of Bolas	ContinuousEffectsService	Factory:owner/name/args	-	-
+Thalia's Lancers	TriggerManager	Factory:owner/name/args	-	-
+Thalia's Lieutenant	ReplacementBus	Factory:owner/name/args	-	-
+Thalia's Lieutenant	TriggerManager	Factory:owner/name/args	-	-
+The Goose Mother	ReplacementBus	Factory:owner/name/args	-	-
+The Goose Mother	TriggerManager	Factory:owner/name/args	-	-
+The Goose Mother	ZoneService	Factory:owner/name/args	-	-
+The Huntsman's Redemption	ContinuousEffectsService	Factory:owner/name/args	-	-
+The Huntsman's Redemption	TriggerManager	Factory:owner/name/args	-	-
+The Huntsman's Redemption	ZoneService	Factory:owner/name/args	-	-
+The Legend of Roku	TriggerManager	FrontFactory:owner/name/args	BorosEnergy	-
+The Legend of Roku	ZoneService	FrontFactory:owner/name/args	BorosEnergy	-
+The Meathook Massacre	TriggerManager	Factory:owner/name/args	-	-
+The One Ring	TriggerManager	Factory:owner/name/args	-	-
+The Ozolith	ReplacementBus	Factory:owner/name/args	-	-
+The Ozolith	TriggerManager	Factory:owner/name/args	-	-
+The Restoration of Eiganjo	TriggerManager	FrontFactory:owner/name/args	-	-
+The Restoration of Eiganjo	ZoneService	FrontFactory:owner/name/args	-	-
+The Wandering Emperor	ZoneService	Factory:owner/name/args	-	-
+Thermo-Alchemist	TriggerManager	Factory:owner/name/args	-	-
+Thieves' Guild Enforcer	TriggerManager	Factory:effects	-	-
+Third Path Iconoclast	TriggerManager	Factory:owner/name/args	-	-
+Third Path Iconoclast	ZoneService	Factory:owner/name/args	-	-
+Thopter Foundry	ZoneService	Factory:owner/name/args	-	-
+Thought-Knot Seer	TriggerManager	Factory:owner/name/args	AzoriusBlink | EldraziTron	-
+Thought-Knot Seer	ZoneService	Factory:owner/name/args	AzoriusBlink | EldraziTron	-
+Thraben Inspector	TriggerManager	Factory:owner/name/args	-	-
+Thraben Inspector	ZoneService	Factory:owner/name/args	-	-
+Thragtusk	TriggerManager	Factory:owner/name/args	-	-
+Thragtusk	ZoneService	Factory:owner/name/args	-	-
+Thundertrap Trainer	TriggerManager	Factory:owner/name/args	AzoriusLotusBelcher	-
+Tidebinder Mage	TriggerManager	Factory:owner/name/args	-	-
+Tidehollow Sculler	TriggerManager	Factory:owner/name/args	-	-
+Tinker's Tote	TriggerManager	Factory:owner/name/args	-	-
+Tinker's Tote	ZoneService	Factory:owner/name/args	-	-
+Tinybones Joins Up	TriggerManager	Factory:owner/name/args	-	-
+Tinybones, the Pickpocket	TriggerManager	Factory:owner/name/args	-	-
+Tireless Provisioner	TriggerManager	Factory:owner/name/args	-	-
+Tireless Provisioner	ZoneService	Factory:owner/name/args	-	-
+Tireless Tracker	ReplacementBus	Factory:owner/name/args	-	-
+Tireless Tracker	TriggerManager	Factory:owner/name/args	-	-
+Tireless Tracker	ZoneService	Factory:owner/name/args	-	-
+Tishana's Tidebinder	Stack	Factory:owner/name/args	-	-
+Toolcraft Exemplar	TriggerManager	Factory:owner/name/args	-	-
+Topiary Stomper	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffectx2
+Topiary Stomper	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffectx2
+Torpor Orb	TriggerManager	Factory:owner/name/args	-	handler:CardMovedEvent
+Touch the Spirit Realm	TriggerManager	Factory:owner/name/args	-	-
+Touch the Spirit Realm	ZoneService	Factory:owner/name/args	-	-
+Tourach, Dread Cantor	ReplacementBus	Factory:owner/name/args	-	-
+Tourach, Dread Cantor	TriggerManager	Factory:owner/name/args	-	-
+Trespasser's Curse	TriggerManager	Factory:owner/name/args	-	-
+Tribute Mage	TriggerManager	Factory:owner/name/args	-	-
+Trinket Mage	TriggerManager	Factory:owner/name/args	-	-
+Triskelion	ReplacementBus	Factory:owner/name/args	-	-
+Twin-Silk Spider	TriggerManager	Factory:owner/name/args	-	-
+Twin-Silk Spider	ZoneService	Factory:owner/name/args	-	-
+Ugin, Eye of the Storms	GameRandom	Factory:owner/name/args | FrontFactory:owner/name/args	EldraziRamp	-
+Ulamog's Crusher	TriggerManager	Factory:owner/name/args	-	-
+Ulamog, the Ceaseless Hunger	TriggerManager	Factory:owner/name/args | FrontFactory:owner/name/args	-	-
+Ulamog, the Ceaseless Hunger	ZoneService	Factory:owner/name/args | FrontFactory:owner/name/args	-	-
+Umezawa's Jitte	ContinuousEffectsService	Factory:owner/name/args	BorosLandDestruction	-
+Umezawa's Jitte	TriggerManager	Factory:owner/name/args	BorosLandDestruction	-
+Underworld Breach	TriggerManager	Factory:owner/name/args	-	handler:CardMovedEventx2
+Unsettled Mariner	Stack	Factory:owner/name/args	-	-
+Unsettled Mariner	TriggerManager	Factory:owner/name/args	-	-
+Up the Beanstalk	TriggerManager	Factory:owner/name/args	-	-
+Uro, Titan of Nature's Wrath	TriggerManager	Factory:owner/name/args	-	-
+Uro, Titan of Nature's Wrath	ZoneService	Factory:owner/name/args	-	-
+Urza's Bauble	TriggerManager	Factory:effects	-	-
+Urza, Lord High Artificer	ContinuousEffectsService	Factory:owner/name/args	-	-
+Urza, Lord High Artificer	TriggerManager	Factory:owner/name/args	-	-
+Urza, Lord High Artificer	ZoneService	Factory:owner/name/args	-	-
+Utopia Sprawl	TriggerManager	Factory:owner/name/args	EldraziRamp	-
+Valley Floodcaller	TriggerManager	Factory:owner/name/args	-	handler:CardMovedEvent
+Valley Mightcaller	TriggerManager	Factory:owner/name/args	-	-
+Vaultborn Tyrant	TriggerManager	Factory:owner/name/args	-	-
+Vaultborn Tyrant	ZoneService	Factory:owner/name/args	-	-
+Vendilion Clique	TriggerManager	Factory:owner/name/args	AzoriusBlink	-
+Vengeful Tracker	ReplacementBus	Factory:owner/name/args	-	-
+Vengeful Tracker	TriggerManager	Factory:owner/name/args	-	-
+Vengevine	TriggerManager	Factory:owner/name/args	-	handler:TurnStartedEvent
+Vengevine	ZoneService	Factory:owner/name/args	-	handler:TurnStartedEvent
+Venser, Shaper Savant	Stack	Factory:owner/name/args	AzoriusBlink	-
+Venser, Shaper Savant	TriggerManager	Factory:owner/name/args	AzoriusBlink	-
+Vesperlark	TriggerManager	Factory:owner/name/args	-	-
+Vesperlark	ZoneService	Factory:owner/name/args	-	-
+Veteran Explorer	TriggerManager	Factory:owner/name/args	-	-
+Vexing Bauble	Stack	Factory:effects	-	-
+Vexing Bauble	TriggerManager	Factory:effects	-	-
+Vexing Devil	TriggerManager	Factory:effects	-	-
+Vexing Devil	ZoneService	Factory:effects	-	-
+Vexing Shusher	Stack	Factory:owner/name/args	-	-
+Vibrance	TriggerManager	Factory:owner/name/args	Rhinos	-
+Vile Aggregate	TriggerManager	Factory:owner/name/args	-	-
+Vile Aggregate	ZoneService	Factory:owner/name/args	-	-
+Violent Outburst	TriggerManager	Factory:owner/name/args	LivingEnd | Rhinos	-
+Vito, Thorn of the Dusk Rose	TriggerManager	Factory:owner/name/args	-	-
+Vivien Reid	TriggerManager	Factory:owner/name/args	-	-
+Voice of Resurgence	Stack	Factory:owner/name/args	-	-
+Voice of Resurgence	TriggerManager	Factory:owner/name/args	-	-
+Voice of Resurgence	TurnManager	Factory:owner/name/args	-	-
+Voice of Resurgence	ZoneService	Factory:owner/name/args	-	-
+Voice of the Blessed	ContinuousEffectsService	Factory:owner/name/args	-	effect:VoiceOfTheBlessedFlyingVigilanceEffect | effect:VoiceOfTheBlessedIndestructibleEffect
+Voice of the Blessed	ReplacementBus	Factory:owner/name/args	-	effect:VoiceOfTheBlessedFlyingVigilanceEffect | effect:VoiceOfTheBlessedIndestructibleEffect
+Voice of the Blessed	TriggerManager	Factory:owner/name/args	-	effect:VoiceOfTheBlessedFlyingVigilanceEffect | effect:VoiceOfTheBlessedIndestructibleEffect
+Voja, Jaws of the Conclave	ReplacementBus	Factory:owner/name/args	-	-
+Voja, Jaws of the Conclave	TriggerManager	Factory:owner/name/args	-	-
+Voldaren Epicure	TriggerManager	Factory:owner/name/args	-	-
+Voldaren Epicure	ZoneService	Factory:owner/name/args	-	-
+Voltaic Brawler	TriggerManager	Factory:owner/name/args	-	-
+Voracious Greatshark	Stack	Factory:owner/name/args	-	-
+Voracious Greatshark	TriggerManager	Factory:owner/name/args	-	-
+Walking Ballista	ReplacementBus	Factory:owner/name/args	EldraziRamp | EldraziTron | Yawg	-
+Wall of Blossoms	TriggerManager	Factory:owner/name/args	-	-
+Wall of Frost	TriggerManager	Factory:owner/name/args	-	-
+Wall of Omens	TriggerManager	Factory:owner/name/args	AzoriusBlink	-
+Warden of the Inner Sky	ContinuousEffectsService	Factory:owner/name/args	-	effect:WardenOfTheInnerSkyFlyingVigilanceEffect
+Warden of the Inner Sky	ReplacementBus	Factory:owner/name/args	-	effect:WardenOfTheInnerSkyFlyingVigilanceEffect
+Warleader's Call	ContinuousEffectsService	Factory:owner/name/args	-	effect:ControllerCreatureAnthemEffect
+Warleader's Call	TriggerManager	Factory:owner/name/args	-	effect:ControllerCreatureAnthemEffect
+Warren Warleader	TriggerManager	Factory:owner/name/args	-	-
+Weapons Manufacturing	TriggerManager	Factory:owner/name/args	Affinity	-
+Weapons Manufacturing	ZoneService	Factory:owner/name/args	Affinity	-
+Wedding Announcement // Wedding Festivity	TriggerManager	Factory:effects	-	handler:CreatureAttacksEvent | handler:TurnStartedEvent
+Wedding Announcement // Wedding Festivity	ZoneService	Factory:effects	-	handler:CreatureAttacksEvent | handler:TurnStartedEvent
+Wedding Invitation	TriggerManager	Factory:effects	-	-
+Wee Dragonauts	ContinuousEffectsService	Factory:owner/name/args	-	-
+Wee Dragonauts	TriggerManager	Factory:owner/name/args	-	-
+Werewolf Pack Leader	TriggerManager	Factory:effects	-	-
+Wick, the Whorled Mind	ReplacementBus	Factory:owner/name/args	-	-
+Wick, the Whorled Mind	TriggerManager	Factory:owner/name/args	-	-
+Wick, the Whorled Mind	ZoneService	Factory:owner/name/args	-	-
+Wickerfolk Thresher	TriggerManager	Factory:owner/name/args	-	-
+Wilderness Reclamation	TriggerManager	Factory:owner/name/args	-	-
+Wildfire Wickerfolk	ContinuousEffectsService	Factory:owner/name/args	-	effect:DeliriumGrantEffectx2 | handler:CardMovedEvent
+Wildgrowth Walker	TriggerManager	Factory:owner/name/args	-	-
+Wildwood Mentor	ContinuousEffectsService	Factory:owner/name/args	-	-
+Wildwood Mentor	TriggerManager	Factory:owner/name/args	-	-
+Wistfulness	TriggerManager	Factory:owner/name/args	LivingEnd | Rhinos	-
+Witch Enchanter	TriggerManager	FrontFactory:owner/name/args	Belcher | EsperBlink	-
+Witch's Oven	ZoneService	Factory:owner/name/args	-	-
+Witchbane Orb	TriggerManager	Factory:owner/name/args	-	handler:CardMovedEvent
+Wood Elves	TriggerManager	Factory:owner/name/args	-	-
+World Breaker	TriggerManager	Factory:owner/name/args	EldraziRamp	-
+World Breaker	ZoneService	Factory:owner/name/args	EldraziRamp	-
+Worldspine Wurm	TriggerManager	Factory:owner/name/args	-	-
+Worldspine Wurm	ZoneService	Factory:owner/name/args	-	-
+Wrenn and Realmbreaker	ZoneService	Factory:owner/name/args	-	-
+Writhing Chrysalis	TriggerManager	Factory:owner/name/args	EldraziRamp	-
+Writhing Chrysalis	ZoneService	Factory:owner/name/args	EldraziRamp	-
+Wurmcoil Engine	TriggerManager	Factory:owner/name/args	EldraziTron	-
+Wurmcoil Engine	ZoneService	Factory:owner/name/args	EldraziTron	-
+Yavimaya Elder	TriggerManager	Factory:effects	-	-
+Yorion, Sky Nomad	TriggerManager	Factory:owner/name/args	-	-
+Yorion, Sky Nomad	ZoneService	Factory:owner/name/args	-	-
+Young Pyromancer	TriggerManager	Factory:owner/name/args	-	-
+Young Pyromancer	ZoneService	Factory:owner/name/args	-	-
+Young Wolf	ReplacementBus	Factory:owner/name/args	Yawg	-
+Young Wolf	TriggerManager	Factory:owner/name/args	Yawg	-
+Zulaport Cutthroat	TriggerManager	Factory:owner/name/args	-	-

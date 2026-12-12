@@ -1,16 +1,21 @@
 using System.Collections;
 using System.Reflection;
+using Majik.Bot.Decks;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
+using Majik.Core.Random;
 using Majik.Core.Rules;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 using Majik.TestSupport;
+using GameStack = Majik.Core.Stack.Stack;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -25,6 +30,79 @@ namespace Majik.Core.Tests.CardData;
 internal static class UncalledOverloadScan
 {
     internal sealed record Loss(string Factory, string Card, IReadOnlyList<string> Missing);
+    internal sealed record ServiceRow(string Key, string Service, string Route, string Decks, string Deficits);
+
+    private static readonly MethodInfo SelectBuild = typeof(DeckCardBuilder)
+        .GetMethod("SelectBuild", BindingFlags.Static | BindingFlags.NonPublic)!;
+
+    internal static IReadOnlyList<ServiceRow> ServiceInventory()
+    {
+        var repo = EmbeddedCardRepository.Shared;
+        var options = new GameOptions();
+        var factories = Factories().SelectMany(factory => factory.GetCustomAttributes<CardNameAttribute>()
+            .Select(attribute => (factory, attribute))).ToLookup(pair => pair.attribute.Name, StringComparer.Ordinal);
+        var deckNames = BotDeckCatalog.AllArchetypes.SelectMany(deck => BotDeckCatalog.Get(deck)
+                .Concat(BotDeckCatalog.GetSideboard(deck)).Select(name => (Name: repo.GetByName(name)!.Name, Deck: deck)))
+            .ToLookup(entry => entry.Name, entry => entry.Deck, StringComparer.Ordinal);
+
+        var selected = repo.Search(null, implementedOnly: false, limit: int.MaxValue)
+            .Select(card => SelectedBuild(repo.GetByName(card.Name)!, repo, options.LandsBuiltFromText))
+            .Where(build => build.Route is "Factory" or "FrontFactory")
+            .GroupBy(build => build.Key, StringComparer.Ordinal);
+
+        var inventory = new List<ServiceRow>();
+        foreach (var builds in selected.OrderBy(group => group.Key, StringComparer.Ordinal))
+        {
+            var key = builds.Key;
+            foreach (var (factory, attribute) in factories[key])
+            {
+                var overloads = Overloads(factory).ToList();
+                var suppliesEffects = overloads.Any(method => method.IsPublic && method.GetParameters() is [_, var effects]
+                    && effects.ParameterType == typeof(ContinuousEffectsService));
+                var services = ServiceKeys(key, factory, suppliesEffects).ToList();
+                if (services.Count == 0) continue;
+
+                var dispatch = suppliesEffects ? "effects" : "owner/name/args";
+                var routes = Join(builds.Select(build => $"{build.Route}:{dispatch}"));
+                var decks = Join(builds.SelectMany(build => deckNames[build.PrintedName]));
+                var deckName = builds.Select(build => build.PrintedName).Order(StringComparer.Ordinal).First();
+                var deficits = Join(Measure(attribute, overloads, deckName));
+                inventory.AddRange(services.Select(service => new ServiceRow(key, service.Service, routes, decks, deficits)));
+            }
+        }
+        return inventory.OrderBy(row => row.Key, StringComparer.Ordinal).ThenBy(row => row.Service, StringComparer.Ordinal).ToList();
+    }
+
+    private static string Join(IEnumerable<string> values) =>
+        string.Join(" | ", values.Distinct().Order(StringComparer.Ordinal)) is { Length: > 0 } joined ? joined : "-";
+
+    private static (string Key, string Route, string PrintedName) SelectedBuild(
+        CardEntity entity, ICardRepository repo, IReadOnlySet<string> landsFromText)
+    {
+        // Use the live selector so front faces and lands follow deck routing.
+        var shell = DeckCardShellBuilder.Build(entity);
+        var selection = SelectBuild.Invoke(null, [shell, entity, repo, true, true, landsFromText])!;
+        var type = selection.GetType();
+        return ((string)type.GetProperty("Name")!.GetValue(selection)!,
+            type.GetProperty("Route")!.GetValue(selection)!.ToString()!, entity.Name);
+    }
+
+    // The signature also exposes dependencies captured by a later-running ability,
+    // even when supplying a service does not change the card's registration counts.
+    internal static IEnumerable<(string Key, string Service)> ServiceKeys(string key, Type factory, bool suppliesEffects) =>
+        Overloads(factory).SelectMany(method => method.GetParameters().Skip(1))
+            .Select(parameter => parameter.ParameterType)
+            .Select(type => typeof(IEventBus).IsAssignableFrom(type) ? typeof(IEventBus) : type)
+            .Where(type => ServiceTypes.Contains(type) && (!suppliesEffects || type != typeof(ContinuousEffectsService)))
+            .Distinct()
+            .Select(service => (key, service.Name));
+
+    private static readonly HashSet<Type> ServiceTypes =
+    [
+        typeof(IEventBus), typeof(ContinuousEffectsService), typeof(ReplacementBus), typeof(TriggerManager),
+        typeof(ZoneService), typeof(GameStack), typeof(TurnManager), typeof(GameRandom),
+        typeof(LandDropTracker), typeof(GameServices),
+    ];
 
     internal static IEnumerable<Type> Factories() =>
         typeof(NamedCardFactory).Assembly.GetTypes()
@@ -60,8 +138,12 @@ internal static class UncalledOverloadScan
         // A land is built from its text unless a definition builds it (#3981);
         // LandRouteClassTests proves every printed line of such a land.
         if (BuiltFromText(name, entity)) return [];
+        return Measure(attribute, overloads, name);
+    }
 
-        var deck = Weigh(game => game.Game.CreateCard(game.Alice, name));
+    private static List<string> Measure(CardNameAttribute attribute, List<MethodInfo> overloads, string deckName)
+    {
+        var deck = Weigh(game => game.Game.CreateCard(game.Alice, deckName));
         var missing = new SortedDictionary<string, int>(StringComparer.Ordinal);
         foreach (var overload in overloads)
         {

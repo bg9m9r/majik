@@ -1,0 +1,376 @@
+# Selected key	Unavailable service	Deck route	Built-in decks	Measured deficits
+Abbot of Keral Keep	IEventBus	Factory:owner/name/args	-	-
+Abuelo, Ancestral Echo	IEventBus	Factory:owner/name/args	-	-
+Aether Spellbomb	IEventBus	Factory:effects	-	-
+Aether Vial	IEventBus	Factory:owner/name/args	AzoriusBlink	-
+Agatha's Soul Cauldron	IEventBus	Factory:effects	Yawg	-
+Anim Pakal, Thousandth Moon	IEventBus	Factory:owner/name/args	-	-
+Animate Dead	IEventBus	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Animation Module	IEventBus	Factory:owner/name/args	-	-
+Architects of Will	IEventBus	Factory:owner/name/args	-	-
+Archmage of Runes	IEventBus	Factory:owner/name/args	-	-
+Archon of Cruelty	IEventBus	Factory:owner/name/args	GrixisReanimator	-
+Armillary Sphere	IEventBus	Factory:effects	-	-
+Artist's Talent	IEventBus	Factory:owner/name/args	RubyStorm	-
+Augur of Autumn	IEventBus	Factory:effects	-	-
+Aura of Silence	IEventBus	Factory:effects	-	-
+Ball Lightning	IEventBus	Factory:effects	-	-
+Bandit's Talent	IEventBus	Factory:owner/name/args	-	-
+Banishing Light	IEventBus	Factory:owner/name/args	-	-
+Basking Broodscale	IEventBus	Factory:owner/name/args	-	-
+Bastion of Remembrance	IEventBus	Factory:owner/name/args	-	-
+Beast Whisperer	IEventBus	Factory:owner/name/args	-	-
+Beastbond Outcaster	IEventBus	Factory:owner/name/args	-	-
+Bedlam Reveler	IEventBus	Factory:owner/name/args	-	-
+Birgi, God of Storytelling	IEventBus	FrontFactory:owner/name/args	-	-
+Bitterblossom	IEventBus	Factory:owner/name/args	-	-
+Blood Artist	IEventBus	Factory:owner/name/args	-	-
+Bloodthirsty Adversary	IEventBus	Factory:effects	-	-
+Bloodtithe Harvester	IEventBus	Factory:owner/name/args	-	-
+Boggart Harbinger	IEventBus	Factory:owner/name/args	-	-
+Boggart Trawler	IEventBus	FrontFactory:owner/name/args	EsperBlink | MonoBlackMidrange	-
+Bomat Courier	IEventBus	Factory:owner/name/args	-	-
+Bonecrusher Giant	IEventBus	FrontFactory:owner/name/args	-	-
+Bonehoard Dracosaur	IEventBus	Factory:owner/name/args	-	-
+Borborygmos Enraged	IEventBus	Factory:owner/name/args	-	handler:CombatDamageDealtEvent
+Boromir, Warden of the Tower	IEventBus	Factory:owner/name/args	BorosEnergy	-
+Boros Reckoner	IEventBus	Factory:owner/name/args	-	-
+Borrowed Time	IEventBus	Factory:owner/name/args	-	-
+Bottle Gnomes	IEventBus	Factory:effects	-	-
+Bound in Gold	IEventBus	Factory:owner/name/args	-	handler:CardMovedEvent
+Brain Maggot	IEventBus	Factory:owner/name/args	-	-
+Bridge from Below	IEventBus	Factory:owner/name/args	-	-
+Cabal Therapist	IEventBus	Factory:owner/name/args	-	-
+Cackling Prowler	IEventBus	Factory:owner/name/args	-	-
+Caretaker's Talent	IEventBus	Factory:owner/name/args	-	handler:TurnStartedEvent
+Cast Out	IEventBus	Factory:owner/name/args	-	-
+Cathar Commando	IEventBus	Factory:effects	-	-
+Caustic Caterpillar	IEventBus	Factory:effects	-	-
+Censor	IEventBus	Factory:owner/name/args	-	-
+Chalice of the Void	IEventBus	Factory:owner/name/args	EldraziTron	-
+Choke	IEventBus	Factory:owner/name/args	-	handler:CardMovedEvent
+Chromatic Lantern	IEventBus	Factory:effects	-	-
+Cindervines	IEventBus	Factory:effects	-	-
+Cliffhaven Vampire	IEventBus	Factory:owner/name/args	-	-
+Cloudkin Seer	IEventBus	Factory:owner/name/args	-	-
+Codex Shredder	IEventBus	Factory:effects	-	-
+Coiling Oracle	IEventBus	Factory:owner/name/args	SultaiMidrange	-
+Conclave Tribunal	IEventBus	Factory:owner/name/args	-	-
+Conjurer's Bauble	IEventBus	Factory:effects	-	-
+Conspicuous Snoop	IEventBus	Factory:effects	-	-
+Conspiracy Theorist	IEventBus	Factory:owner/name/args	-	-
+Containment Construct	IEventBus	Factory:owner/name/args	-	-
+Conversion	IEventBus	Factory:owner/name/args	-	effect:DefinedStaticEffect | handler:CardMovedEvent
+Cori-Steel Cutter	IEventBus	Factory:owner/name/args	Prowess	effect:DefinedStaticEffectx2 | handler:TurnStartedEvent
+Counterbalance	IEventBus	Factory:owner/name/args	-	-
+Courser of Kruphix	IEventBus	Factory:owner/name/args	-	-
+Court Homunculus	IEventBus	Factory:owner/name/args	-	effect:ConditionalSelfPumpStaticEffect | handler:CardMovedEvent
+Crippling Blight	IEventBus	Factory:owner/name/args	-	effect:DefinedStaticEffect | handler:CardMovedEvent
+Cruel Celebrant	IEventBus	Factory:owner/name/args	-	-
+Cryptcaller Chariot	IEventBus	Factory:owner/name/args	-	handler:CardMovedEvent
+Curator of Mysteries	IEventBus	Factory:owner/name/args	LivingEnd	-
+Cursecatcher	IEventBus	Factory:effects	-	-
+Daring Waverider	IEventBus	Factory:owner/name/args	-	-
+Dark Confidant	IEventBus	Factory:owner/name/args	-	-
+Darksteel Forge	IEventBus	Factory:owner/name/args	-	handler:CardMovedEvent
+Darksteel Reactor	IEventBus	Factory:owner/name/args	-	-
+Deadshot Minotaur	IEventBus	Factory:owner/name/args	-	-
+Decree of Pain	IEventBus	Factory:owner/name/args	-	-
+Desert Cerodon	IEventBus	Factory:owner/name/args	-	-
+Detention Sphere	IEventBus	Factory:owner/name/args	-	-
+Disturbing Mirth	IEventBus	Factory:owner/name/args	-	-
+Dress Down	IEventBus	Factory:owner/name/args	-	-
+Dryad of the Ilysian Grove	IEventBus	Factory:owner/name/args	-	effect:DefinedStaticEffectx5 | handler:CardMovedEventx5
+Elvish Reclaimer	IEventBus	Factory:owner/name/args	-	effect:ThreeLandThresholdPumpEffect | handler:CardMovedEvent
+Elvish Visionary	IEventBus	Factory:owner/name/args	-	-
+Elvish Warmaster	IEventBus	Factory:owner/name/args	-	handler:TurnStartedEvent
+Emberheart Challenger	IEventBus	Factory:owner/name/args	-	handler:TurnStartedEvent
+Endbringer	IEventBus	Factory:owner/name/args	-	handler:CardMovedEvent
+Enduring Innocence	IEventBus	Factory:owner/name/args	-	handler:TurnStartedEvent
+Enduring Vitality	IEventBus	Factory:effects	-	-
+Engineered Explosives	IEventBus	Factory:effects	Affinity | Prowess	-
+Esika's Chariot	IEventBus	Factory:owner/name/args	-	-
+Esper Sentinel	IEventBus	Factory:owner/name/args	-	handler:TurnStartedEvent
+Eternal Witness	IEventBus	Factory:owner/name/args	-	-
+Expedition Map	IEventBus	Factory:effects	EldraziTron	-
+Experiment One	IEventBus	Factory:owner/name/args	-	-
+Experimental Synthesizer	IEventBus	Factory:owner/name/args	-	-
+Fable of the Mirror-Breaker	IEventBus	FrontFactory:owner/name/args	BorosEnergy	-
+Faerie Mastermind	IEventBus	Factory:owner/name/args	-	handler:TurnStartedEvent
+Falkenrath Noble	IEventBus	Factory:owner/name/args	-	-
+Fallen Shinobi	IEventBus	Factory:owner/name/args	-	-
+Fanatical Firebrand	IEventBus	Factory:effects	-	-
+Fblthp, the Lost	IEventBus	Factory:owner/name/args	SultaiMidrange	-
+Fear of Falling	IEventBus	Factory:owner/name/args	-	-
+Fear of Missing Out	IEventBus	Factory:owner/name/args	-	handler:TurnStartedEvent
+Felidar Savior	IEventBus	Factory:owner/name/args	-	-
+Felothar, Dawn of the Abzan	IEventBus	Factory:owner/name/args	-	-
+Fervent Champion	IEventBus	Factory:owner/name/args	-	-
+Festival of Embers	IEventBus	Factory:owner/name/args	-	replacement:FestivalOfEmbersGraveToExileReplacement
+Firebrand Archer	IEventBus	Factory:owner/name/args	-	-
+Flickerwisp	IEventBus	Factory:owner/name/args	AzoriusBlink | EsperBlink	-
+Flinthoof Boar	IEventBus	Factory:owner/name/args	-	effect:MountainSelfPumpStaticEffect | handler:CardMovedEvent
+Foundry Street Denizen	IEventBus	Factory:owner/name/args	-	-
+Frost Lynx	IEventBus	Factory:owner/name/args	-	-
+Galvanic Relay	IEventBus	Factory:owner/name/args	-	-
+Generous Ent	IEventBus	Factory:owner/name/args	LivingEnd | Neobrand	-
+Generous Stray	IEventBus	Factory:owner/name/args	-	-
+Geralf's Messenger	IEventBus	Factory:owner/name/args	-	-
+Ghitu Lavarunner	IEventBus	Factory:owner/name/args	-	effect:GhituHasteStaticEffect | effect:GhituPumpStaticEffect | handler:CardMovedEvent
+Glass Casket	IEventBus	Factory:owner/name/args	-	-
+Glen Elendra Archmage	IEventBus	Factory:effects	-	-
+Glint Hawk	IEventBus	Factory:owner/name/args	-	-
+Glint-Horn Buccaneer	IEventBus	Factory:owner/name/args	-	-
+Goblin Cratermaker	IEventBus	Factory:effects	-	-
+Goblin Dark-Dwellers	IEventBus	Factory:owner/name/args	BorosLandDestruction	-
+Goblin Engineer	IEventBus	Factory:effects	-	-
+Goblin Guide	IEventBus	Factory:owner/name/args	Burn	-
+Goblin Lackey	IEventBus	Factory:owner/name/args	-	-
+Goblin Matron	IEventBus	Factory:owner/name/args	-	-
+Goblin Recruiter	IEventBus	Factory:owner/name/args	-	-
+Goblin Ringleader	IEventBus	Factory:owner/name/args	-	-
+Goblin Tomb Raider	IEventBus	Factory:owner/name/args	-	effect:ArtifactHasteStaticEffect | effect:ArtifactSelfPumpStaticEffect | handler:CardMovedEvent
+Goblin Welder	IEventBus	Factory:owner/name/args	-	-
+Goldspan Dragon	IEventBus	Factory:owner/name/args	-	-
+Goldvein Hydra	IEventBus	Factory:owner/name/args	-	-
+Gorgon Recluse	IEventBus	Factory:owner/name/args	-	-
+Grave Scrabbler	IEventBus	Factory:effects	-	-
+Gravedigger	IEventBus	Factory:owner/name/args	-	-
+Grim Flayer	IEventBus	Factory:owner/name/args	-	effect:DeliriumPumpEffect | handler:CardMovedEvent
+Guttersnipe	IEventBus	Factory:owner/name/args	-	-
+Hand That Feeds	IEventBus	Factory:owner/name/args	-	-
+Hangarback Walker	IEventBus	Factory:owner/name/args	-	-
+Healer of the Glade	IEventBus	Factory:owner/name/args	-	-
+Hedron Archive	IEventBus	Factory:effects	-	-
+Hellspark Elemental	IEventBus	Factory:effects	-	-
+Helpful Hunter	IEventBus	Factory:owner/name/args	-	-
+Honest Rutstein	IEventBus	Factory:owner/name/args	-	-
+Horizon Spellbomb	IEventBus	Factory:effects	-	-
+Horror of the Broken Lands	IEventBus	Factory:owner/name/args	-	-
+Howling Mine	IEventBus	Factory:owner/name/args	-	-
+Hugs, Grisly Guardian	IEventBus	Factory:owner/name/args	-	-
+Igneous Pouncer	IEventBus	Factory:owner/name/args	-	-
+Imperial Recruiter	IEventBus	Factory:owner/name/args	-	-
+Implement of Combustion	IEventBus	Factory:effects	-	-
+Indatha Crystal	IEventBus	Factory:owner/name/args	-	-
+Insidious Fungus	IEventBus	Factory:effects	-	-
+Insolent Neonate	IEventBus	Factory:effects	-	-
+Inti, Seneschal of the Sun	IEventBus	Factory:owner/name/args	-	-
+Isochron Scepter	IEventBus	Factory:owner/name/args	AzoriusControl	-
+It That Betrays	IEventBus	Factory:owner/name/args	-	-
+Journey to Nowhere	IEventBus	Factory:owner/name/args	-	-
+Kaito, Bane of Nightmares	IEventBus	Factory:effects	DimirMidrange	-
+Kalitas, Traitor of Ghet	IEventBus	Factory:owner/name/args	-	-
+Kappa Cannoneer	IEventBus	Factory:owner/name/args	Affinity	-
+Kataki, War's Wage	IEventBus	Factory:effects	BorosEnergy	-
+Kessig Flamebreather	IEventBus	Factory:owner/name/args	-	-
+Ketria Crystal	IEventBus	Factory:owner/name/args	-	-
+Knight of the Ebon Legion	IEventBus	Factory:owner/name/args	-	-
+Kor Skyfisher	IEventBus	Factory:owner/name/args	-	-
+Krenko, Baron of Tin Street	IEventBus	Factory:owner/name/args	-	-
+Krosan Tusker	IEventBus	Factory:owner/name/args	-	-
+Kroxa, Titan of Death's Hunger	IEventBus	Factory:effects	-	-
+Lantern of Insight	IEventBus	Factory:effects	-	-
+Leonin Arbiter	IEventBus	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Leyline of Combustion	IEventBus	Factory:owner/name/args	-	-
+Leyline of Lightning	IEventBus	Factory:owner/name/args	-	-
+Leyline of Resonance	IEventBus	Factory:owner/name/args	-	-
+Lightning Skelemental	IEventBus	Factory:effects	-	-
+Llanowar Visionary	IEventBus	Factory:owner/name/args	-	-
+Lórien Revealed	IEventBus	Factory:owner/name/args	AzoriusControl | Rhinos	-
+Mage's Attendant	IEventBus	Factory:effects	-	-
+Magebane Lizard	IEventBus	Factory:owner/name/args	-	-
+Magmatic Channeler	IEventBus	Factory:owner/name/args	-	effect:GraveyardThresholdPumpEffect | handler:CardMovedEvent
+Magus of the Moon	IEventBus	Factory:owner/name/args	BorosLandDestruction	effect:DefinedStaticEffect | handler:CardMovedEvent
+Mana Vault	IEventBus	Factory:owner/name/args	-	handler:CardMovedEvent
+Marauding Blight-Priest	IEventBus	Factory:owner/name/args	-	-
+Marauding Mako	IEventBus	Factory:owner/name/args	-	handler:CardMovedEvent
+Massacre Wurm	IEventBus	Factory:owner/name/args	-	-
+Matter Reshaper	IEventBus	Factory:owner/name/args	EldraziTron	-
+Mausoleum Wanderer	IEventBus	Factory:effects	-	-
+Mayhem Devil	IEventBus	Factory:owner/name/args	-	-
+Merchant of Secrets	IEventBus	Factory:owner/name/args	-	-
+Merrow Reejerey	IEventBus	Factory:effects	-	-
+Meteor Golem	IEventBus	Factory:owner/name/args	-	-
+Mimeoplasm, Revered One	IEventBus	Factory:owner/name/args	-	-
+Mind Drill Assailant	IEventBus	Factory:owner/name/args	-	effect:ThresholdPumpEffect | handler:CardMovedEvent
+Mind Stone	IEventBus	Factory:effects	-	-
+Mindslaver	IEventBus	Factory:effects	-	-
+Miscalculation	IEventBus	Factory:owner/name/args	-	-
+Mischievous Mystic	IEventBus	Factory:owner/name/args	-	handler:TurnStartedEvent
+Mishra's Bauble	IEventBus	Factory:effects	Affinity | Prowess	-
+Mishra's Research Desk	IEventBus	Factory:owner/name/args	-	-
+Mogg Fanatic	IEventBus	Factory:effects	-	-
+Monastery Mentor	IEventBus	Factory:owner/name/args	-	-
+Monstrous Carabid	IEventBus	Factory:owner/name/args	-	-
+Murasa Sproutling	IEventBus	Factory:owner/name/args	-	-
+Murmuring Mystic	IEventBus	Factory:owner/name/args	-	-
+Muxus, Goblin Grandee	IEventBus	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Nadu, Winged Wisdom	IEventBus	Factory:owner/name/args	-	handler:TurnStartedEvent
+Nahiri, the Harbinger	IEventBus	Factory:owner/name/args	BorosLandDestruction	-
+Narset, Parter of Veils	IEventBus	Factory:owner/name/args	-	handler:CardMovedEvent | handler:TurnStartedEvent | replacement:NarsetDrawRestrictionReplacementx2
+Necrogen Spellbomb	IEventBus	Factory:effects	-	-
+Nettle Sentinel	IEventBus	Factory:owner/name/args	-	handler:CardMovedEvent
+Nightshade Assassin	IEventBus	Factory:owner/name/args	-	-
+Nihil Spellbomb	IEventBus	Factory:effects	-	-
+Nimble Obstructionist	IEventBus	Factory:owner/name/args	-	-
+Null Rod	IEventBus	Factory:owner/name/args	-	activation-restrictionx3 | handler:CardMovedEvent
+Oblivion Stone	IEventBus	Factory:effects	-	-
+Ocelot Pride	IEventBus	Factory:owner/name/args	BorosEnergy	handler:CombatDamageDealtEvent | handler:TurnStartedEvent
+Oliphaunt	IEventBus	Factory:owner/name/args	LivingEnd	-
+Omen of the Sea	IEventBus	Factory:effects	-	-
+Omnath, Locus of Creation	IEventBus	Factory:owner/name/args	-	handler:TurnStartedEvent
+Origin Spellbomb	IEventBus	Factory:effects	-	-
+Outcaster Greenblade	IEventBus	Factory:owner/name/args	-	effect:DesertPumpStaticEffect | handler:CardMovedEvent
+Pacifism	IEventBus	Factory:owner/name/args	-	handler:CardMovedEvent
+Painful Quandary	IEventBus	Factory:owner/name/args	-	-
+Pale Recluse	IEventBus	Factory:owner/name/args	-	-
+Patchwork Automaton	IEventBus	Factory:owner/name/args	-	-
+Pawpatch Recruit	IEventBus	Factory:owner/name/args	-	-
+Pelt Collector	IEventBus	Factory:owner/name/args	-	effect:PeltCollectorTrampleEffect
+Pernicious Deed	IEventBus	Factory:effects	-	-
+Phantasmal Bear	IEventBus	Factory:owner/name/args	-	-
+Phyrexian Arena	IEventBus	Factory:owner/name/args	-	-
+Phyrexian Obliterator	IEventBus	Factory:owner/name/args	-	-
+Pinnacle Emissary	IEventBus	Factory:owner/name/args	Affinity	-
+Pinnacle Monk	IEventBus	FrontFactory:owner/name/args	Belcher	ability:TriggeredAbility
+Plaguecrafter	IEventBus	Factory:owner/name/args	-	-
+Portable Hole	IEventBus	Factory:owner/name/args	-	-
+Power Conduit	IEventBus	Factory:owner/name/args	-	-
+Priest of Fell Rites	IEventBus	Factory:owner/name/args	-	-
+Priest of Forgotten Gods	IEventBus	Factory:effects	-	-
+Pteramander	IEventBus	Factory:owner/name/args	-	-
+Pugnacious Hammerskull	IEventBus	Factory:owner/name/args	-	-
+Puresteel Paladin	IEventBus	Factory:owner/name/args	-	-
+Pyrite Spellbomb	IEventBus	Factory:effects	-	-
+Quantum Riddler	IEventBus	Factory:owner/name/args	DimirMidrange | EsperBlink | GoryoVengeance | Rhinos	handler:CardMovedEvent | replacement:QuantumRiddlerDrawCountReplacement
+Ragavan, Nimble Pilferer	IEventBus	Factory:owner/name/args	BorosEnergy | DomainZoo	-
+Ranger-Captain of Eos	IEventBus	Factory:owner/name/args	BorosEnergy	-
+Ratchet Bomb	IEventBus	Factory:effects	EldraziTron	-
+Rattlechains	IEventBus	Factory:owner/name/args	-	handler:CardMovedEvent
+Raugrin Crystal	IEventBus	Factory:owner/name/args	-	-
+Ravenous Chupacabra	IEventBus	Factory:owner/name/args	-	-
+Razzle-Dazzler	IEventBus	Factory:owner/name/args	-	handler:TurnStartedEvent
+Reckoner Bankbuster	IEventBus	Factory:owner/name/args | FrontFactory:owner/name/args	-	-
+Recruiter of the Guard	IEventBus	Factory:owner/name/args	-	-
+Reflector Mage	IEventBus	Factory:owner/name/args	AzoriusBlink	-
+Renegade Map	IEventBus	Factory:effects	-	-
+Resplendent Angel	IEventBus	Factory:owner/name/args	-	handler:LifeChangedEvent | handler:TurnStartedEvent
+Riftwing Cloudskate	IEventBus	Factory:owner/name/args	-	-
+Robber of the Rich	IEventBus	Factory:owner/name/args	-	-
+Roiling Dragonstorm	IEventBus	Factory:owner/name/args	-	-
+Rumbling Sentry	IEventBus	Factory:owner/name/args	-	-
+Sai, Master Thopterist	IEventBus	Factory:owner/name/args	-	-
+Sandstorm Salvager	IEventBus	Factory:owner/name/args	-	-
+Sanguine Syphoner	IEventBus	Factory:owner/name/args	-	-
+Screaming Nemesis	IEventBus	Factory:owner/name/args	-	-
+Sea Gate Oracle	IEventBus	Factory:owner/name/args	-	-
+Sea's Claim	IEventBus	Factory:owner/name/args	-	handler:CardMovedEvent
+Seal of Cleansing	IEventBus	Factory:effects	-	-
+Seal of Fire	IEventBus	Factory:effects	-	-
+Seasoned Pyromancer	IEventBus	Factory:owner/name/args	BorosEnergy | BorosLandDestruction	-
+Sedgemoor Witch	IEventBus	Factory:owner/name/args	-	-
+Sengir Vampire	IEventBus	Factory:owner/name/args	-	handler:CardMovedEvent | handler:CombatDamageDealtEvent | handler:DamageDealtEvent | handler:TurnStartedEvent
+Serra Ascendant	IEventBus	Factory:owner/name/args	-	effect:LifeThresholdFlyingStaticEffect | effect:LifeThresholdPumpStaticEffect | handler:CardMovedEvent
+Shaman of Spring	IEventBus	Factory:owner/name/args	-	-
+Sheltered by Ghosts	IEventBus	Factory:owner/name/args	-	effect:DefinedStaticEffectx2
+Sheoldred, Whispering One	IEventBus	Factory:owner/name/args	-	-
+Sheoldred, the Apocalypse	IEventBus	Factory:owner/name/args	MonoBlackMidrange	-
+Shrine of Burning Rage	IEventBus	Factory:effects	-	-
+Sigarda's Aid	IEventBus	Factory:owner/name/args	-	handler:CardMovedEvent
+Silvergill Adept	IEventBus	Factory:owner/name/args	-	-
+Simulacrum Synthesizer	IEventBus	Factory:owner/name/args	-	-
+Skyclave Apparition	IEventBus	Factory:owner/name/args	-	-
+Slickshot Lockpicker	IEventBus	Factory:effects	-	-
+Slickshot Show-Off	IEventBus	Factory:owner/name/args	Prowess	-
+Smoke	IEventBus	Factory:owner/name/args	-	handler:CardMovedEvent
+Smuggler's Copter	IEventBus	Factory:owner/name/args | FrontFactory:owner/name/args	-	-
+Snapcaster Mage	IEventBus	Factory:owner/name/args	-	-
+Sojourner's Companion	IEventBus	Factory:effects	-	-
+Spark Elemental	IEventBus	Factory:effects	-	-
+Spellgorger Weird	IEventBus	Factory:owner/name/args	-	-
+Spellseeker	IEventBus	Factory:owner/name/args	-	-
+Spineseeker Centipede	IEventBus	Factory:owner/name/args	-	effect:DeliriumPumpEffectx2 | handler:CardMovedEvent
+Spirit of the Labyrinth	IEventBus	Factory:owner/name/args	-	handler:CardMovedEvent | handler:TurnStartedEvent | replacement:SpiritDrawRestrictionReplacementx2
+Spirited Companion	IEventBus	Factory:owner/name/args	-	-
+Spiteful Prankster	IEventBus	Factory:owner/name/args	-	effect:ConditionalFirstStrikeStaticEffect | handler:CardMovedEvent
+Splinter Twin	IEventBus	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Spreading Seas	IEventBus	Factory:owner/name/args	-	handler:CardMovedEvent
+Squee, Dubious Monarch	IEventBus	Factory:owner/name/args	-	-
+Sram, Senior Edificer	IEventBus	Factory:owner/name/args	-	-
+Stasis	IEventBus	Factory:owner/name/args	-	handler:CardMovedEvent
+Static Orb	IEventBus	Factory:owner/name/args	-	handler:CardMovedEvent
+Static Prison	IEventBus	Factory:owner/name/args	BorosEnergy	-
+Steamcore Scholar	IEventBus	Factory:owner/name/args	-	-
+Stonecoil Serpent	IEventBus	Factory:owner/name/args	-	-
+Stoneforge Mystic	IEventBus	Factory:owner/name/args	-	-
+Stormchaser Mage	IEventBus	Factory:owner/name/args	-	-
+Stormchaser's Talent	IEventBus	Factory:owner/name/args	-	-
+Stormsplitter	IEventBus	Factory:owner/name/args	-	-
+Stormwing Entity	IEventBus	Factory:owner/name/args	-	handler:SpellCastEvent | handler:TurnStartedEvent
+Street Wraith	IEventBus	Factory:owner/name/args	LivingEnd	-
+Striped Riverwinder	IEventBus	Factory:owner/name/args	-	-
+Stromkirk Occultist	IEventBus	Factory:owner/name/args	-	-
+Subterranean Schooner	IEventBus	Factory:owner/name/args	-	-
+Sun Titan	IEventBus	Factory:owner/name/args	-	-
+Sunbeam Spellbomb	IEventBus	Factory:effects	-	-
+Svyelun of Sea and Sky	IEventBus	Factory:owner/name/args	-	effect:DefinedStaticEffect | handler:CardMovedEventx2
+Sweltering Suns	IEventBus	Factory:owner/name/args	-	-
+Sword of Feast and Famine	IEventBus	Factory:owner/name/args	-	effect:DefinedStaticEffectx3
+Tameshi, Reality Architect	IEventBus	Factory:owner/name/args	AzoriusLotusBelcher	handler:TurnStartedEvent
+Tersa Lightshatter	IEventBus	Factory:owner/name/args	-	-
+Tezzeret's Touch	IEventBus	Factory:owner/name/args	-	effect:AuraAnimateArtifactEffect | effect:DefinedStaticEffect
+The Goose Mother	IEventBus	Factory:owner/name/args	-	-
+The Huntsman's Redemption	IEventBus	Factory:owner/name/args	-	-
+The Legend of Roku	IEventBus	FrontFactory:owner/name/args	BorosEnergy	-
+The Meathook Massacre	IEventBus	Factory:owner/name/args	-	-
+The One Ring	IEventBus	Factory:owner/name/args	-	-
+The Ozolith	IEventBus	Factory:owner/name/args	-	-
+The Restoration of Eiganjo	IEventBus	FrontFactory:owner/name/args	-	-
+The Underworld Cookbook	IEventBus	Factory:effects	-	-
+Third Path Iconoclast	IEventBus	Factory:owner/name/args	-	-
+Tidebinder Mage	IEventBus	Factory:owner/name/args	-	-
+Tidehollow Sculler	IEventBus	Factory:owner/name/args	-	-
+Tinybones Joins Up	IEventBus	Factory:owner/name/args	-	-
+Tinybones, the Pickpocket	IEventBus	Factory:owner/name/args	-	-
+Topiary Panther	IEventBus	Factory:owner/name/args	-	-
+Torpor Orb	IEventBus	Factory:owner/name/args	-	handler:CardMovedEvent
+Traveler's Amulet	IEventBus	Factory:effects	-	-
+Tribute Mage	IEventBus	Factory:owner/name/args	-	-
+Trinket Mage	IEventBus	Factory:owner/name/args	-	-
+Troll of Khazad-dûm	IEventBus	Factory:owner/name/args	GrixisReanimator	-
+Twisted Abomination	IEventBus	Factory:owner/name/args	-	-
+Ugin, Eye of the Storms	IEventBus	Factory:owner/name/args | FrontFactory:owner/name/args	EldraziRamp	-
+Underworld Breach	IEventBus	Factory:owner/name/args	-	handler:CardMovedEventx2
+Unearth	IEventBus	Factory:owner/name/args	GrixisReanimator	-
+Uro, Titan of Nature's Wrath	IEventBus	Factory:owner/name/args	-	-
+Urza's Bauble	IEventBus	Factory:effects	-	-
+Urza, Lord High Artificer	IEventBus	Factory:owner/name/args	-	-
+Valley Floodcaller	IEventBus	Factory:owner/name/args	-	handler:CardMovedEvent
+Valley Rannet	IEventBus	Factory:owner/name/args	-	-
+Vampire Hexmage	IEventBus	Factory:effects	-	-
+Vampiric Rites	IEventBus	Factory:effects	-	-
+Vengevine	IEventBus	Factory:owner/name/args	-	handler:TurnStartedEvent
+Vexing Bauble	IEventBus	Factory:effects	-	-
+Vexing Devil	IEventBus	Factory:effects	-	-
+Voice of Resurgence	IEventBus	Factory:owner/name/args	-	-
+Voice of the Blessed	IEventBus	Factory:owner/name/args	-	effect:VoiceOfTheBlessedFlyingVigilanceEffect | effect:VoiceOfTheBlessedIndestructibleEffect
+Wall of Blossoms	IEventBus	Factory:owner/name/args	-	-
+Wall of Frost	IEventBus	Factory:owner/name/args	-	-
+Wall of Omens	IEventBus	Factory:owner/name/args	AzoriusBlink	-
+Warden of the Inner Sky	IEventBus	Factory:owner/name/args	-	effect:WardenOfTheInnerSkyFlyingVigilanceEffect
+Wayfarer's Bauble	IEventBus	Factory:effects	-	-
+Wedding Announcement // Wedding Festivity	IEventBus	Factory:effects	-	handler:CreatureAttacksEvent | handler:TurnStartedEvent
+Wedding Invitation	IEventBus	Factory:effects	-	-
+Wee Dragonauts	IEventBus	Factory:owner/name/args	-	-
+Welding Jar	IEventBus	Factory:effects	Affinity	-
+Wildfire Wickerfolk	IEventBus	Factory:owner/name/args	-	effect:DeliriumGrantEffectx2 | handler:CardMovedEvent
+Winter Orb	IEventBus	Factory:owner/name/args	-	handler:CardMovedEvent
+Witchbane Orb	IEventBus	Factory:owner/name/args	-	handler:CardMovedEvent
+Witchstalker Frenzy	IEventBus	Factory:owner/name/args	-	handler:CreatureAttacksEvent | handler:TurnStartedEvent
+Wurmcoil Engine	IEventBus	Factory:owner/name/args	EldraziTron	-
+Yavimaya Elder	IEventBus	Factory:effects	-	-
+Yorion, Sky Nomad	IEventBus	Factory:owner/name/args	-	-
+Young Pyromancer	IEventBus	Factory:owner/name/args	-	-
+Zagoth Crystal	IEventBus	Factory:owner/name/args	-	-
+Zulaport Cutthroat	IEventBus	Factory:owner/name/args	-	-
