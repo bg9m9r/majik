@@ -36,6 +36,8 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     // until prompted (or when the ability deals no divided damage).
     private IReadOnlyList<Game.DamageAllocation>? _chosenDamageDivision;
 
+    internal bool RequiresAttachment { get; set; }
+
     public Guid Id { get; private set; }
 
     /// <summary>
@@ -191,6 +193,13 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// </summary>
     public bool CanActivateNow(GameContext? game)
     {
+        if (IsBoast)
+        {
+            if (Source is not Card creature || !creature.Abilities.Contains(this)) return false;
+            var turn = game?.TurnNumber ?? (creature.Controller ?? creature.Owner)?.Game?.TurnNumber;
+            if (turn is not { } current || !creature.AttackedOnTurn(current)) return false;
+        }
+
         if (_canActivateCheckCtx != null && game != null)
         {
             return _canActivateCheckCtx(game);
@@ -285,7 +294,10 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// object that has the ability (CR 400.7). The one mechanism for that
     /// rider: card code keeps no per-turn lock of its own (guard:
     /// OnceEachTurnLockGuardTests).</summary>
-    public bool OnceEachTurn { get; init; }
+    public bool OnceEachTurn { get => _onceEachTurn || IsBoast; init => _onceEachTurn = value; }
+    private readonly bool _onceEachTurn;
+
+    internal bool IsBoast => KeywordName == Keywords.BoastAbility.Keyword;
 
     /// <summary>How often a turn a <see cref="OnceEachTurn"/> ability may be
     /// activated now, where an effect changes "once" ("can boast twice during
@@ -297,7 +309,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// turn's activations of it.</summary>
     internal bool IsUsedUpOnTurn(int turn) =>
         OnceEachTurn && Source is Cards.Card card
-        && card.TimesActivatedOnTurn(UseKey, turn) >= (TimesEachTurn?.Invoke(card) ?? 1);
+        && card.TimesActivatedOnTurn(UseKey, turn) >= (IsBoast ? Keywords.BoastAbility.TimesEachTurn(card) : TimesEachTurn?.Invoke(card) ?? 1);
 
     /// <summary>CR 602.5b — an activation on turn <paramref name="turn"/>.</summary>
     internal void CountUseOnTurn(int turn)
@@ -308,7 +320,8 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     // An ability an effect grants is made again whenever the grant changes, so
     // it is told apart by where it comes from, not by its instance.
     private string UseKey =>
-        GrantedFrom is { } granted ? $"{granted.FromCardId}:{granted.Text}" : Label ?? Id.ToString();
+        GrantedFrom is { } granted ? granted.UseKey ?? $"{granted.FromCardId}:{granted.Text}"
+        : IsBoast ? Id.ToString() : Label ?? Id.ToString();
 
     /// <summary>
     /// CR 113.6 / 602.1 — the zone the ability is activated from when its text

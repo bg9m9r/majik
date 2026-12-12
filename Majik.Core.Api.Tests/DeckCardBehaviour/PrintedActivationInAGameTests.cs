@@ -90,8 +90,13 @@ public sealed class PrintedActivationBindingGuardTests(ITestOutputHelper output)
                 .Select(p => (p.Text, Frame: Grammar.Engine.ReadLine<ActivatedAbilityDef>(p.Text, row, out _)))
                 .Where(p => p.Frame is not null).ToList();
             if (expected.Count == 0 || game.Game.CreateCard(game.Alice, row.Name) is not Permanent source) continue;
-            var actual = source.Abilities.OfType<ActivatedAbility>().Where(a => a.Definition is ActivatedAbilityDef)
-                .Select(a => (a.Label!, Frame: (ActivatedAbilityDef?)a.Definition));
+            var actual = source.AbilitiesOnUpFace.Select(a => a switch
+            {
+                Majik.Core.Effects.ConditionalSelfGrant { Ability: ActivatedAbility child } grant => (grant.Text, child.Definition),
+                ActivatedAbility activation => (activation.Label, activation.Definition),
+                _ => default,
+            }).Where(pair => pair.Definition is ActivatedAbilityDef)
+                .Select(pair => (pair.Item1!, Frame: (ActivatedAbilityDef?)pair.Definition));
             actual.Should().Equal(expected, row.Name);
             checkedCards++;
             checkedLines += expected.Count;

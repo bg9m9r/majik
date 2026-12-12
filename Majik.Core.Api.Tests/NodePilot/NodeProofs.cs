@@ -18,14 +18,21 @@ public sealed class ActivatedFrameProof : TreeProof<ActivatedAbilityDef>
     public override IEnumerable<ActivatedAbilityDef> Mutations(ActivatedAbilityDef node)
     {
         // What is not paid is what is left over: a cost that is the same unpaid ({0}) is added to instead.
-        yield return new(new Seq<CostDef>([.. node.Costs, new CostDef.Mana("{1}")]), node.Targets, node.Effect, node.Timing, node.FlavorWord);
+        yield return new(new Seq<CostDef>([.. node.Costs, new CostDef.Mana("{1}")]), node.Targets, node.Effect, node.Timing, node.FlavorWord) { Boast = node.Boast, MaxSpeed = node.MaxSpeed };
         // A tap is unseen on a source that is sacrificed with it: the cost dropped is one that shows.
         var dropped = node.Costs.Where(c => c is not CostDef.TapSelf && !Equals(c, new CostDef.Mana("{0}"))).Concat(node.Costs.Where(c => c is CostDef.TapSelf)).Cast<CostDef?>().FirstOrDefault();
-        if (dropped is not null) yield return new(new Seq<CostDef>(node.Costs.Where(c => !ReferenceEquals(c, dropped))), node.Targets, node.Effect, node.Timing, node.FlavorWord);
-        yield return new(node.Costs, node.Targets.Count > 0 ? default : new Seq<TargetSpec>([TargetSpec.Target("target creature")]), node.Effect, node.Timing, node.FlavorWord);
-        foreach (var effect in MutantsOf(node.Effect).Take(1)) yield return new(node.Costs, node.Targets, effect, node.Timing, node.FlavorWord);
-        yield return new(node.Costs, node.Targets, node.Effect, TimingDef.Sorcery, node.FlavorWord);
-        yield return new(node.Costs, node.Targets, node.Effect, node.Timing, node.FlavorWord is null ? "Ability word" : null);
+        if (dropped is not null) yield return new(new Seq<CostDef>(node.Costs.Where(c => !ReferenceEquals(c, dropped))), node.Targets, node.Effect, node.Timing, node.FlavorWord) { Boast = node.Boast, MaxSpeed = node.MaxSpeed };
+        yield return new(node.Costs, node.Targets.Count > 0 ? default : new Seq<TargetSpec>([TargetSpec.Target("target creature")]), node.Effect, node.Timing, node.FlavorWord) { Boast = node.Boast, MaxSpeed = node.MaxSpeed };
+        foreach (var effect in MutantsOf(node.Effect).Take(1)) yield return new(node.Costs, node.Targets, effect, node.Timing, node.FlavorWord) { Boast = node.Boast, MaxSpeed = node.MaxSpeed };
+        yield return new(node.Costs, node.Targets, node.Effect, TimingDef.Sorcery, node.FlavorWord) { Boast = node.Boast, MaxSpeed = node.MaxSpeed };
+        if (!node.Boast && !node.MaxSpeed)
+            yield return new(node.Costs, node.Targets, node.Effect, node.Timing, node.FlavorWord is null ? "Ability word" : null);
+        if (node.Boast) yield return node with { Boast = false };
+        if (node.MaxSpeed)
+        {
+            yield return node with { MaxSpeed = false };
+            yield return node with { ActivatedFrom = Majik.Core.Zones.ZoneType.Graveyard };
+        }
     }
 }
 

@@ -30,8 +30,9 @@ internal sealed record ActivationRefusal(string Brief, string Message);
 internal static class ActivationTotal
 {
     public static TotalCost Of(
-        IReadOnlyList<ICost> costs, Player activator, ICard? source, IReadOnlyList<IReadOnlyList<object>> targets) =>
-        TotalCost.Of(costs, activator, ManaSpendContext.ForAbilityCost(source), "this ability", targets);
+        Activatable what, IReadOnlyList<ICost> costs, Player activator, IReadOnlyList<IReadOnlyList<object>> targets) =>
+        TotalCost.Of(costs, activator, ManaSpendContext.ForAbilityCost(what.Source as ICard), "this ability", targets)
+            .ReduceGeneric(what.GenericDiscount(activator));
 
     public static bool IsPayable(
         TotalCost total, IReadOnlyList<ICost> costs, PaymentContext payer, ManaAvailability mana, ICard? source) =>
@@ -45,7 +46,7 @@ internal static class ActivationTotal
         if (!ReadsTargets(proposal.Costs)) return null;
         var source = proposal.What.Source as ICard;
         return target => IsPayable(
-            Of(proposal.Costs, proposal.Activator, source, [[target]]), proposal.Costs, proposal.Payer, mana, source);
+            Of(proposal.What, proposal.Costs, proposal.Activator, [[target]]), proposal.Costs, proposal.Payer, mana, source);
     }
 
     public static IReadOnlyList<int>? TargetValues(ActivationProposal proposal, GameContext game)
@@ -106,15 +107,14 @@ internal static class ActivationTotal
     public static IEnumerable<TotalCost> Possible(Activatable what, Player activator, GameContext game,
         IReadOnlyList<ICost>? costs = null, int? x = null)
     {
-        var source = what.Source as ICard;
         costs ??= what.Costs;
         IReadOnlyList<object> legal =
             what.TargetRequests is [var first, ..] && ReadsTargets(costs)
                 ? TargetEvaluator.Candidates(first.Spec, game, new TargetChooser(activator, what.Source, X: x))
                 : [];
         return legal.Count == 0
-            ? [Of(costs, activator, source, [])]
-            : legal.Select(target => Of(costs, activator, source, [[target]]));
+            ? [Of(what, costs, activator, [])]
+            : legal.Select(target => Of(what, costs, activator, [[target]]));
     }
 }
 
@@ -282,10 +282,9 @@ internal sealed class DetermineActivationCost : IActivationStage
 
     public Task<ActivationProposal> RunAsync(ActivationProposal proposal, ActivationStageContext context, CancellationToken ct)
     {
-        var source = proposal.What.Source as ICard;
         return Task.FromResult(proposal with
         {
-            ToPay = ActivationTotal.Of(proposal.Costs, proposal.Activator, source, proposal.Targets),
+            ToPay = ActivationTotal.Of(proposal.What, proposal.Costs, proposal.Activator, proposal.Targets),
         });
     }
 

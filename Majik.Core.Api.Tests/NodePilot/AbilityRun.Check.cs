@@ -1,6 +1,8 @@
 using FluentAssertions;
 using Majik.Core.Cards;
 using Majik.Core.Definitions;
+using Majik.Core.Effects;
+using Majik.Core.Keywords;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Api.Tests.NodePilot;
@@ -58,7 +60,19 @@ public sealed partial class AbilityRun
             var ability = (Majik.Core.Abilities.ActivatedAbility)Ability;
             ability.TargetRequests.Select(request => request.Description).Should().Equal(_tree.Targets.Select(spec => spec.Description),
                 "the target choice names the printed target");
-            ability.Label.Should().Be(_occurrence is { Section.Kind: CardText.SectionKind.None } occurrence ? occurrence.Printed : _tree.FlavorWord, "the ability word is displayed to its controller (CR 207.2c–d)");
+            var label = _tree.FlavorWord;
+            if (_occurrence is { Section.Kind: CardText.SectionKind.None } occurrence)
+            {
+                label = occurrence.Printed;
+                if (_tree.MaxSpeed)
+                {
+                    var grant = Source.AbilitiesOfEveryFace.OfType<ConditionalSelfGrant>()
+                        .Should().ContainSingle(g => ReferenceEquals(g.Ability, ability)).Which;
+                    grant.Text.Should().Be(occurrence.Printed, "the static grant displays the printed paragraph (CR 702.178a)");
+                    label = occurrence.Printed[SpeedRules.MaxSpeedPrefix.Length..];
+                }
+            }
+            ability.Label.Should().Be(label, "the activation displays its own text");
             // Aliases have identical rules meaning under CR 201.5 and 700.7. Check the spelling
             // carried by the materialized ability separately from the payments and game effects below.
             var played = (ActivatedAbilityDef)ability.Definition!;

@@ -31,7 +31,6 @@ public class BoastAbilityTests
 
         ability.Costs.Should().ContainSingle().Which.Should().BeOfType<ManaCostCost>();
         ability.OnceEachTurn.Should().BeTrue();
-        berserker.Abilities.OfType<KeywordAbility>()
-            .Select(k => k.Keyword).Should().Contain("Boast");
+        ability.KeywordName.Should().Be(BoastAbility.Keyword);
     }
 }

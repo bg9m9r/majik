@@ -16,6 +16,8 @@ public class ManaAbility : IManaAbility
     private readonly Action<Player>? _additionalCostPayer;
     private readonly bool _tapsAsCost;
 
+    internal bool RequiresAttachment { get; set; }
+
     public object Source { get; }
 
     private readonly Player _controller;

@@ -17,9 +17,8 @@ public sealed class ClonedGame
 
     /// <summary>
     /// Cloned stack, or null if no live stack was provided to
-    /// <see cref="GameStateCloner.Clone"/>. Only <see cref="Majik.Core.Spells.Spell"/>
-    /// stack objects are cloned; activated/triggered abilities are not carried over
-    /// (see GameStateCloner for the escalation note).
+    /// <see cref="GameStateCloner.Clone"/>. Carries spells and the inherent rules
+    /// triggers supported by the simulation.
     /// </summary>
     public Majik.Core.Stack.Stack? Stack { get; init; }
 
@@ -33,8 +32,7 @@ public sealed class ClonedGame
     /// The copy's own <see cref="ContinuousEffectsService"/>,
     /// containing re-registered sim-cloneable effects (e.g.
     /// <see cref="Majik.Core.Effects.PtEffects.Lord"/>) that were active on the live battlefield.
-    /// Null when the original board had no live CES (no permanent had
-    /// <see cref="Majik.Core.Cards.Permanent.ActiveEffects"/> wired).
+    /// Null when no battlefield permanent had a service and the source game had no registered effects.
     /// All cloned battlefield permanents have their
     /// <see cref="Majik.Core.Cards.Permanent.ActiveEffects"/> pointed at this
     /// service so anthems / lords apply correctly in the search sandbox.

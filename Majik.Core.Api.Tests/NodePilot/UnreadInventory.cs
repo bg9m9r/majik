@@ -58,7 +58,8 @@ internal static class UnreadInventory
         if (dash >= 0)
         {
             var word = cost[..dash];
-            if (word is "Max speed" or "Boast") return ($"Activated frame cannot enforce {word}", "#5455");
+            if (word == "Max speed" && split[1].StartsWith("Creatures and Vehicles you control ", StringComparison.Ordinal))
+                return ("Subject reader refused Creatures and Vehicles you control", "#5455");
             cost = cost[(dash + 3)..];
         }
         foreach (var part in cost.Split(", "))

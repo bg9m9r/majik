@@ -58,6 +58,7 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
         {
             if (ability is TriggeredAbility trigger) trigger.CopyEffect = since;
             if (ability is ActivatedAbility activated) activated.CopyEffect = since;
+            if (ability is ConditionalSelfGrant grant) grant.GainedAt = since;
         }
         foreach (var effect in _effects) StampStaticAbility(effect);
     }
@@ -74,7 +75,11 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
     internal void Add(IAbility ability)
     {
         _abilities.Add(ability);
-        Add(AbilityEffects.Copied(target, GrantedAbility.Of(ability, "a copied ability"), false, tracking));
+        // This is itself a static ability in the copy's copiable values. Adding it also
+        // registers its separate layer-six effect, which grants its child conditionally.
+        if (ability is ConditionalSelfGrant)
+            Add(() => target.AddAbility(ability), () => target.RemoveAbility(ability));
+        else Add(AbilityEffects.Copied(target, GrantedAbility.Of(ability, "a copied ability"), false, tracking));
     }
 
     internal static DefinedEffect? Latest(ContinuousEffectsService service, Permanent permanent, bool asEntering = false) =>
@@ -123,6 +128,7 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
         // Rule 603.2: a restored trigger must see the next event, even before a characteristic read.
         foreach (var effect in _effects)
             if (DefinedEffects.GrantOf(effect) is not null) service.SyncAbilityGrant(effect);
+        service.SyncSelfAbilityGrants(target);
     }
 
     private void Withdraw(ContinuousEffectsService service)
