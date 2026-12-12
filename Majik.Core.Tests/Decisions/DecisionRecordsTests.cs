@@ -223,8 +223,8 @@ public sealed class DecisionRecordsTests : IDisposable
 
         Allows(decision, [2, 2]);
         Allows(decision, [4, 0]);
-        Refuses(decision, [1, 3], "not a legal assignment");
-        Refuses(decision, [2, 1], "not a legal assignment");
+        Refuses(decision, [1, 3], "short of lethal damage");
+        Refuses(decision, [2, 1], "total 3");
         Allows(decision, decision.Fallback);
         decision.Fallback.Should().Equal(CombatDamageAssignment.DefaultDivision(choice));
     }
