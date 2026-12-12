@@ -38,10 +38,8 @@ jobs:
   # even-numbered run to self-hosted runners; when those are offline the job is
   # never picked up and is cancelled after 24 hours, which blocks merging
   # (#3567). Reintroduce a self-hosted pool only with an availability check.
-  # Timeouts: no wall-clock limits in tests (#4176); a job limit only catches a
-  # hang, with room over the job's measured time on hosted runners
-  # (2026-11-30, run 46519605752: core-tests 6.0 min, api-tests 4.5 min,
-  # bot-server-gate 3.9 min; the whole run 6.2 min, against about 11 before).
+  # Timeouts: VSTest aborts an inactive testhost and records unfinished tests.
+  # Job limits bound total runtime, including setup, build and diagnostics.
   # NuGet packages are cached per job (each restores a different set), keyed
   # on the project files (there is no lock file, so setup-dotnet's own cache
   # does not apply).
@@ -135,6 +133,7 @@ jobs:
           SHARD_FILTER="$(python3 scripts/ci-shard.py filter Majik.Core.Tests '${{ matrix.shard }}')"
           dotnet test Majik.Core.Tests/Majik.Core.Tests.csproj --no-build --configuration Release --verbosity normal \
             --filter "(Category!=Scanner)&($SHARD_FILTER)" \
+            --blame-hang --blame-hang-timeout 210s --blame-hang-dump-type none \
             --logger "trx" --results-directory "$RUNNER_TEMP/trx"
 
       - name: Target-filter scanner
@@ -145,7 +144,24 @@ jobs:
         # Majik.Core.Tests/CardData/SpellTemplates/TemplateTargetFilterAllowList.cs
         # or on a listed one that no longer occurs. Its own step so the
         # mismatch table (detailed logger) is readable in the log.
-        run: dotnet test Majik.Core.Tests/Majik.Core.Tests.csproj --no-build --configuration Release --filter "Category=Scanner" --logger "console;verbosity=detailed"
+        run: |
+          dotnet test Majik.Core.Tests/Majik.Core.Tests.csproj --no-build --configuration Release \
+            --filter "Category=Scanner" --logger "console;verbosity=detailed" \
+            --blame-hang --blame-hang-timeout 210s --blame-hang-dump-type none \
+            --results-directory "$RUNNER_TEMP/trx"
+
+      - name: Summarize unfinished tests
+        if: failure()
+        run: python3 scripts/ci-job-summary.py blame "$RUNNER_TEMP/trx" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload blame sequences
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-blame-core-${{ matrix.shard }}
+          path: ${{ runner.temp }}/trx/**/Sequence_*.xml
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Job time and slowest classes
         if: always()
@@ -200,6 +216,7 @@ jobs:
           SHARD_FILTER="$(python3 scripts/ci-shard.py filter Majik.Core.Api.Tests '${{ matrix.shard }}')"
           dotnet test Majik.Core.Api.Tests/Majik.Core.Api.Tests.csproj --no-build --configuration Release --verbosity normal \
             --filter "(Category!=DeckCoverage)&($SHARD_FILTER)" \
+            --blame-hang --blame-hang-timeout 330s --blame-hang-dump-type none \
             --logger "trx" --results-directory "$RUNNER_TEMP/trx"
 
       - name: Built-in deck coverage
@@ -210,7 +227,24 @@ jobs:
         # The per-deck summary goes to the job summary. Fails when a card's status or an ability line's
         # verdict differs in either direction (~5 s on 4 cores). Its own step so
         # the differing rows (detailed logger) are readable in the log.
-        run: dotnet test Majik.Core.Api.Tests/Majik.Core.Api.Tests.csproj --no-build --configuration Release --filter "Category=DeckCoverage" --logger "console;verbosity=detailed"
+        run: |
+          dotnet test Majik.Core.Api.Tests/Majik.Core.Api.Tests.csproj --no-build --configuration Release \
+            --filter "Category=DeckCoverage" --logger "console;verbosity=detailed" \
+            --blame-hang --blame-hang-timeout 330s --blame-hang-dump-type none \
+            --results-directory "$RUNNER_TEMP/trx"
+
+      - name: Summarize unfinished tests
+        if: failure()
+        run: python3 scripts/ci-job-summary.py blame "$RUNNER_TEMP/trx" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload blame sequences
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-blame-api-${{ matrix.shard }}
+          path: ${{ runner.temp }}/trx/**/Sequence_*.xml
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Job time and slowest classes
         if: always()
@@ -281,11 +315,18 @@ jobs:
 
       - name: Test Majik.Server.Tests
         if: matrix.leg == 'tests'
-        run: dotnet test Majik.Server.Tests/Majik.Server.Tests.csproj --no-build --configuration Release --verbosity normal
+        run: |
+          dotnet test Majik.Server.Tests/Majik.Server.Tests.csproj --no-build --configuration Release --verbosity normal \
+            --blame-hang --blame-hang-timeout 135s --blame-hang-dump-type none \
+            --results-directory "$RUNNER_TEMP/trx"
 
       - name: Test Majik.Bot.Tests
         if: matrix.leg == 'tests'
-        run: dotnet test Majik.Bot.Tests/Majik.Bot.Tests.csproj --no-build --configuration Release --verbosity normal --filter "Category!=FullGameGate"
+        run: |
+          dotnet test Majik.Bot.Tests/Majik.Bot.Tests.csproj --no-build --configuration Release --verbosity normal \
+            --filter "Category!=FullGameGate" \
+            --blame-hang --blame-hang-timeout 135s --blame-hang-dump-type none \
+            --results-directory "$RUNNER_TEMP/trx"
 
       - name: Full-game gate
         if: matrix.leg == 'gate'
@@ -309,7 +350,24 @@ jobs:
           MAJIK_GATE_WARNINGS: ${{ runner.temp }}/gate-warnings.txt
           MAJIK_GATE_GONE: ${{ runner.temp }}/gate-gone.txt
           GITHUB_TOKEN: ${{ github.token }}
-        run: dotnet test Majik.Bot.Tests/Majik.Bot.Tests.csproj --no-build --configuration Release --filter "Category=FullGameGate" --logger "console;verbosity=detailed"
+        run: |
+          dotnet test Majik.Bot.Tests/Majik.Bot.Tests.csproj --no-build --configuration Release \
+            --filter "Category=FullGameGate" --logger "console;verbosity=detailed" \
+            --blame-hang --blame-hang-timeout 135s --blame-hang-dump-type none \
+            --results-directory "$RUNNER_TEMP/trx"
+
+      - name: Summarize unfinished tests
+        if: failure()
+        run: python3 scripts/ci-job-summary.py blame "$RUNNER_TEMP/trx" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload blame sequences
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-blame-bot-server-${{ matrix.leg }}
+          path: ${{ runner.temp }}/trx/**/Sequence_*.xml
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Job time
         if: always()

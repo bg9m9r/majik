@@ -6,11 +6,14 @@
       warning above 70% (the share a passing run should stay under).
   ci-job-summary.py classes <trx-dir> [top-n]
       the slowest test classes of the TRX files in a directory, and the totals.
+  ci-job-summary.py blame <results-dir>
+      unfinished tests from any VSTest blame sequences in the directory.
 
-Both print Markdown on stdout; the workflow appends it to $GITHUB_STEP_SUMMARY.
+Commands print Markdown on stdout; the workflow appends it to $GITHUB_STEP_SUMMARY.
 """
 import collections
 import pathlib
+import re
 import sys
 import time
 import xml.etree.ElementTree as ET
@@ -51,12 +54,37 @@ def classes(trx_dir, top):
         print(f"| {cls} | {count[cls]} | {sec:.1f} |")
 
 
+def blame(results_dir):
+    unfinished = set()
+    for sequence in pathlib.Path(results_dir).rglob("Sequence_*.xml"):
+        try:
+            root = ET.parse(sequence).getroot()
+        except (OSError, ET.ParseError, LookupError, ValueError) as error:
+            print(f"Warning: could not read {str(sequence)!r}: {str(error)!r}", file=sys.stderr)
+            continue
+
+        for test in root.iter("Test"):
+            name = test.get("Name", "").strip()
+            if test.get("Completed") == "False" and name:
+                unfinished.add(name)
+
+    if unfinished:
+        print("### Unfinished tests at testhost abort\n")
+        for name in sorted(unfinished):
+            name = " ".join(name.splitlines())
+            # A longer backtick run keeps the whole name in one Markdown code span.
+            ticks = "`" * (1 + max(map(len, re.findall(r"`+", name)), default=0))
+            print(f"- {ticks} {name} {ticks}")
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     if len(a) == 4 and a[0] == "duration":
         duration(a[1], a[2], float(a[3]))
     elif len(a) >= 2 and a[0] == "classes":
         classes(a[1], int(a[2]) if len(a) > 2 else 15)
+    elif len(a) == 2 and a[0] == "blame":
+        blame(a[1])
     else:
         print(__doc__)
         sys.exit(2)
