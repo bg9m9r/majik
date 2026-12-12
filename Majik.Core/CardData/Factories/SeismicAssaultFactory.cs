@@ -28,7 +28,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Plain Enchantment identity ({R}{R}{R}, no supertype, no subtype).
 /// - <b>Discard-a-land burn ability (CR 602.1 / CR 118.5)</b>: "Discard a land
 ///   card: This enchantment deals 2 damage to any target." Cost is a single
-///   <see cref="DiscardALandCardCost"/> (no mana — CR 118.3, a cost need not
+///   <see cref="DiscardFilteredCost"/> (no mana — CR 118.3, a cost need not
 ///   include mana); a single 1..1 "any target" <see cref="TargetRequest"/>.
 ///   On resolution the closure reads
 ///   <see cref="ActivatedAbility.ChosenTargets"/> and routes through
@@ -40,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///   number of times so long as a land card is available to discard.
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>Agent-driven discard pick</b>: <see cref="DiscardALandCardCost"/>
+/// - <b>Agent-driven discard pick</b>: <see cref="DiscardFilteredCost"/>
 ///   defaults to the first land card in hand when no <c>Target</c> is set —
 ///   the shared deferred discard-prompt queue (Faithless Looting / Liliana /
 ///   Borborygmos Enraged).
@@ -92,7 +92,7 @@ public static class SeismicAssaultFactory
         burnAbility = new ActivatedAbility(
             source: card,
             controller: owner,
-            costs: new ICost[] { new DiscardALandCardCost() },
+            costs: new ICost[] { DiscardFilteredCost.LandCard() },
             effects: new IEffect[] { burnEffect },
             targetRequests: new[]
             {

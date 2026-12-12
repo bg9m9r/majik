@@ -133,7 +133,7 @@ public class AsmoranomardicadaistinaculdacarTests
         SeatOnBattlefield(card);
 
         var ability = card.Abilities.OfType<ActivatedAbility>().Single();
-        ability.Costs.OfType<SacrificeTwoFoodsCost>()
+        ability.Costs.OfType<SacrificeFilteredCost>()
             .Should().ContainSingle("the cost is the payment-time sacrifice-two-Foods cost");
         ability.TargetRequests.Should().ContainSingle();
         ability.TargetRequests[0].MinTargets.Should().Be(1);
@@ -149,7 +149,7 @@ public class AsmoranomardicadaistinaculdacarTests
         SeatOnBattlefield(card);
 
         var ability = card.Abilities.OfType<ActivatedAbility>().Single();
-        var cost = ability.Costs.OfType<SacrificeTwoFoodsCost>().Single();
+        var cost = ability.Costs.OfType<SacrificeFilteredCost>().Single();
 
         cost.CanPay(_alice).Should().BeFalse("no Foods yet");
 
@@ -200,7 +200,7 @@ public class AsmoranomardicadaistinaculdacarTests
             .Should().BeFalse();
 
         var ability = card.Abilities.OfType<ActivatedAbility>().Single();
-        var cost = ability.Costs.OfType<SacrificeTwoFoodsCost>().Single();
+        var cost = ability.Costs.OfType<SacrificeFilteredCost>().Single();
         cost.CanPay(_alice)
             .Should().BeFalse("the activation cannot be paid with fewer than two Foods");
     }

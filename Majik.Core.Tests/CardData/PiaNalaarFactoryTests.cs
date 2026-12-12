@@ -94,7 +94,7 @@ public class PiaNalaarFactoryTests
         var card = PiaNalaarFactory.Create(_alice);
         var pump = PiaNalaarFactory.GetPumpAbility(card);
 
-        pump.Costs.OfType<SacrificeAnArtifactCost>().Should().BeEmpty(
+        pump.Costs.OfType<SacrificeFilteredCost>().Should().BeEmpty(
             "the {1}{R} pump has no sacrifice cost");
         pump.Costs.OfType<ManaCostCost>().Should().ContainSingle();
         pump.TargetRequests.Should().HaveCount(1);
@@ -110,7 +110,7 @@ public class PiaNalaarFactoryTests
 
         cantBlock.Costs.OfType<ManaCostCost>().Should().ContainSingle(
             "the {1} mana portion");
-        cantBlock.Costs.OfType<SacrificeAnArtifactCost>().Should().ContainSingle(
+        cantBlock.Costs.OfType<SacrificeFilteredCost>().Should().ContainSingle(
             "Sacrifice an artifact (CR 118.5)");
         cantBlock.TargetRequests.Should().HaveCount(1);
     }
@@ -296,7 +296,7 @@ public class PiaNalaarFactoryTests
         var alice = new Player("Alice", 20);
         var card = PiaNalaarFactory.Create(alice);
         var sac = PiaNalaarFactory.GetCantBlockAbility(card)
-            .Costs.OfType<SacrificeAnArtifactCost>().Single();
+            .Costs.OfType<SacrificeFilteredCost>().Single();
 
         sac.CanPay(alice).Should().BeFalse(
             "no artifact on the battlefield to sacrifice");
@@ -315,7 +315,7 @@ public class PiaNalaarFactoryTests
         alice.Zones.Battlefield.AddCard(fodder);
 
         var sac = PiaNalaarFactory.GetCantBlockAbility(card)
-            .Costs.OfType<SacrificeAnArtifactCost>().Single();
+            .Costs.OfType<SacrificeFilteredCost>().Single();
 
         sac.CanPay(alice).Should().BeTrue("an artifact is available to sacrifice");
     }

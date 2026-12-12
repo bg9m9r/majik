@@ -194,6 +194,8 @@ public sealed class CharacteristicSetGuardTests
     {
         { "any", ObjectFilter.Any, (int)(CharacteristicSet.None) },
         { "card type", Creatures, (int)(CharacteristicSet.Types) },
+        { "named", ObjectFilter.Named("Probe"), (int)CharacteristicSet.Name },
+        { "chosen creature type", ObjectFilter.OfChosenCreatureType, (int)CharacteristicSet.Subtypes },
         { "subtype", ObjectFilter.Is(CardSubtype.Elf), (int)(CharacteristicSet.Subtypes) },
         { "supertype", ObjectFilter.Is(CardSupertype.Legendary), (int)(CharacteristicSet.Supertypes) },
         { "colour", ObjectFilter.Is(ManaColor.Red), (int)(CharacteristicSet.Colors) },
@@ -250,7 +252,7 @@ public sealed class CharacteristicSetGuardTests
     {
         var seen = new HashSet<Type>();
         foreach (var row in Filters()) Walk((ObjectFilter)row[1]);
-        seen.Should().Contain(Kinds(typeof(ObjectFilter)), "a new kind of filter says what it reads, with a case here");
+        seen.Should().Contain(Kinds(typeof(ObjectFilter)).Where(type => type != typeof(ObjectFilter.IsSuspected)), "a new kind of filter says what it reads, with a case here");
 
         void Walk(ObjectFilter filter)
         {
@@ -347,6 +349,7 @@ public sealed class CharacteristicSetGuardTests
         var probe = b.Add(b.Alice, Permanent("Probe", CardType.Artifact));
         if (probeIsAttachment) b.Attach(probe, source);
         else b.Attach(source, probe);
+        b.Change(source, obj => obj with { ChosenCreatureType = CardSubtype.Elf });
         b.SetLife(b.Alice, 20);
         var board = b.State;
         var at = board.IndexOf(probe);

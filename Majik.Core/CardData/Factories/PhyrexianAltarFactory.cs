@@ -24,7 +24,7 @@ namespace Majik.Core.CardData.Factories;
 ///   the additional-cost payer. CR 605.1 — mana abilities don't use the
 ///   stack; the sacrifice happens as part of activation alongside the
 ///   mana production.
-/// - The single shared <see cref="SacrificeAnotherCreatureCost"/> is
+/// - The single shared <see cref="SacrificeFilteredCost"/> is
 ///   exposed as <see cref="PhyrexianAltarManaAbility.SacrificeChoice"/> on
 ///   each ability so a caller (test / bot) can pre-set
 ///   <c>SacrificeChoice.Target</c> before activation. Because Phyrexian
@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///   "choose colour at activation" surface is not yet in the engine
 ///   (same pattern as Mox Opal / City of Brass).
 /// - <b>Sacrifice target prompt</b>:
-///   <see cref="SacrificeAnotherCreatureCost.Target"/> must be set by the
+///   <see cref="SacrificeFilteredCost.Target"/> must be set by the
 ///   agent; v1 falls back to the first eligible creature (deterministic).
 /// </summary>
 [CardName("Phyrexian Altar")]
@@ -66,7 +66,7 @@ public static class PhyrexianAltarFactory
         // abilities (one sacrifice produces one mana of the chosen colour
         // — only one of the five can be activated per payment).
         // ----------------------------------------------------------------
-        var sacrificeCost = SacrificeAnotherCreatureCost.ACreature(altar);
+        var sacrificeCost = SacrificeFilteredCost.ACreature(altar);
 
         foreach (var color in new[] { "W", "U", "B", "R", "G" })
         {
@@ -83,7 +83,7 @@ public static class PhyrexianAltarFactory
 
 /// <summary>
 /// One of Phyrexian Altar's five mana abilities — pays the shared
-/// <see cref="SacrificeAnotherCreatureCost"/> as an additional cost (no
+/// <see cref="SacrificeFilteredCost"/> as an additional cost (no
 /// tap) and produces one mana of a single colour. Subclasses
 /// <see cref="ManaAbility"/> so the sacrifice cost is reachable from
 /// outside for test / bot target-setting.
@@ -92,17 +92,17 @@ public sealed class PhyrexianAltarManaAbility : ManaAbility
 {
     /// <summary>
     /// The shared sacrifice cost paid as part of activating this ability.
-    /// Set <see cref="SacrificeAnotherCreatureCost.Target"/> before
+    /// Set <see cref="SacrificeFilteredCost.Target"/> before
     /// activation to pick a specific creature; otherwise the cost falls
     /// back to its deterministic first-eligible pick.
     /// </summary>
-    public SacrificeAnotherCreatureCost SacrificeChoice { get; }
+    public SacrificeFilteredCost SacrificeChoice { get; }
 
     internal PhyrexianAltarManaAbility(
         Artifact source,
         Player controller,
         string color,
-        SacrificeAnotherCreatureCost sacrificeCost)
+        SacrificeFilteredCost sacrificeCost)
         : base(
             source: source,
             controller: controller,

@@ -68,7 +68,7 @@ public class CarrionFeederTests
     {
         var feeder = (Creature)_game.Game.CreateCard(_alice, "Carrion Feeder");
         var ability = feeder.Abilities.OfType<ActivatedAbility>().Single();
-        ability.Costs.OfType<SacrificeAnotherCreatureCost>().Should().HaveCount(1);
+        ability.Costs.OfType<SacrificeFilteredCost>().Should().HaveCount(1);
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public class CarrionFeederTests
         _game.Place(_alice, feeder);
 
         var ability = feeder.Abilities.OfType<ActivatedAbility>().Single();
-        var sac = ability.Costs.OfType<SacrificeAnotherCreatureCost>().Single();
+        var sac = ability.Costs.OfType<SacrificeFilteredCost>().Single();
         sac.CanPay(_alice).Should().BeTrue("'Sacrifice a creature' includes Carrion Feeder itself (#4066)");
     }
 
@@ -93,7 +93,7 @@ public class CarrionFeederTests
         _game.Place(_alice, fodder);
 
         var ability = feeder.Abilities.OfType<ActivatedAbility>().Single();
-        var sac = ability.Costs.OfType<SacrificeAnotherCreatureCost>().Single();
+        var sac = ability.Costs.OfType<SacrificeFilteredCost>().Single();
         sac.CanPay(_alice).Should().BeTrue();
     }
 

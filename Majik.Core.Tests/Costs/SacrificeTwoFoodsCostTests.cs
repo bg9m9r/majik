@@ -13,11 +13,11 @@ using Majik.TestSupport;
 namespace Majik.Core.Tests.Costs;
 
 /// <summary>
-/// Tests for <see cref="SacrificeTwoFoodsCost"/> (CR 117 / CR 701.16) — the
+/// Tests for <see cref="SacrificeFilteredCost"/> (CR 117 / CR 701.16) — the
 /// payment-time "Sacrifice two Foods" activation cost used by
 /// Asmoranomardicadaistinaculdacar's "Sacrifice two Foods: Target creature
 /// deals 6 damage to itself." Sibling shape to
-/// <see cref="SacrificeTwoArtifactsCost"/> narrowed to the Food subtype
+/// <see cref="SacrificeFilteredCost"/> narrowed to the Food subtype
 /// (CR 205.3 — Food is an artifact subtype).
 /// </summary>
 public class SacrificeTwoFoodsCostTests
@@ -43,16 +43,16 @@ public class SacrificeTwoFoodsCostTests
     [Fact]
     public void CanPay_FalseWithFewerThanTwoFoods()
     {
-        new SacrificeTwoFoodsCost().CanPay(_alice).Should().BeFalse("zero Foods");
+        SacrificeFilteredCost.TwoFoods().CanPay(_alice).Should().BeFalse("zero Foods");
         Food();
-        new SacrificeTwoFoodsCost().CanPay(_alice).Should().BeFalse("only one Food");
+        SacrificeFilteredCost.TwoFoods().CanPay(_alice).Should().BeFalse("only one Food");
     }
 
     [Fact]
     public void CanPay_TrueWithTwoFoods()
     {
         Food(); Food();
-        new SacrificeTwoFoodsCost().CanPay(_alice).Should().BeTrue();
+        SacrificeFilteredCost.TwoFoods().CanPay(_alice).Should().BeTrue();
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public class SacrificeTwoFoodsCostTests
     {
         Food();
         PlainArtifact("Sol Ring");
-        new SacrificeTwoFoodsCost().CanPay(_alice)
+        SacrificeFilteredCost.TwoFoods().CanPay(_alice)
             .Should().BeFalse("a non-Food artifact does not count toward the cost (CR 205.3)");
     }
 
@@ -71,7 +71,7 @@ public class SacrificeTwoFoodsCostTests
         var fB = Food("Food B");
         var sol = PlainArtifact("Sol Ring");
 
-        var cost = new SacrificeTwoFoodsCost();
+        var cost = SacrificeFilteredCost.TwoFoods();
         cost.Pay(_alice);
 
         _alice.Zones.Battlefield.GetCards().Should().Contain(sol)
@@ -86,7 +86,7 @@ public class SacrificeTwoFoodsCostTests
     public void Pay_ThrowsWhenFewerThanTwoFoods()
     {
         Food();
-        var act = () => new SacrificeTwoFoodsCost().Pay(_alice);
+        var act = () => SacrificeFilteredCost.TwoFoods().Pay(_alice);
         act.Should().Throw<System.InvalidOperationException>();
     }
 
@@ -99,7 +99,7 @@ public class SacrificeTwoFoodsCostTests
         var seen = new List<PermanentSacrificedEvent>();
         bus.Subscribe<PermanentSacrificedEvent>(seen.Add);
 
-        new SacrificeTwoFoodsCost(bus).Pay(_alice);
+        SacrificeFilteredCost.TwoFoods(bus).Pay(_alice);
 
         seen.Should().HaveCount(2, "CR 701.16a — one event per Food sacrificed");
         seen.Select(e => e.SacrificedCard).Should().BeEquivalentTo(new ICard[] { fA, fB });
@@ -111,7 +111,7 @@ public class SacrificeTwoFoodsCostTests
     {
         var fA = Food("Food A");
         var fB = Food("Food B");
-        new SacrificeTwoFoodsCost().Pay(_alice);
+        SacrificeFilteredCost.TwoFoods().Pay(_alice);
         _alice.Zones.Graveyard.GetCards().Should().Contain(fA).And.Contain(fB);
     }
 }

@@ -40,6 +40,9 @@ public static class Ratchet
         /// <summary>The files under a folder, as paths from the repository root.</summary>
         IReadOnlyList<string> Files(string folder);
 
+        /// <summary>Files containing a match for the supplied extended regular expression.</summary>
+        IReadOnlyList<string> MatchingFiles(string folder, string pattern) =>
+            Files(folder).Where(path => System.Text.RegularExpressions.Regex.IsMatch(Read(path) ?? "", pattern)).ToList();
         /// <summary>Files containing a literal, to narrow a source scan before reading the matching files.</summary>
         IReadOnlyList<string> FilesContaining(string folder, string extension, string literal) =>
             [.. Files(folder).Where(file => file.EndsWith(extension, StringComparison.Ordinal)
@@ -210,6 +213,11 @@ public static class Ratchet
         }
 
         public string? Read(string path) => Git(root, "show", $"{commit}:{path}");
+
+        public IReadOnlyList<string> MatchingFiles(string folder, string pattern) =>
+            (Git(root, "grep", "-l", "-E", "-e", pattern, commit, "--", folder) ?? string.Empty)
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(path => path[(commit.Length + 1)..]).ToList();
 
         public IReadOnlyList<string> Files(string folder) =>
             (Git(root, "ls-tree", "-r", "--name-only", commit, "--", folder) ?? string.Empty)

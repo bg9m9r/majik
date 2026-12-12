@@ -30,7 +30,7 @@ public sealed class ProliferateInAGameTests
 
     private static Guid SacrificeAbilityId(Permanent yawgmoth) =>
         yawgmoth.Abilities.OfType<ActivatedAbility>()
-            .Single(a => a.Costs.Any(c => c is SacrificeAnotherCreatureCost)).Id;
+            .Single(a => a.Costs.Any(c => c is SacrificeFilteredCost)).Id;
 
     private static Guid ProliferateAbilityId(Permanent yawgmoth) =>
         yawgmoth.Abilities.OfType<ActivatedAbility>()

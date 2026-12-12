@@ -74,8 +74,8 @@ public class BolassCitadelFactoryTests : IDisposable
     {
         var citadel = (Artifact)_game.Game.CreateCard(_alice, "Bolas's Citadel");
         var ability = citadel.Abilities.OfType<ActivatedAbility>().Should().ContainSingle().Subject;
-        ability.Costs.OfType<SacrificeNNonlandPermanentsCost>().Should()
-            .ContainSingle(c => c.Count == BolassCitadelFactory.SacrificeCount);
+        ability.Costs.OfType<SacrificeFilteredCost>().Should()
+            .ContainSingle(c => c.SacrificeCount == BolassCitadelFactory.SacrificeCount);
     }
 
     [Fact]

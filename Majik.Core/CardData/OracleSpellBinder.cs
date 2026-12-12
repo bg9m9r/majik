@@ -376,10 +376,14 @@ public static class OracleSpellBinder
     {
         if (GameZones(cards, ctx) is { } zones)
         {
-            var sacrificed = reason == ZoneMoveReason.Sacrifice;
+            if (reason == ZoneMoveReason.Sacrifice)
+            {
+                await zones.SacrificeAsync(cards, ctx).ConfigureAwait(false);
+                return;
+            }
             await zones.MoveCardsToAsync(
                 cards.Where(card => card.Zone == ZoneType.Battlefield && !SurvivesDestruction(card, reason))
-                    .Select(card => new Services.ZoneMove(card, ZoneType.Graveyard) { Sacrificed = sacrificed })
+                    .Select(card => new Services.ZoneMove(card, ZoneType.Graveyard))
                     .ToArray(), ctx).ConfigureAwait(false);
             return;
         }
@@ -458,6 +462,7 @@ public static class OracleSpellBinder
     {
         ArgumentNullException.ThrowIfNull(card);
         if (SurvivesDestruction(card, reason)) return;
+        if (reason == ZoneMoveReason.Sacrifice && !Primitives.SacrificeChoice.CanSacrifice(card.Controller ?? card.Owner, card, default)) return;
 
         var owner = card.Owner;
 

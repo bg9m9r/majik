@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
 using Majik.Core.Domain.ValueObjects;
@@ -98,8 +99,9 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// </summary>
     public ObjectRef? SourceObject { get; internal set; }
 
-    /// <summary>What this activation's cost sacrificed.</summary>
-    internal Majik.Core.Costs.SacrificeRecord? CostSacrifice { get; set; }
+    /// <summary>Objects this activation paid with before they moved.</summary>
+    internal ImmutableArray<Majik.Core.Costs.PaidObjectCost> PaidObjects { get; set; } = [];
+
 
     /// <summary>The attacking creature this activation's cost returned to its
     /// owner's hand (ninjutsu, CR 702.49c).</summary>
@@ -110,8 +112,9 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
         get
         {
             if (SourceObject is { } source) yield return source;
-            if (CostSacrifice is { } sacrificed) yield return sacrificed.Object;
             foreach (var target in _held.Objects) yield return target;
+            foreach (var part in PaidObjects)
+                foreach (var paid in part.Objects) yield return paid.Object;
         }
     }
 
@@ -532,7 +535,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
             ActivatedFromId = ActivatedFromId,
             SourceObject = SourceObject,
             SourceTransformsWhenActivated = SourceTransformsWhenActivated,
-            CostSacrifice = CostSacrifice,
+            PaidObjects = PaidObjects,
             CostReturn = CostReturn,
             GrantedFrom = GrantedFrom,
             Label = Label,
@@ -628,7 +631,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
                 SourceTransformsWhenActivated = SourceTransformsWhenActivated,
                 SourceObject = SourceObject,
                 CopyEffect = CopyEffect,
-                CostSacrifice = CostSacrifice,
+                PaidObjects = PaidObjects,
                 CostReturn = CostReturn,
             };
 

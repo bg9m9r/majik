@@ -199,7 +199,7 @@ public class MetalworkColossusTests
 
         var ability = colossus.Abilities.OfType<ActivatedAbility>().Single();
         ability.Costs.Should().ContainSingle()
-            .Which.Should().BeOfType<SacrificeTwoArtifactsCost>(
+            .Which.Should().BeOfType<SacrificeFilteredCost>(
                 "the only cost is sacrificing two artifacts");
         ability.Effects.Should().NotBeEmpty();
     }

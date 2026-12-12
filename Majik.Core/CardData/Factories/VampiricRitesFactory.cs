@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ActivatedAbility"/> (CR 602) with two costs:
 ///   <list type="bullet">
 ///     <item>A <see cref="ManaCostCost"/> for the {1}{B} mana component.</item>
-///     <item>A <see cref="SacrificeAnotherCreatureCost"/> for "Sacrifice a
+///     <item>A <see cref="SacrificeFilteredCost"/> for "Sacrifice a
 ///       creature". Vampiric Rites itself isn't a creature, so the cost's
 ///       "another" exclusion is vacuously satisfied — every creature the
 ///       controller controls is eligible (same posture as
@@ -105,7 +105,7 @@ public static class VampiricRitesFactory
 
     /// <summary>
     /// Canonical builder. <paramref name="eventBus"/> (when non-null) is
-    /// threaded into the <see cref="SacrificeAnotherCreatureCost"/> so paying
+    /// threaded into the <see cref="SacrificeFilteredCost"/> so paying
     /// it publishes a <see cref="PermanentSacrificedEvent"/> (CR 701.16a). Null
     /// preserves the legacy publish-nothing posture.
     /// </summary>
@@ -148,7 +148,7 @@ public static class VampiricRitesFactory
                 // satisfied — any creature the controller controls is eligible
                 // (CR 602.1). Bus on the cost so the live activation path
                 // publishes PermanentSacrificedEvent (CR 701.16a).
-                SacrificeAnotherCreatureCost.ACreature(card, eventBus),
+                SacrificeFilteredCost.ACreature(card, eventBus),
             },
             effects: new IEffect[] { resolveEffect });
 

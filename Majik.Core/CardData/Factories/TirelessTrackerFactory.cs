@@ -198,7 +198,7 @@ public sealed class TirelessTrackerActivatedAbility : ActivatedAbility
 ///
 /// <see cref="Target"/> may be pre-set by the agent; otherwise the cost
 /// picks the first eligible Clue deterministically (same v1 pattern as
-/// <see cref="SacrificeAnotherCreatureCost"/>).
+/// <see cref="SacrificeFilteredCost"/>).
 /// </summary>
 public sealed class SacrificeAClueCost : SacrificeFilteredCost
 {

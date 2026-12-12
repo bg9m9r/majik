@@ -36,7 +36,7 @@ public class StaleCostTargetTests
     public void SacrificeAnArtifact_PaidAgain_DoesNotReuseTheArtifactItSacrificedLastTime()
     {
         var opal = OnBattlefield(new Artifact("Mox Opal", "{0}"));
-        var cost = new SacrificeAnArtifactCost();
+        var cost = SacrificeFilteredCost.Artifact();
         cost.Target = opal;
         cost.Pay(_alice);
         Move(opal, ZoneType.Graveyard, ZoneType.Library); // Endurance
@@ -54,7 +54,7 @@ public class StaleCostTargetTests
     {
         var source = OnBattlefield(new Creature("Carrion Feeder", "{B}", 1, 1));
         var bear = OnBattlefield(new Creature("Bear", "{1}{G}", 2, 2));
-        var cost = new SacrificeAnotherCreatureCost(source);
+        var cost = SacrificeFilteredCost.AnotherCreature(source);
         cost.Target = bear;
         cost.Pay(_alice);
         Move(bear, ZoneType.Graveyard, ZoneType.Hand);
@@ -72,7 +72,8 @@ public class StaleCostTargetTests
         var opal = new Artifact("Mox Opal", "{0}");
         opal.SetOwner(_alice); opal.SetController(_alice);
         _game.Place(_alice, opal, ZoneType.Library); 
-        var cost = new SacrificeAnArtifactCost { Target = opal };
+        var cost = SacrificeFilteredCost.Artifact();
+        cost.Target = opal;
 
         var act = () => cost.Pay(_alice);
 
@@ -150,7 +151,8 @@ public class StaleCostTargetTests
         var source = OnBattlefield(new Creature("Vampire", "{B}", 1, 1));
         var gone = InZone(new Creature("Bear", "{1}{G}", 2, 2), ZoneType.Graveyard);
         var elk = OnBattlefield(new Creature("Elk", "{1}{G}", 3, 3));
-        var cost = new SacrificeAnotherCreatureOrBloodTokenCost(source) { Target = gone };
+        var cost = SacrificeFilteredCost.AnotherCreatureOrBlood(source);
+        cost.Target = gone;
 
         cost.Pay(_alice);
 

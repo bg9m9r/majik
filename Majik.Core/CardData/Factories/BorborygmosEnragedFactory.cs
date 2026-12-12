@@ -59,7 +59,7 @@ namespace Majik.Core.CardData.Factories;
 ///   mirroring <see cref="RevealAndChoose"/>.
 /// - <b>Discard-a-land burn ability (CR 602.1 / CR 118.5)</b>: "Discard a
 ///   land card: Borborygmos Enraged deals 3 damage to any target." Cost is a
-///   single <see cref="DiscardALandCardCost"/> (no mana — CR 118.3 a cost
+///   single <see cref="DiscardFilteredCost"/> (no mana — CR 118.3 a cost
 ///   need not include mana); a single 1..1 "any target"
 ///   <see cref="TargetRequest"/>. On resolution the closure reads
 ///   <see cref="ActivatedAbility.ChosenTargets"/> and routes through
@@ -72,7 +72,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Reveal event</b>: no <c>CardsRevealedEvent</c> is published — the
 ///   reveal is folded into the partition. Same gap as every reveal factory
 ///   (Satyr Wayfinder, Malevolent Rumble); no live observer cares yet.
-/// - <b>Agent-driven discard pick</b>: <see cref="DiscardALandCardCost"/>
+/// - <b>Agent-driven discard pick</b>: <see cref="DiscardFilteredCost"/>
 ///   defaults to the first land card in hand when no <c>Target</c> is set —
 ///   the shared deferred discard-prompt queue (Faithless Looting / Liliana).
 ///
@@ -194,7 +194,7 @@ public static class BorborygmosEnragedFactory
         burnAbility = new ActivatedAbility(
             source: card,
             controller: owner,
-            costs: new ICost[] { new DiscardALandCardCost() },
+            costs: new ICost[] { DiscardFilteredCost.LandCard() },
             effects: new IEffect[] { burnEffect },
             targetRequests: new[]
             {

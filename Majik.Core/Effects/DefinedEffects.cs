@@ -38,6 +38,7 @@ internal interface IDefinedEffect
 internal readonly record struct LiveScope(
     Permanent? Source, Player? You, ContinuousEffectsService? Effects, bool BeforeTypeLayer = false, PermanentState? AttachmentState = null)
 {
+    internal ICard? CostSource { get; init; }
     internal ObjectRef? TargetSource { get; init; }
 
     /// <summary>What the source is attached to: the host an effect of a source that has left was given (CR 608.2h), else what it is

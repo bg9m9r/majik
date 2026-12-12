@@ -65,7 +65,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Sacrifice-two-artifacts graveyard recursion (CR 602 / CR 701.16)</b>:
 ///   "Sacrifice two artifacts: Return this card from your graveyard to your
 ///   hand." An <see cref="ActivatedAbility"/> whose only cost is
-///   <see cref="SacrificeTwoArtifactsCost"/> and whose effect returns this
+///   <see cref="SacrificeFilteredCost"/> and whose effect returns this
 ///   card from the graveyard to its owner's hand via
 ///   <see cref="Fx.ReturnFromGraveyardToHand"/>. The effect guards on the
 ///   card being in the graveyard before acting (CR 608.2 — the ability does
@@ -76,7 +76,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Deferred (v1 gaps)
 ///
-/// - <b>Sacrifice target prompting</b>: <see cref="SacrificeTwoArtifactsCost"/>
+/// - <b>Sacrifice target prompting</b>: <see cref="SacrificeFilteredCost"/>
 ///   picks the first two eligible artifacts deterministically when the agent
 ///   hasn't set its targets — same gap documented on that cost shape (shared
 ///   with Sai, Master Thopterist).
@@ -152,7 +152,7 @@ public static class MetalworkColossusFactory
         var returnAbility = new ActivatedAbility(
             source: card,
             controller: owner,
-            costs: new ICost[] { new SacrificeTwoArtifactsCost(excludeSource: card) },
+            costs: new ICost[] { SacrificeFilteredCost.TwoArtifacts(excludeSource: card) },
             effects: new IEffect[] { returnEffect })
         {
             ActivatedFrom = ZoneType.Graveyard,

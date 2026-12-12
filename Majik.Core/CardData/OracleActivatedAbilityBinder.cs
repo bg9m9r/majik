@@ -1620,7 +1620,7 @@ public static class OracleActivatedAbilityBinder
             "your life total" => Definitions.PumpSelfX.YourLife,
             "the number of cards in your hand" => Definitions.PumpSelfX.CardsInYourHand,
             "the number of creature cards in your graveyard" => Definitions.PumpSelfX.CreatureCardsInYourGraveyard,
-            "the sacrificed creature's power" when costs.OfType<IRecordsSacrifice>().Any() =>
+            "the sacrificed creature's power" when costs.OfType<SacrificeFilteredCost>().Any() =>
                 Definitions.PumpSelfX.SacrificedCreaturesPower,
             _ => null,
         };

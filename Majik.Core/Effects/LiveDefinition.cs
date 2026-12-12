@@ -51,7 +51,11 @@ internal static class LiveDefinition
         ObjectFilter.PowerCompared f => obj is Permanent strong && strong.IsEffectivelyCreature() // a noncreature has no power (CR 208.3)
             && (f.AtLeast ? strong.GetEffectivePower() >= f.Value : strong.GetEffectivePower() <= f.Value),
         ObjectFilter.ControlledByYou => ReferenceEquals(obj.Controller, scope.You),
-        ObjectFilter.NotTheSource => !ReferenceEquals(obj, scope.Source),
+        ObjectFilter.NotTheSource => !ReferenceEquals(obj, scope.CostSource ?? scope.Source),
+        ObjectFilter.HasName f => CardNames.Has(obj, f.Name),
+        ObjectFilter.IsSuspected => throw ObjectFilter.IsSuspected.Unsupported(),
+        ObjectFilter.HasChosenCreatureType => (scope.CostSource ?? scope.Source) is { } source
+            && CreatureTypes.ChosenSubtypeFor(source) is { } type && CurrentTypes.HasSubtype(obj, type),
         ObjectFilter.And f => Matches(f.A, scope, obj) && Matches(f.B, scope, obj),
         ObjectFilter.Or f => Matches(f.A, scope, obj) || Matches(f.B, scope, obj),
         ObjectFilter.Not f => !Matches(f.A, scope, obj),

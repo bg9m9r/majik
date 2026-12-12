@@ -1,5 +1,6 @@
 using Majik.Core.CardText.Families;
 using Majik.Core.Cards.Types;
+using Majik.Core.Costs;
 using Majik.Core.Definitions;
 using Majik.Core.Layers;
 using Majik.Core.Targeting;
@@ -97,6 +98,7 @@ public sealed class SacrificeCostProof : TreeProof<CostDef.Sacrifice>
         foreach (var filter in WithoutAWord(node.Filter)) yield return new(filter, node.Count, node.Noun);
         yield return new(node.Filter, node.Count + 1, node.Noun);
         yield return new(node.Filter, node.Count, "a thing");
+        yield return new(node.Filter, node.Count, node.Noun, new ObjectCostGroup(MinimumTotalPower: int.MaxValue));
     }
 }
 
@@ -110,6 +112,7 @@ public sealed class DiscardCostProof : TreeProof<CostDef.Discard>
     {
         yield return new(node.Count + 1, node.Filter);
         yield return new(node.Count, ObjectFilter.Is(CardType.Land));
+        yield return new(node.Count, node.Filter, new ObjectCostGroup(MinimumTotalPower: int.MaxValue));
     }
 }
 

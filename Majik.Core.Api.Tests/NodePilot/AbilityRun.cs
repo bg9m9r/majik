@@ -514,7 +514,7 @@ public sealed partial class AbilityRun
 
             case CostDef.Discard:
                 return new CostPlan(cost, true, [("no card in hand", () => { }, () => { })],
-                    () => _discarded = Game.Place(You, "Mountain", ZoneType.Hand));
+                    () => _discarded = Game.Place(You, "Grizzly Bears", ZoneType.Hand));
             default:
                 throw new InvalidOperationException($"{cost.GetType().Name} is no cost the pilot proves.");
         }
@@ -831,9 +831,13 @@ public sealed partial class AbilityRun
 
     private void QueueChoices()
     {
+        var actual = _playedTree!.Costs.OfType<CostDef.Sacrifice>().ToArray();
+        var index = 0;
         foreach (var (sacrifice, matches) in _sacrificeMatches)
         {
             var allowed = matches.Select(m => (object)m.Object).ToList();
+            // Answer the cost being played, including a count changed by a mutation.
+            var count = actual.ElementAtOrDefault(index++)?.Count ?? sacrifice.Count;
             // The engine asks when there is more than one thing it may be offered; the answer is queued for it, and is checked when it is asked.
             Game.Script(You).QueueChoice(candidates =>
             {
@@ -842,7 +846,7 @@ public sealed partial class AbilityRun
                     Violations.Add($"{((Permanent)c).Name} is offered to be sacrificed, and the cost ({sacrifice.Noun}) does not name it (CR 701.21a)");
                 foreach (var c in offered.Where(c => !candidates.Contains(c)))
                     Violations.Add($"{((Permanent)c).Name} is not offered to be sacrificed, and the cost ({sacrifice.Noun}) names it (CR 701.21a) [{Describe(Universe.First(u => ReferenceEquals(u.Object, c)).Traits)}; offered {string.Join(',', candidates.Select(x => ((Permanent)x).Name))}; controller {((Permanent)c).Controller?.Name}, zone {((Permanent)c).Zone}]");
-                return [candidates.FirstOrDefault(c => allowed.Contains(c)) ?? candidates[0]];
+                return candidates.OrderByDescending(allowed.Contains).Take(count).ToList();
             });
         }
     }

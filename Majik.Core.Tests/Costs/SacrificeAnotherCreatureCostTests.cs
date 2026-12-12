@@ -10,11 +10,11 @@ using Majik.TestSupport;
 namespace Majik.Core.Tests.Costs;
 
 /// <summary>
-/// Regression tests for <see cref="SacrificeAnotherCreatureCost"/> covering
+/// Regression tests for <see cref="SacrificeFilteredCost"/> covering
 /// the animated-land sacrifice bug (issue #3505): a non-Creature permanent that
 /// is effectively a creature (e.g. a Land animated by Badgermole Cub's earthbend
 /// ability or a manland) must appear in
-/// <see cref="SacrificeAnotherCreatureCost.EligibleSacrifices"/> and be
+/// <see cref="SacrificeFilteredCost.EligibleSacrifices"/> and be
 /// payable as the sacrifice cost.
 /// </summary>
 public class SacrificeAnotherCreatureCostTests
@@ -73,7 +73,7 @@ public class SacrificeAnotherCreatureCostTests
         var yawgmoth = ACreature("Yawgmoth, Thran Physician", alice);
         var animatedLand = AnimatedLand("Animated Forest", alice);
 
-        var cost = new SacrificeAnotherCreatureCost(yawgmoth);
+        var cost = SacrificeFilteredCost.AnotherCreature(yawgmoth);
 
         cost.EligiblePermanents(alice).Should().Contain(animatedLand,
             "a land animated into a creature is an eligible sacrifice target (CR 701.16)");
@@ -86,7 +86,7 @@ public class SacrificeAnotherCreatureCostTests
         var yawgmoth = ACreature("Yawgmoth, Thran Physician", alice);
         _ = ALand("Forest", alice);
 
-        var cost = new SacrificeAnotherCreatureCost(yawgmoth);
+        var cost = SacrificeFilteredCost.AnotherCreature(yawgmoth);
 
         cost.EligiblePermanents(alice).Should().BeEmpty(
             "a plain land that is not currently a creature cannot be sacrificed");
@@ -99,7 +99,7 @@ public class SacrificeAnotherCreatureCostTests
         var yawgmoth = ACreature("Yawgmoth, Thran Physician", alice);
         var bear = ACreature("Bear", alice);
 
-        var cost = new SacrificeAnotherCreatureCost(yawgmoth);
+        var cost = SacrificeFilteredCost.AnotherCreature(yawgmoth);
 
         cost.EligiblePermanents(alice).Should().Contain((Permanent)bear);
     }
@@ -111,7 +111,7 @@ public class SacrificeAnotherCreatureCostTests
         var yawgmoth = ACreature("Yawgmoth, Thran Physician", alice);
         _ = ACreature("Bear", alice);
 
-        var cost = new SacrificeAnotherCreatureCost(yawgmoth);
+        var cost = SacrificeFilteredCost.AnotherCreature(yawgmoth);
 
         cost.EligiblePermanents(alice).Should().NotContain((Permanent)yawgmoth,
             "Yawgmoth cannot sacrifice itself");
@@ -128,7 +128,7 @@ public class SacrificeAnotherCreatureCostTests
         var yawgmoth = ACreature("Yawgmoth, Thran Physician", alice);
         _ = AnimatedLand("Animated Forest", alice);
 
-        var cost = new SacrificeAnotherCreatureCost(yawgmoth);
+        var cost = SacrificeFilteredCost.AnotherCreature(yawgmoth);
 
         cost.CanPay(alice).Should().BeTrue(
             "an animated land counts as a creature for paying sacrifice costs");
@@ -141,7 +141,7 @@ public class SacrificeAnotherCreatureCostTests
         var yawgmoth = ACreature("Yawgmoth, Thran Physician", alice);
         _ = ALand("Forest", alice);
 
-        var cost = new SacrificeAnotherCreatureCost(yawgmoth);
+        var cost = SacrificeFilteredCost.AnotherCreature(yawgmoth);
 
         cost.CanPay(alice).Should().BeFalse(
             "a plain land is not a creature; no sacrifice cost can be paid");
@@ -158,7 +158,7 @@ public class SacrificeAnotherCreatureCostTests
         var yawgmoth = ACreature("Yawgmoth, Thran Physician", alice);
         var animatedLand = AnimatedLand("Animated Forest", alice);
 
-        var cost = new SacrificeAnotherCreatureCost(yawgmoth);
+        var cost = SacrificeFilteredCost.AnotherCreature(yawgmoth);
         cost.ChoosePermanent(animatedLand);
         cost.Pay(alice);
 
@@ -174,7 +174,7 @@ public class SacrificeAnotherCreatureCostTests
         var yawgmoth = ACreature("Yawgmoth, Thran Physician", alice);
         var animatedLand = AnimatedLand("Animated Forest", alice);
 
-        var cost = new SacrificeAnotherCreatureCost(yawgmoth);
+        var cost = SacrificeFilteredCost.AnotherCreature(yawgmoth);
         // No ChooseSacrifice call — exercises the deterministic fallback path
         cost.Pay(alice);
 
