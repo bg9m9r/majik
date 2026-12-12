@@ -99,6 +99,12 @@ public sealed class RuleEffectsAsDataTests : IDisposable
             Selector.SourceMatching(ObjectFilter.SourceHasCounters(CounterType.PlusOnePlusOne, 1)));
         effects.Register(conditional);
 
+        effects.Register(RuleEffects.StaticCant(source, CombatRestriction.CannotBeBlocked,
+            Selector.SourceMatching(ObjectFilter.Monstrous)));
+        effects.HasRestriction(source, CombatRestriction.CannotBeBlocked).Should().BeFalse();
+        source.IsMonstrous = true;
+        effects.HasRestriction(source, CombatRestriction.CannotBeBlocked).Should().BeTrue();
+
         CheckGroup(bear);
         source.ChangeController(game.Bob);
         CheckGroup(wolf);
@@ -267,13 +273,71 @@ public sealed class RuleEffectsAsDataTests : IDisposable
             intent with { ToZone = ZoneType.Exile };
     }
 
-    private static Enchantment PacifismWithScopedRules(TestGame game, ZoneType zone)
+    private static Enchantment PacifismWithScopedRules(TestGame game, ZoneType zone) =>
+        game.Place(game.Alice, (Enchantment)new ScopedAuraBuild().Build(game.Alice, game.Services), zone);
+
+    private sealed class ScopedAuraBuild : IPrintedCardBuild
     {
-        var aura = PacifismFactory.Create(game.Alice);
-        var context = new CardBuildContext(game.Alice, null, game.Services);
-        context.ContinuousEffectWhileOnBattlefield(aura, CombatRestriction.CannotAttack, Selector.AttachedTo);
-        context.ContinuousEffectWhileOnBattlefield(aura, CombatRestriction.CannotBlock, Selector.AttachedTo);
-        return game.Place(game.Alice, aura, zone);
+        public ICard Build(Majik.Core.Players.Player owner, Majik.Core.Game.GameServices services)
+        {
+            var aura = PacifismFactory.Create(owner);
+            aura.PrintedBuild = this;
+            var context = new CardBuildContext(owner, null, services);
+            context.ContinuousEffectWhileOnBattlefield(aura, CombatRestriction.CannotAttack, Selector.AttachedTo);
+            context.ContinuousEffectWhileOnBattlefield(aura, CombatRestriction.CannotBlock, Selector.AttachedTo);
+            return aura;
+        }
+    }
+
+    [Fact]
+    public void CopyOwnsItsScopedRulesExactlyOnceInTheFork()
+    {
+        var aura = PacifismWithScopedRules(_game, ZoneType.Hand);
+        var bear = (Permanent)_game.Place(_game.Bob, "Grizzly Bears");
+        var other = (Permanent)_game.Place(_game.Bob, "Runeclaw Bear");
+        EnterAttached(_game, aura, bear);
+        var copy = _game.Place(_game.Alice, new Enchantment("Copy", "{2}"));
+        var live = _game.Services.Effects;
+        CopyEffects.RegisterCopy(live, copy, aura, expiresAtEndOfTurn: true);
+        copy.AttachTo(other);
+        var fork = GameStateCloner.Clone(_game.Players);
+        using (fork.Players[0].Game!.EnterScope())
+        {
+            var copied = (Permanent)fork.CardMap[copy.InstanceId];
+            var host = (Permanent)fork.CardMap[other.InstanceId];
+            copied.ActiveBattlefieldRegistrations.Should().Be(2);
+            var effects = fork.Effects!;
+            effects.HasRestriction(host, CombatRestriction.CannotBlock).Should().BeTrue();
+            effects.ExpireEndOfTurn();
+            copied.BattlefieldRegistrationCount.Should().Be(0);
+            effects.HasRestriction(host, CombatRestriction.CannotBlock).Should().BeFalse();
+            effects.HasRestriction((Permanent)fork.CardMap[bear.InstanceId], CombatRestriction.CannotBlock).Should().BeTrue();
+            effects.EffectCount.Should().Be(2);
+        }
+        copy.ActiveBattlefieldRegistrations.Should().Be(2);
+        live.HasRestriction(other, CombatRestriction.CannotBlock).Should().BeTrue();
+    }
+
+    [Fact]
+    public void RepeatedAttachmentHitsAndMissesAllocateNothing()
+    {
+        var aura = PacifismWithScopedRules(_game, ZoneType.Hand);
+        var bear = (Permanent)_game.Place(_game.Bob, "Grizzly Bears");
+        var other = (Permanent)_game.Place(_game.Bob, "Runeclaw Bear");
+        EnterAttached(_game, aura, bear);
+        var effects = _game.Services.Effects;
+        effects.HasRestriction(bear, CombatRestriction.CannotBlock).Should().BeTrue();
+        effects.HasRestriction(other, CombatRestriction.CannotBlock).Should().BeFalse();
+        var hits = 0;
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 1000; i++)
+        {
+            if (effects.HasRestriction(bear, CombatRestriction.CannotBlock)) hits++;
+            if (effects.HasRestriction(other, CombatRestriction.CannotBlock)) hits++;
+        }
+        var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        hits.Should().Be(1000);
+        bytes.Should().Be(0);
     }
 
     private static void EnterAttached(TestGame game, Permanent aura, Permanent host) =>

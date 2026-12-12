@@ -124,7 +124,7 @@ public static class GameStateCloner
         // Pass 2c: re-link reference fields (Owner, Controller, AttachedTo,
         // _attachments) through the remap tables — so every reference on a
         // cloned object points at the CLONE, never the original.
-        List<(Card Card, Cards.BattlefieldRegistrations.Entry Entry)>? staticCombatRegistrations = null;
+        List<(Card Card, Cards.BattlefieldRegistrations.Entry Entry)>? registrations = null;
         foreach (var (instanceId, clonedCard) in cardMap)
         {
             var src = originalById[instanceId];
@@ -136,10 +136,10 @@ public static class GameStateCloner
             for (var i = 0; i < entries.Count; i++)
             {
                 var entry = entries[i];
-                if (!entry.CarriesStaticCombatRule || entry.FromCopy is not null) continue;
+                if (!entry.RebindAfterEffects || entry.FromCopy is not null) continue;
                 // The library card's deferred binding owns its inactive registrations.
                 if (card.Zone == ZoneType.Library) card.ImportBattlefieldRegistration(entry);
-                else (staticCombatRegistrations ??= []).Add((card, entry));
+                else (registrations ??= []).Add((card, entry));
             }
         }
 
@@ -324,8 +324,8 @@ public static class GameStateCloner
 
         // The undo must reach the exact effect rebound in Pass 5. Installing
         // the entry normally would create a second effect.
-        if (staticCombatRegistrations is not null)
-            foreach (var (card, entry) in staticCombatRegistrations)
+        if (registrations is not null)
+            foreach (var (card, entry) in registrations)
                 card.ImportBattlefieldRegistration((Cards.BattlefieldRegistrations.Entry)rebinder.Rebind(entry)!);
 
         return new ClonedGame

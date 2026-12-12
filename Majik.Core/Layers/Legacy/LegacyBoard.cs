@@ -435,6 +435,7 @@ internal static class LegacyBoard
                 AttachedTo = onBattlefield && Entry is null ? permanent!.AttachedTo?.Ref : null,
                 ChosenCreatureType = CreatureTypes.ChosenSubtypeFor(Card),
                 Tapped = Entry?.EntersTapped ?? (onBattlefield && permanent!.IsTapped),
+                Monstrous = onBattlefield && Entry is null && permanent!.IsMonstrous,
                 IsToken = permanent is { IsToken: true },
                 Attacking = attacking,
                 Blocking = blocking,

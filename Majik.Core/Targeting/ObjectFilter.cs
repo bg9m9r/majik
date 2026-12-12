@@ -73,6 +73,9 @@ public abstract record ObjectFilter
     /// <summary>"Tapped".</summary>
     public static ObjectFilter Tapped { get; } = new IsTappedNow();
 
+    /// <summary>"Monstrous" (CR 701.37b).</summary>
+    public static ObjectFilter Monstrous { get; } = new IsMonstrous();
+
     /// <summary>"Attacking" (CR 508.1k).</summary>
     public static ObjectFilter Attacking { get; } = new IsAttackingNow();
 
@@ -242,6 +245,12 @@ public abstract record ObjectFilter
     internal sealed record IsAToken : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => obj.IsToken;
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+    }
+
+    internal sealed record IsMonstrous : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => obj.Monstrous;
         internal override CharacteristicSet Reads => CharacteristicSet.None;
     }
 

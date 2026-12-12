@@ -876,12 +876,12 @@ public partial class Card : ICard
     /// <c>CardBuildContext.WhileOnBattlefield</c>.
     /// </summary>
     internal void AddBattlefieldRegistration(Func<Action> register, bool restrictsCasting = false, int? faceOrdinal = null,
-        bool carriesStaticCombatRule = false)
+        bool rebindAfterEffects = false)
     {
         ArgumentNullException.ThrowIfNull(register);
         InstallBattlefieldRegistration(new BattlefieldRegistrations.Entry(register, restrictsCasting, faceOrdinal)
         {
-            CarriesStaticCombatRule = carriesStaticCombatRule,
+            RebindAfterEffects = rebindAfterEffects,
         });
     }
 

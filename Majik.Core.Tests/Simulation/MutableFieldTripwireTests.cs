@@ -36,7 +36,7 @@ public sealed class MutableFieldTripwireTests
             "_abilities",                           // COPIED (AddRange — shared ability refs, definition)
             "_nextTriggerSlot",                     // COPIED by Card(Card) so each simulation continues its own trigger creation sequence
             "_object",                              // COPIED (ObjectState.CopyFor, #4575; ObjectStateClassificationTests.ASimulationCopy_*; players re-linked in Card.RelinkReferences)
-            "_battlefieldRegistrations",            // COPIED IN PART + REBOUND: casting restrictions (#4441) and intrinsic selector-based combat restrictions (#5604). Combat rules bind their undo after the effect service restores the active effect.
+            "_battlefieldRegistrations",            // COPIED IN PART + REBOUND: casting restrictions (#4441) and intrinsic combat permissions (#5605) and restrictions (#5604). Combat rules bind their undo after the effect service restores the active effect.
             "ZoneChanged",                          // NOT COPIED: live-game listeners (the trigger binding of a context-built card); a sim clone has none
             "_abilitiesView",                       // DERIVED-CACHE: lazy AsReadOnly wrapper over _abilities; not copied — clone re-creates lazily over its OWN list
             "_cardTypesView",                       // DERIVED-CACHE: lazy AsReadOnly wrapper over _cardTypes; not copied — clone re-creates lazily

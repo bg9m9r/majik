@@ -146,7 +146,8 @@ public partial class Card
         {
             if (_pendingBehaviour is not null) MaterializeBehaviour();
             if (HiddenFaceAbilities is not null || _sectionAbilities is not null
-                || (_selfGrants is { Count: > 0 } && this is Permanent { ActiveEffects.HasRegisteredCopyEffect: true })
+                || (this is Permanent { ActiveEffects.HasRegisteredCopyEffect: true }
+                    && (_selfGrants is { Count: > 0 } || _abilities.Any(a => a is FrameBuildContext.StaticAbility)))
                 || _abilities.Any(a => CopiedFlipFace(a) is not null || a is Abilities.TriggeredAbility { RoomDoorOrdinal: not null }))
                 return _abilities.Where(IsOnShownFace).ToList().AsReadOnly();
             return _abilitiesView ??= _abilities.AsReadOnly();
@@ -191,7 +192,8 @@ public partial class Card
     private bool IsOnShownFace(IAbility ability)
     {
         if (!IsInAnOpenSection(ability)) return false;
-        if (ability is Effects.ConditionalSelfGrant && this is Permanent { ActiveEffects: { } effects } permanent
+        if (ability is Effects.ConditionalSelfGrant or FrameBuildContext.StaticAbility
+            && this is Permanent { ActiveEffects: { } effects } permanent
             && Effects.CopyGifts.Latest(effects, permanent)?.Copy is { } copy && !copy.Abilities.Contains(ability))
             return false;
         if (CopiedFlipFace(ability) is { } half)

@@ -90,7 +90,7 @@ public sealed record CardBuildContext(Player Owner, CardEntity? Entity, GameServ
         RuleEffects.ValidateStaticSelector(which);
         _ = RuleEffects.ChangeFor(restriction);
         card.AddBattlefieldRegistration(BattlefieldRegistrations.Effect(card, Services.Effects, restriction, which),
-            carriesStaticCombatRule: true);
+            rebindAfterEffects: true);
     }
 
     /// <summary><see cref="WhileOnBattlefield(Majik.Core.Cards.ICard, Func{Action})"/>
