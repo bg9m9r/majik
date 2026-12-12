@@ -1,9 +1,11 @@
+using System.Text.Json.Serialization;
 using Majik.Core.Api.Commands;
+using Majik.Core.Game;
 
 namespace Majik.Core.Api;
 
 /// <summary>
-/// Append-only log of every command submitted to a <see cref="GameFacade"/>.
+/// Append-only host input log of a <see cref="GameFacade"/>.
 /// Paired with the seeded <see cref="Majik.Core.Random.GameRandom"/> and the
 /// initial game options, this log is sufficient to deterministically replay
 /// a game (Phase 29 first cut).
@@ -34,7 +36,10 @@ public sealed class ActionLog
                 { TriggerEntries = triggerEntries });
     }
 
-    public sealed record LoggedAction(DateTime At, GameCommand Command, IReadOnlyList<ReplayOperand>? Operands = null,
+    internal void AppendDeparture(DepartureInput input) => Append(new LoggedDeparture(input));
+
+    public sealed record LoggedAction(DateTime At,
+        [property: JsonConverter(typeof(LoggedCommandConverter))] GameCommand Command, IReadOnlyList<ReplayOperand>? Operands = null,
         ReplayOffer? OfferedChoice = null, IReadOnlyList<ReplayReference>? References = null)
     {
         internal IReadOnlyList<ReplayTriggerEntry>? TriggerEntries { get; init; }

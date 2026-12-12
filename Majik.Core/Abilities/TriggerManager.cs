@@ -952,8 +952,8 @@ public class TriggerManager
                     // CR 104.3a, 800.4a, 800.4d. Closing a conceding seat releases its
                     // prompt. Apply the departure before announcing any targets or
                     // asking the next seat, including for groups already ordered above.
-                    if (group.Controller.Game is { HasPendingConcession: true } game)
-                        await game.TakeUpConcessionsAsync(ct).ConfigureAwait(false);
+                    if (group.Controller.Game is { } game)
+                        await game.TakeUpConcessionsAsync(DepartureBoundary.Trigger, ct).ConfigureAwait(false);
                     if (group.Controller.HasLost) break;
                     ta.SetChosenTargets(collected);
 

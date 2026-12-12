@@ -261,11 +261,11 @@ public partial class ZoneService
 
     // CR 104.3a. Leaving during an entry decision is a separate event. Restore
     // the preparation scope afterwards so the original instruction can retry.
-    internal async ValueTask TakeUpEntryConcessionsAsync(Game.Game game, CancellationToken ct)
+    internal async ValueTask TakeUpEntryConcessionsAsync(Game.Game game, Game.DeparturePoint point, CancellationToken ct)
     {
         var preparing = _simultaneous;
         _simultaneous = null;
-        try { await game.TakeUpConcessionsAsync(ct).ConfigureAwait(false); }
+        try { await game.DrainDeparturesAsync(point, ct).ConfigureAwait(false); }
         finally { _simultaneous = preparing; }
     }
 

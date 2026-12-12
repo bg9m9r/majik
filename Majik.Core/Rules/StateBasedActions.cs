@@ -89,7 +89,7 @@ public class StateBasedActions
         foreach (var game in seated.Select(p => p.Game).Distinct())
         {
             if (game is null) continue;
-            await game.TakeUpConcessionsAsync(ct).ConfigureAwait(false);
+            await game.TakeUpConcessionsAsync(Game.DepartureBoundary.StateCheck, ct).ConfigureAwait(false);
             Keywords.DayboundNightbound.Reconcile(game);
             game.Combat?.ReconcileBattleTypes();
         }
