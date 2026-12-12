@@ -97,7 +97,7 @@ public static class SpellSupport
         if (IsUnsupported(card, caster, definitions)) return true;
         if (definitions is null) return false;
         return definitions(card, caster) is { } definition
-            && definition.AdditionalCostsOrEmpty.Any(c => !c.CanPayToCast(caster, card));
+            && definition.AdditionalCostsOrEmpty.Any(c => !Costs.CostWithSource.CanPayForSpell(c, caster, card));
     }
 
     /// <summary>The reason shown to a player whose cast of an unsupported spell is rejected.</summary>

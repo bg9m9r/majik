@@ -46,12 +46,16 @@ internal sealed class AnnounceChoices : ICastStage
         var additional = EveryAdditionalCost(definition, announced);
         if (WhyCantPay(additional, caster, card) is { } unpayable) throw new InvalidOperationException(unpayable);
 
-        await SacrificeCostPrompt.ChooseCostOptionsAsync(
-            additional, caster, card, agent, ctx, reask,
-            () => new ManaAvailability(proposal.Payment?.Context ?? PaymentContext.For(caster)).CanPayWithAnySource(
-                CostReduction.TotalCost(card, caster, ctx.AllPlayers, alternative, additional),
-                CastSpend.For(card, caster, alternative), card),
-            ct).ConfigureAwait(false);
+        if (additional.Exists(c => c is IChooseCostOption))
+        {
+            var trial = proposal with { Additional = additional.ToImmutableList(), X = proposal.FixedX };
+            var trialContext = new CastDryContext(ctx,
+                new ManaAvailability(proposal.Payment?.Context ?? PaymentContext.For(caster)), null);
+            await SacrificeCostPrompt.ChooseCostOptionsAsync(
+                additional, caster, card, agent, ctx, reask,
+                () => ActivateManaAbilities.CanPayOption(trial, trialContext, skipMana: proposal.Payment is null),
+                ct).ConfigureAwait(false);
+        }
 
         // CR 702.174 — a promised gift can change the targets, so it comes first.
         var giftRecipient = await PromptForGiftRecipientAsync(card, caster, ctx, agent, ct);
@@ -130,10 +134,12 @@ internal sealed class AnnounceChoices : ICastStage
     /// <summary>CR 601.2b / 601.2h — why one of the additional costs cannot be
     /// paid, or null. Pays nothing: every cost is paid in <see cref="PayCosts"/>.
     /// The spell itself is not part of what pays them.</summary>
-    private static string? WhyCantPay(IReadOnlyList<IAdditionalCost> additional, Player caster, ICard card) =>
-        additional.FirstOrDefault(c => !c.CanPayToCast(caster, card)) is { } cost
-            ? $"Cannot pay additional cost: {cost.Description}"
-            : null;
+    private static string? WhyCantPay(IReadOnlyList<IAdditionalCost> additional, Player caster, ICard card)
+    {
+        foreach (var part in additional)
+            if (!CostWithSource.CanPayForSpell(part, caster, card)) return $"Cannot pay additional cost: {part.Description}";
+        return null;
+    }
 
     /// <summary>CR 601.2c / 700.2 — why too few modes can be chosen, or null.</summary>
     private static string? WhyNoMode(

@@ -33,10 +33,8 @@ namespace Majik.Core.Primitives;
 /// Flow: a payer who cannot pay is not asked (CR 118.3) and the caller applies
 /// the consequence. Otherwise the payer's agent is asked
 /// <see cref="IPlayerAgent.ChooseToPayAsync"/> (a person sees a Yes/No; the
-/// bots answer on the merits); on yes the payer chooses the permanents and
-/// cards the non-mana parts use (which card to discard, which permanents to
-/// sacrifice: <c>SacrificeCostPrompt.ChooseForCostsAsync</c>, Cancel being "not
-/// paid"), then the mana prompt follows, then the non-mana parts are paid.
+/// bots answer on the merits). The payer activates the mana abilities, then chooses
+/// the objects for the remaining costs in the live game (CR 605.3a, 601.2g-h).
 /// Returns whether the cost was paid.
 /// </para>
 ///
@@ -52,12 +50,17 @@ public static class ResolutionPayment
     /// <summary>
     /// Ask <paramref name="offer"/>'s payer to pay, and pay. True when paid.
     /// </summary>
-    public static async ValueTask<bool> TryPayAsync(PaymentOffer offer, ResolutionContext ctx)
+    public static async ValueTask<bool> TryPayAsync(PaymentOffer offer, ResolutionContext ctx) =>
+        await PayWithReceiptAsync(offer, ctx).ConfigureAwait(false) is { Paid: true };
+
+    /// <summary>Pay while resolving and return the completed payment for instructions that refer
+    /// to what paid it (CR 118.12, 608.2h). Null when no payment is attempted.</summary>
+    public static async ValueTask<PaymentReceipt?> PayWithReceiptAsync(PaymentOffer offer, ResolutionContext ctx)
     {
         ArgumentNullException.ThrowIfNull(offer);
         ArgumentNullException.ThrowIfNull(ctx);
         var payer = offer.Payer;
-        if (payer is null || payer.HasLost) return false;
+        if (payer is null || payer.HasLost) return null;
 
         var mana = offer.Mana ?? ManaCost.Zero;
         var subject = offer.Source ?? (offer.AtStake as ICard) ?? (offer.AtStake as Spells.ISpell)?.Card
@@ -65,12 +68,12 @@ public static class ResolutionPayment
         var context = PaymentContext.For(payer);
         // CR 106.4 — neither a spell's cost nor an ability's: mana with a
         // spend restriction does not pay it.
-        var cost = CostOf(payer, mana, offer.OtherCosts, subject?.Name, offer.Spend);
-        if (!Payment.IsPayable(cost, context)) return false;
+        var cost = CostOf(payer, mana, offer.OtherCosts, subject?.Name, offer.Spend, subject);
+        if (!Payment.IsPayable(cost, context)) return null;
 
         var decisions = ctx.DecisionsOf(payer);
         // No seat to ask: the historical posture (pay from the pool if able).
-        if (decisions is null) return (await Payment.PayFromPoolAsync(cost, context, ctx.Ct).ConfigureAwait(false)).Paid;
+        if (decisions is null) return await Payment.PayFromPoolAsync(cost, context, ctx.Ct).ConfigureAwait(false);
 
         var game = ctx.Game?.AsSeenBy(payer);
         var whether = new YesNo(
@@ -84,35 +87,25 @@ public static class ResolutionPayment
         {
             Offer = offer,
         };
-        if (!await decisions.Ask(whether, ctx.Ct).ConfigureAwait(false)) return false;
+        if (!await decisions.Ask(whether, ctx.Ct).ConfigureAwait(false)) return null;
 
-        // CR 118.3 / 601.2h — a non-mana part that uses permanents or cards
-        // the payer chooses (ward's "discard a card", "sacrifice two nonland
-        // permanents", Reality Smasher) asks the payer which ones, through the
-        // same prompt an activation's costs use: a bot answers with its
-        // policies, a person through their own seat. Asked before the mana so
-        // Cancel spends nothing; Cancel is "not paid" and the caller applies
-        // the consequence.
-        if (game is not null && offer.OtherCosts.Count > 0)
+        context = context with { Decisions = decisions };
+        try
         {
-            try
-            {
+            if (game is not null && offer.OtherCosts.Count > 0)
                 await Majik.Core.Game.SacrificeCostPrompt.ChooseForCostsAsync(
-                    offer.OtherCosts, payer, offer.Source, decisions, game, ctx.Ct).ConfigureAwait(false);
-            }
-            catch (CastCancelledException)
-            {
-                return false;
-            }
+                    offer.OtherCosts.Where(part => !ObjectPayment.ConsumesObjects(part)),
+                    payer, subject, decisions, game, ctx.Ct).ConfigureAwait(false);
+            if (subject is not null && game is not null)
+                return await Payment.PayAsync(cost, context, subject, decisions, game, ctx.Ct).ConfigureAwait(false);
+
+            return Payment.Propose(cost, context) is { } plan
+                ? await Payment.ExecuteAsync(cost, plan, context, game, ctx.Ct).ConfigureAwait(false) : null;
         }
-
-        if (subject is not null && game is not null)
-            return await Payment.PayAsync(cost, context, subject, decisions, game, ctx.Ct).ConfigureAwait(false) is { Paid: true };
-
-        // Nothing to name the mana prompt after (a delayed trigger built with
-        // no card), or no game to prompt in: paid as the engine proposes,
-        // which never sacrifices.
-        return Payment.Propose(cost, context) is { } plan && (await Payment.ExecuteAsync(cost, plan, context, game, ctx.Ct).ConfigureAwait(false)).Paid;
+        catch (CastCancelledException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -137,18 +130,7 @@ public static class ResolutionPayment
         return Payment.IsPayable(CostOf(payer, mana, otherCosts, what: null, ManaSpendContext.None), PaymentContext.For(payer));
     }
 
-    /// <summary>
-    /// Pay the costs of a "you may [cost]. If you do" whose choice the caller
-    /// has made, from the floating mana. True when paid.
-    /// </summary>
-    public static async ValueTask<bool> PayChosenAsync(ResolutionContext ctx, Player payer, params ICost[] costs)
-    {
-        ArgumentNullException.ThrowIfNull(ctx);
-        ArgumentNullException.ThrowIfNull(payer);
-        return (await Payment.PayFromPoolAsync(
-            TotalCost.Of(costs, payer, ManaSpendContext.None), PaymentContext.For(payer), ctx.Ct).ConfigureAwait(false)).Paid;
-    }
-
-    private static TotalCost CostOf(Player payer, ManaCost mana, IReadOnlyList<ICost> otherCosts, string? what, ManaSpendContext spend) =>
-        TotalCost.Of(otherCosts.Prepend(new ManaCostCost(mana)), payer, spend, what);
+    private static TotalCost CostOf(Player payer, ManaCost mana, IReadOnlyList<ICost> otherCosts, string? what,
+        ManaSpendContext spend, ICard? source = null) =>
+        TotalCost.Of(otherCosts.Prepend(new ManaCostCost(mana)), payer, spend, what, source: source);
 }

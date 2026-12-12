@@ -132,6 +132,14 @@ public sealed record ChosenSpellParams(
     IReadOnlyList<DamageAllocation>? DamageDivision = null,
     Player? Caster = null)
 {
+    internal System.Collections.Immutable.ImmutableArray<PaidObjectCost> PaidObjects { get; init; } = [];
+    internal bool IsCopy { get; init; }
+
+    internal PaidObjectView? SacrificePaidFor<T>() where T : IAdditionalCost =>
+        PaidObjects.FirstOrDefault(part => part.Action == ObjectCostAction.Sacrifice
+            && part.PartIndex < AdditionalCostPaymentsOrEmpty.Count
+            && AdditionalCostPaymentsOrEmpty[part.PartIndex] is T)?.Objects[0].View;
+
     // Caster: the player casting the spell, who controls it (CR 601.2,
     // 108.4). An effect that does not target (draw, scry, gain life …) acts
     // for this player. SpellCastFlow sets it, as does every path that builds

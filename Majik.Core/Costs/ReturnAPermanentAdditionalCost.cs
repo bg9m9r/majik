@@ -2,7 +2,6 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.Zones;
 
 namespace Majik.Core.Costs;
 
@@ -12,9 +11,15 @@ namespace Majik.Core.Costs;
 /// which; the cast is illegal when they control none (CR 601.2g). Candidates
 /// are offered nonland and cheapest first, lands last.
 /// </summary>
-public sealed class ReturnAPermanentAdditionalCost : IChooseAdditionalCostPayment, IRemovesPermanentCost
+public sealed class ReturnAPermanentAdditionalCost : IChooseAdditionalCostPayment, IRemovesPermanentCost, IChooseCardsCost
 {
     public Permanent? Target { get; set; }
+
+    int IChooseCardsCost.CardCount => 1;
+    BotIntent IChooseCardsCost.ChoiceIntent => BotIntent.None;
+    IReadOnlyList<ICard> IChooseCardsCost.EligibleCards(Player player) => Candidates(player);
+    IReadOnlyList<ICard>? IChooseCardsCost.ChosenCards => Target is null ? null : [Target];
+    void IChooseCardsCost.ChooseCards(IReadOnlyList<ICard>? chosen) => ApplyChoice(chosen ?? []);
 
     public Permanent? Returned { get; private set; }
 
@@ -53,9 +58,7 @@ public sealed class ReturnAPermanentAdditionalCost : IChooseAdditionalCostPaymen
         Target = chosen?.OfType<Permanent>().FirstOrDefault();
 
     private static List<Permanent> Candidates(Player caster) =>
-        caster.Zones.Battlefield.GetCards()
-            .OfType<Permanent>()
-            .Where(p => p.Zone == ZoneType.Battlefield && ReferenceEquals(p.Controller ?? caster, caster))
+        Majik.Core.Primitives.SacrificeChoice.Controlled(caster)
             .OrderBy(p => CurrentTypes.HasType(p, CardType.Land))
             .ThenBy(p => ValueObjects.ManaCost.Parse(p.ManaCost ?? "").TotalValue)
             .ToList();

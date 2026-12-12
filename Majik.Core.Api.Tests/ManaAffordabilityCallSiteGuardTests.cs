@@ -30,8 +30,8 @@ public sealed class ManaAffordabilityCallSiteGuardTests
         [("Majik.Core/Costs/ManaPaymentOptions.cs", "TrySelectSourcesAllowing")] = (4, AnySource), // #3916: why auto-pay is unavailable (a sacrifice source, the last life #4023, restricted mana, the source the cost spends)
         [("Majik.Core/Costs/ManaPaymentCostedSources.cs", "TryAutoSelectSources")] = (1, AutoPay),          // #4023: does auto-pay decline only for the last life?
         [("Majik.Core/Costs/ManaPaymentCostedSources.cs", "TrySelectSourcesAllowing")] = (1, AnySource),   // #4023: ... and do the last-life sources pay?
-        [("Majik.Core/Game/Casting/AnnounceChoices.cs", "CanPayWithAnySource")] = (2, AnySource),  // escalate pre-check; a mana cost option is offered only when the total with it can be paid (#4015)
-        [("Majik.Core/Game/Casting/ActivateManaAbilities.cs", "CanPayWithAnySource")] = (2, AnySource), // #4860: whether the rest after a delve, improvise or convoke choice can be paid without the permanents it taps; #4604: the dry run's total (any source: a bot names a Lotus Bloom)
+        [("Majik.Core/Game/Casting/AnnounceChoices.cs", "CanPayWithAnySource")] = (1, AnySource),  // escalate pre-check
+        [("Majik.Core/Game/Casting/ActivateManaAbilities.cs", "CanPayWithAnySource")] = (2, AnySource), // #4860 remainder after delve, improvise or convoke. The offer and cost options share the total check (#4604, #5454).
         [("Majik.Core/Game/Casting/ChooseTargets.cs", "CanPayWithAnySource")] = (1, AnySource),    // #4604: the targets whose price can be paid, where the price reads the target
         [("Majik.Core/Game/Casting/SuspendFromHand.cs", "CanPayWithAnySource")] = (1, AnySource),  // #4604: suspend's cost, for the offer and the action alike (CR 702.62a)
         [("Majik.Core/Payments/Payment.cs", "TryAutoSelectSources")] = (1, AutoPay),               // the engine's proposal (Payment.Propose), for every payment prompt

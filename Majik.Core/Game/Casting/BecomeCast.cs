@@ -48,6 +48,7 @@ internal sealed class BecomeCast : ICastStage
             ChosenX = proposal.X,
             DamageDivisionSlot = definition.DamageDivision?.TargetSlotIndex,
             ChosenDamageDivision = proposal.Division,
+            PaidObjects = proposal.PaidObjects,
         };
         // Fuse uses the mode selector internally to track the spell's halves.
         if (alternative is not SplitCardCastCost { Fused: true })
@@ -71,7 +72,8 @@ internal sealed class BecomeCast : ICastStage
                 modes.Count > 0 ? modes[0] : null, owner.ChosenX, slots, plan, players,
                 ModeIndexes: definition.IsMultiMode && modes.Count > 0 ? modes : null,
                 AdditionalCostPayments: additional.Count > 0 ? additional : null,
-                DamageDivision: owner.ChosenDamageDivision, Caster: owner.Controller);
+                DamageDivision: owner.ChosenDamageDivision, Caster: owner.Controller)
+            { PaidObjects = owner.PaidObjects, IsCopy = owner.IsCopy };
             var effects = ApplySpliceRiders(definition.EffectFactory(chosen), additional, owner.Controller);
             return owner.IsCopy ? effects : AppendCleanupEffects(effects, card, owner.Controller, alternative, additional);
         });

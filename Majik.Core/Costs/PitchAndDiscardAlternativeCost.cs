@@ -107,7 +107,7 @@ public sealed class PitchAndDiscardAlternativeCost : IAlternativeCost
             // CR 701.8 — route the discard half through the central discard
             // chokepoint so a DiscardedEvent fires (wasCost: true). The pitch
             // half (above) goes to exile and is NOT a discard.
-            Majik.Core.Primitives.Fx.DiscardCard(caster, DiscardedCard, wasCost: true);
+            Majik.Core.Primitives.Fx.DiscardCard(caster, DiscardedCard, wasCost: true, source: card);
         }
     }
 

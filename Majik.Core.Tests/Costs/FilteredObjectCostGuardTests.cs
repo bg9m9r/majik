@@ -13,7 +13,7 @@ public sealed partial class FilteredObjectCostGuardTests
     {
         var tree = Ratchet.Working;
         var callers = tree.MatchingFiles("Majik.Core",
-                @"\.\s*(?:ChooseFilteredObjectsAsync|AskForFilteredObjectsAsync)\s*\(")
+                @"\.\s*(?:ChooseFilteredObjectsAsync|AskForFilteredObjectsAsync)\s*\(|\bPayChosenAsync\s*\(")
             .Where(path => path.EndsWith(".cs", StringComparison.Ordinal));
         callers.Should().BeEquivalentTo(new[] { "Majik.Core/Payments/ObjectPayment.cs", "Majik.Core/Payments/Payment.cs" },
             "a cost prompt must test a completion of the whole payment");

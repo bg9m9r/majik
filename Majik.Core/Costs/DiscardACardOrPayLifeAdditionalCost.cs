@@ -28,7 +28,7 @@ namespace Majik.Core.Costs;
 ///   pay 3 life?") shares a queue with
 ///   <see cref="DiscardACardCost"/>'s deferred discard-target prompt.
 /// </summary>
-public sealed class DiscardACardOrPayLifeAdditionalCost : IAdditionalCost, IChooseCardToDiscardCost, IChooseCostOption
+public sealed class DiscardACardOrPayLifeAdditionalCost : CostWithSource, IAdditionalCost, IChooseCardToDiscardCost, IChooseCostOption
 {
     public const int LifeAmount = 3;
 

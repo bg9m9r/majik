@@ -24,9 +24,34 @@ public sealed class DiscardCostChoiceInAGameTests
     private static Guid AbilityWith<TCost>(Permanent source) =>
         source.Abilities.OfType<ActivatedAbility>().Single(a => a.Costs.Any(c => c is TCost)).Id;
 
-    /// <summary>Fauna Shaman: "{G}, {T}, Discard a creature card: Search your
-    /// library for a creature card ...". The prompt lists only the creature
-    /// cards; the player discards Craw Wurm, not Grizzly Bears (first).</summary>
+    [Fact]
+    public async Task SaveAndReplayRetainsTheSacrificeOnTheSpellOnTheStack()
+    {
+        static LiveTable Position() => LiveTable.Create(
+            new Seat(Hand: ["Neoform"], Battlefield: ["Forest", "Island", "Grizzly Bears", "Llanowar Elves"],
+                Library: ["Hill Giant"]), new Seat());
+        var table = Position();
+        using var facade = table.Facade;
+        var neoform = table.In(table.Alice, ZoneType.Hand, "Neoform");
+        table.PreferNames.Add("Grizzly Bears");
+        GameSnapshot? saved = null;
+        table.Observe = prompt =>
+        {
+            if (saved is null && prompt.LegalActions is not null && facade.LiveStack.Top is Majik.Core.Spells.Spell)
+                saved = facade.SaveSnapshot();
+        };
+        await table.RunAsync(_ => table.AliceTurn && table.IsMain && neoform.Zone == ZoneType.Hand
+            ? LiveTable.Cast(neoform) : null);
+        table.Problems.Should().BeEmpty();
+        saved.Should().NotBeNull();
+        var snapshot = System.Text.Json.JsonSerializer.Deserialize<GameSnapshot>(System.Text.Json.JsonSerializer.Serialize(saved))!;
+        using var restored = await GameFacade.FromSnapshot(snapshot, () => Position().Facade);
+        var spell = Assert.IsType<Majik.Core.Spells.Spell>(restored.LiveStack.Top);
+        spell.PaidObjects.Should().ContainSingle().Which.Objects.Should().ContainSingle().Which.View.Name.Should().Be("Grizzly Bears");
+        restored.Alice.Zones.Graveyard.GetCards().Should().Contain(c => c.Name == "Grizzly Bears");
+    }
+
+    /// <summary>Fauna Shaman offers only creatures. The player chooses Craw Wurm, the second card.</summary>
     [Fact]
     public async Task FaunaShaman_DiscardsTheCreatureCardThePlayerChose()
     {

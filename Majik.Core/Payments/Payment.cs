@@ -151,7 +151,7 @@ public static class Payment
         TotalCost cost, PaymentPlan plan, PaymentContext context, ProducedMana mana)
     {
         var payer = context.Payer;
-        if (Unpayable(cost, payer) is { } why)
+        if (Unpayable(cost, payer, paying: true) is { } why)
             return Failed(why, new PaymentCheck(null, why), mana);
 
         if (!Rules.LifePayment.CanPay(payer, 2 * plan.LifePips.Count))
@@ -197,12 +197,15 @@ public static class Payment
             yield return true;
         }
 
-        foreach (var component in cost.Additional)
-            if (!component.CanPay(payer))
-                throw new InvalidOperationException($"Cannot pay additional cost: {component.Description}");
-        foreach (var (component, index) in cost.Additional.Select((c, i) => (c, i)).OrderBy(part => part.c is IRemovesPermanentCost))
+        foreach (var (component, index) in cost.Additional.Select((c, i) => (c, i)).OrderBy(part => part.c switch
+            {
+                ITapChoiceCost or OneOfAdditionalCost { ChosenCost: ITapChoiceCost } => 0,
+                IRemovesPermanentCost => 2,
+                _ => 1,
+            }))
         {
             var chosen = component is OneOfAdditionalCost { ChosenCost: { } option } ? option : component;
+            CostWithSource.Bind(chosen, cost.Spell);
             ApplyNomination(chosen, cost.Parts.Length + index);
             if (!component.Pay(payer))
                 throw new InvalidOperationException($"Failed to pay additional cost: {component.Description}");
@@ -288,16 +291,6 @@ public static class Payment
             plan.Activations.Skip(start).Select(use => use with { CostObjects = null }).ToImmutableArray();
     }
 
-    // Later cost choices use the very same snapshot that validated the mana
-    // plan, including a source that leaves when its last counter is removed.
-    internal static ManaPaymentState ResourcesAfter(TotalCost cost, PaymentPlan plan, PaymentContext context)
-    {
-        if (plan.Activations.IsEmpty) return ManaPaymentState.Start(context.Payer);
-        var problem = ManaProblem(cost, plan, context, out _, out var after);
-        if (problem != null) throw new InvalidOperationException(problem.Text);
-        return after!;
-    }
-
     /// <summary>
     /// Pay <paramref name="cost"/> from the floating mana alone: no mana
     /// ability is activated and the units are the default choice. For a cost
@@ -363,13 +356,25 @@ public static class Payment
         cost = cost.WithSpend(spend);
         bool Unavailable(ICard card) => spend.Taken?.Contains(card) == true;
         bool UnavailableToTap(ICard card) => spend.Tapped?.Contains(card) == true;
-        foreach (var entry in entries)
+        // An any-number discard can use every free card once the required slots are filled.
+        IEnumerable<ObjectPayment.Entry> ordered = entries.Length > 1 && entries.Any(e => e.Cost is DiscardXCardsAdditionalCost)
+            ? entries.OrderBy(e => e.Cost is DiscardXCardsAdditionalCost) : entries;
+        foreach (var entry in ordered)
         {
             if (nominations.ContainsKey(entry.Index) || entry.Part is not { } part) continue;
             List<ICard> chosen = [];
             var eligible = part.Eligible.Where(card => part.Cost is ITapChoiceCost
                 ? !UnavailableToTap(card) : !Unavailable(card)).ToArray();
-            if (entries.Length == 1 && part.Selection is not { HasGroupConditions: true })
+            if (part.Cost is DiscardXCardsAdditionalCost variable)
+            {
+                var free = ObjectPayment.Options(payer, entries, entry, chosen, eligible, Unavailable, UnavailableToTap, nominations);
+                if (free.Count > 0 && part.ExactCount != 0)
+                    chosen.AddRange((await decisions.Ask(DeclarativeChoice.Of(payer, game,
+                        variable.Request(free, part.ExactCount)), ct).ConfigureAwait(false)).Cast<ICard>());
+                if (chosen.Distinct().Count() != chosen.Count || chosen.Any(card => !free.Contains(card)))
+                    throw new InvalidOperationException($"Cannot pay {part.Text} (CR 118.3).");
+            }
+            else if (entries.Length == 1 && part.Selection is not { HasGroupConditions: true })
             {
                 IReadOnlyList<ICard> picks;
                 if (part.Cost is ITapChoiceCost tap)
@@ -765,13 +770,14 @@ public static class Payment
 
     /// <summary>Why a component of <paramref name="cost"/> that is not mana
     /// cannot be paid; null when each can (CR 601.2h).</summary>
-    private static string? Unpayable(TotalCost cost, Player payer)
+    private static string? Unpayable(TotalCost cost, Player payer, bool paying = false)
     {
-        if (cost.Spell is { } spell && cost.Alternative is { } alternative && !alternative.CanPayAtCast(spell, payer))
+        if (cost.Spell is { } spell && cost.Alternative is { } alternative
+            && (paying || !ObjectPayment.ConsumesObjects(alternative)) && !alternative.CanPayAtCast(spell, payer))
             return $"Cannot cast {spell.Name}: {alternative.Description} can no longer be paid (CR 601.2h).";
         foreach (var component in cost.Additional)
         {
-            if (!component.CanPay(payer)) return $"Cannot pay additional cost: {component.Description}";
+            if (!ObjectPayment.ConsumesObjects(component) && !component.CanPay(payer)) return $"Cannot pay additional cost: {component.Description}";
         }
         return UnpayablePart(cost, payer);
     }

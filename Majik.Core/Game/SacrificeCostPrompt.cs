@@ -100,7 +100,7 @@ public static class SacrificeCostPrompt
     /// payable option is taken without asking. Cancel throws
     /// <see cref="CastCancelledException"/> with nothing paid (CR 732.1).
     /// A cost whose option is already chosen is skipped unless
-    /// <paramref name="reask"/>. A mana option is payable only when the whole
+    /// <paramref name="reask"/>. An option is payable only when the whole
     /// total cost with it chosen can be paid now (<paramref name="canAffordTotal"/>,
     /// the same check that decides whether a spell can be cast).
     /// </summary>
@@ -116,13 +116,19 @@ public static class SacrificeCostPrompt
     {
         if (costs == null || actor == null || agent == null) return;
         ArgumentNullException.ThrowIfNull(canAffordTotal);
-        foreach (var option in costs.OfType<IChooseCostOption>().Distinct(ReferenceEqualityComparer.Instance).Cast<IChooseCostOption>().ToList())
+        var choices = costs.OfType<IChooseCostOption>().Distinct(ReferenceEqualityComparer.Instance)
+            .Cast<IChooseCostOption>().Where(c => reask || c.ChosenOption is null).ToArray();
+        foreach (var option in choices)
         {
-            if (!reask && option.ChosenOption is not null) continue;
+            CostWithSource.Bind(option, spell);
             option.ChooseOption(null);
-            var payable = option.CostOptions.Where(o => option.CanPayOption(actor, spell, o.Index)
-                && (!o.IsMana || CanAffordWith(option, o.Index, canAffordTotal))).ToList();
-            if (payable.Count == 0) continue; // unaffordable: refused upstream
+        }
+        for (int i = 0; i < choices.Length; i++)
+        {
+            var option = choices[i];
+            var payable = PayableOptions(choices, i, actor, spell, canAffordTotal).ToList();
+            if (payable.Count == 0)
+                throw new InvalidOperationException($"Cannot cast {spell?.Name}: no payable cost option (CR 601.2b).");
             if (payable.Count == 1)
             {
                 option.ChooseOption(payable[0].Index);
@@ -144,14 +150,25 @@ public static class SacrificeCostPrompt
         }
     }
 
-    /// <summary>CR 601.2f — whether the total cost can be paid with mana option
-    /// <paramref name="index"/> chosen (it joins the total). The trial choice
-    /// is undone.</summary>
-    private static bool CanAffordWith(IChooseCostOption option, int index, Func<bool> canAffordTotal)
+    // CR 601.2b, 601.2f — only price a complete set of choices. Leaving a choice
+    // unset could let it default to mana that never joined the locked total.
+    internal static IEnumerable<CostOption> PayableOptions(IReadOnlyList<IChooseCostOption> choices,
+        int index, Player actor, ICard? spell, Func<bool> canAffordTotal)
     {
-        option.ChooseOption(index);
-        try { return canAffordTotal(); }
-        finally { option.ChooseOption(null); }
+        var option = choices[index];
+        foreach (var candidate in option.CostOptions)
+        {
+            if (!option.CanPayOption(actor, spell, candidate.Index)) continue;
+            option.ChooseOption(candidate.Index);
+            bool payable;
+            try
+            {
+                payable = index + 1 == choices.Count ? canAffordTotal()
+                    : PayableOptions(choices, index + 1, actor, spell, canAffordTotal).Any();
+            }
+            finally { option.ChooseOption(null); }
+            if (payable) yield return candidate;
+        }
     }
 
 
