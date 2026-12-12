@@ -738,7 +738,7 @@ rule	status	mechanism	owner
 310.5	not started		
 310.6	not started		
 310.7	not started		
-310.8	implemented	BattleProtection; Permanent	
+310.8	proved in a game	BattleProtection; Permanent; RemoteAgent	
 310.9	implemented	BattleDestroyedCheck	
 310.9a	not started		
 310.9b	not started		
@@ -947,7 +947,7 @@ rule	status	mechanism	owner
 508.1j	proved in a game	AttackDeclaring; AttackProposal; AttackRequest; ...	
 508.1k	proved in a game	AttackDeclaring; CombatState; Game; ...	
 508.1m	proved in a game	AttackDeclaring; AnnihilatorFactory; AttackersDeclaredEvent; ...	
-508.2	proved in a game	RemoteAgent; TurnDriver	
+508.2	proved in a game	TurnDriver	
 508.2a	not started		
 508.2b	not started		
 508.3	proved in a game	AttackDeclaring; AttackersDeclaredEvent	

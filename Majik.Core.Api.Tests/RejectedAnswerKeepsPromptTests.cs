@@ -226,7 +226,7 @@ public class RejectedAnswerKeepsPromptTests
 
         var plan = await RejectThenAccept(task,
             Cmd(new DeclareAttackersCommand(new[] { new AttackerDeclarationDto(bear.InstanceId, Guid.NewGuid()) })),
-            "*neither a known player nor a Planeswalker*",
+            "*must identify a player, planeswalker or battle*",
             Cmd(new DeclareAttackersCommand(new[] { new AttackerDeclarationDto(bear.InstanceId, _bob.Id) })));
 
         plan.Attackers.Should().ContainSingle();
