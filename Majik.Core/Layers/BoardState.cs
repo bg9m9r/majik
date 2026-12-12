@@ -117,7 +117,26 @@ public sealed record BoardObject(
 
     public CardSubtype? ChosenCreatureType { get; init; }
 
-    public bool Tapped { get; init; }
+    [Flags]
+    private enum Status : byte
+    {
+        Tapped = 1,
+        Monstrous = 2,
+    }
+
+    private readonly Status _status;
+
+    public bool Tapped
+    {
+        get => (_status & Status.Tapped) != 0;
+        init => _status = value ? _status | Status.Tapped : _status & ~Status.Tapped;
+    }
+
+    public bool Monstrous
+    {
+        get => (_status & Status.Monstrous) != 0;
+        init => _status = value ? _status | Status.Monstrous : _status & ~Status.Monstrous;
+    }
 
     /// <summary>CR 111.1 — it is a token.</summary>
     public bool IsToken { get; init; }

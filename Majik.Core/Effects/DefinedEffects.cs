@@ -223,7 +223,7 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
     /// null for any other.</summary>
     internal RuleBinding? Rule { get; init; }
 
-    public override bool ChangesCharacteristics => Rule is null;
+    public override bool ChangesCharacteristics => _layer != Layer.Rules;
 
     /// <summary>What the effect does.</summary>
     public ContinuousEffectDef Def
@@ -365,9 +365,13 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
 
     internal override ContinuousEffect? CloneForSim(
         Permanent clonedSource, Func<IReadOnlyList<Player>>? clonedPlayers) =>
-        // Of the effects on the rules a copy has only "saddled": the others ask
-        // functions bound to the live game's objects.
-        DefinedEffects.RuleOf(this) is null or RuleChange.Saddled or RuleChange.CantUntapDuringStep ? ForCopy(clonedSource, _you) : null;
+        // Copy data-only rules. Other bindings may close over the live game.
+        DefinedEffects.RuleOf(this) switch
+        {
+            null or RuleChange.Saddled or RuleChange.CantUntapDuringStep => ForCopy(clonedSource, _you),
+            RuleChange.BlockCapacity when IsLive() => ForCopy(clonedSource, _you),
+            _ => null,
+        };
 }
 
 /// <summary>CR 611.3 — the effect of a static ability of a permanent, as data.</summary>
@@ -402,7 +406,7 @@ public sealed class DefinedStaticEffect : StaticAbilityEffect, IDefinedEffect
     /// null for any other.</summary>
     internal RuleBinding? Rule { get; init; }
 
-    public override bool ChangesCharacteristics => Rule is null;
+    public override bool ChangesCharacteristics => _layer != Layer.Rules;
 
     /// <summary>The ability objects of a grant (CR 613.1f), until step 9.1.</summary>
     internal AbilityGrant? Grant { get; }
@@ -463,8 +467,12 @@ public sealed class DefinedStaticEffect : StaticAbilityEffect, IDefinedEffect
 
     internal override ContinuousEffect? CloneForSim(
         Permanent clonedSource, Func<IReadOnlyList<Player>>? clonedPlayers) =>
-        // The cloner rebinds the grant with the effect, so the copy's grant
-        // holds the copy's bearers and the ability objects on them. An effect on
-        // the rules asks functions bound to the live game and is not copied.
-        Rule is null ? new DefinedStaticEffect(_def, _layer, clonedSource, _namesSource, Grant) { SelfGrant = SelfGrant } : null;
+        // The cloner rebinds the grant and a data-only rule's required ability. RuleBinding can hold live callbacks.
+        Rule is null
+            ? new DefinedStaticEffect(_def, _layer, clonedSource, _namesSource, Grant)
+            {
+                SelfGrant = SelfGrant,
+                RequiredAbility = _layer == Layer.Rules ? RequiredAbility : null,
+            }
+            : null;
 }

@@ -7,6 +7,7 @@ using Majik.Core.Layers;
 using Majik.Core.Players;
 using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
+using Majik.Core.Zones;
 
 namespace Majik.Core.Effects;
 
@@ -61,6 +62,7 @@ internal static class LiveDefinition
         ObjectFilter.Not f => !Matches(f.A, scope, obj),
         ObjectFilter.IsAToken => obj is Permanent { IsToken: true },
         ObjectFilter.IsTappedNow => obj is Permanent { IsTapped: true },
+        ObjectFilter.IsMonstrous => obj is Permanent { Zone: ZoneType.Battlefield, IsMonstrous: true },
         ObjectFilter.IsAttackingNow => obj is Permanent permanent && permanent.IsAttacking(),
         ObjectFilter.Blocking => obj is Permanent blocker && blocker.IsBlocking(),
         ObjectFilter.IsBlockedNow => obj is Permanent blocked && blocked.IsBlocked(),
