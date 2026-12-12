@@ -11,7 +11,7 @@ public sealed class GrantedKeywordFamily : INodeFamily<AbilityDef.Keyword>
     {
         "flying", "first strike", "double strike", "deathtouch", "haste", "hexproof", "indestructible", "lifelink", "menace",
         "reach", "trample", "vigilance", "shroud", "fear", "intimidate", "defender", "shadow", "infect", "wither",
-        "islandwalk", "swampwalk", "forestwalk", "mountainwalk", "plainswalk",
+        "islandwalk", "swampwalk", "forestwalk", "mountainwalk", "plainswalk", "flanking",
     }.ToFrozenSet(StringComparer.Ordinal);
 
     private static readonly string[] ProtectionQualities = ["white", "blue", "black", "red", "green",

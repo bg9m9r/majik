@@ -88,6 +88,18 @@ public sealed class DeclarationStagesGuardTests
             "Majik.Core/Combat/Declarations/BlockDeclaring.cs");
     }
 
+    [Fact]
+    public void Factories_DoNotWireTheirOwnFlankingMechanic()
+    {
+        var factories = Path.Combine(RepoRoot(), "Majik.Core", "CardData", "Factories");
+        var ownKeywordMechanic = new Regex(
+            """KeywordName\s*=\s*(?:"Flanking"|(?:\w+\.)*Flanking\.Keyword)""");
+        Directory.EnumerateFiles(factories, "*.cs", SearchOption.AllDirectories)
+            .Where(file => ownKeywordMechanic.IsMatch(File.ReadAllText(file)))
+            .Select(Path.GetFileName)
+            .Should().BeEmpty("CR 702.25 is a combat rule shared by printed and granted abilities");
+    }
+
     private static string RepoRoot([CallerFilePath] string here = "") =>
         Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", ".."));
 }

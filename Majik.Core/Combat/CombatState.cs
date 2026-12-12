@@ -322,6 +322,13 @@ public sealed class CombatState
     public Player? DefendingPlayerOf(Permanent? creature) =>
         creature is null ? null : DefendingPlayerOf(creature.Ref);
 
+    // CR 702.19e preserves the defending seat when the attacked planeswalker leaves combat.
+    internal Player? RemovedPlaneswalkerDefender(Permanent creature) =>
+        _data.EverAttacking.TryGetValue(creature.Ref, out var attack)
+        && attack.Target is { IsBattle: false, IsPlayer: false }
+            ? PlayerOf(attack.Target.DefendingPlayer)
+            : null;
+
     /// <inheritdoc cref="DefendingPlayerOf(Permanent?)"/>
     public Player? DefendingPlayerOf(ObjectRef creature) =>
         _data.EverAttacking.TryGetValue(creature, out var attack) ? PlayerOf(attack.Target.DefendingPlayer) : null;
@@ -437,29 +444,38 @@ public sealed class CombatState
     internal void DeclareBlockers(IEnumerable<Majik.Core.Players.Agents.BlockerDeclaration> declared)
     {
         ArgumentNullException.ThrowIfNull(declared);
-        foreach (var block in declared) AddBlock(block.Blocker, block.Attacker, declared: true);
+        var added = new List<(Permanent Blocker, Permanent Attacker)>();
+        foreach (var block in declared)
+            if (AddBlock(block.Blocker, block.Attacker, declared: true))
+                added.Add((block.Blocker, block.Attacker));
         _data = _data with { BlockersDeclared = true };
+        foreach (var (blocker, attacker) in added)
+            Flanking.OnBlocked(Game.Services.Triggers, attacker, blocker);
     }
 
     /// <summary>CR 509.4 — <paramref name="blocker"/>, just put onto the
     /// battlefield blocking, is blocking <paramref name="attacker"/>, which is
     /// a blocked creature from now on (CR 509.1h). It was never declared.</summary>
-    internal void PutBlocking(Permanent blocker, Permanent attacker) =>
-        AddBlock(blocker, attacker, declared: false);
+    internal void PutBlocking(Permanent blocker, Permanent attacker)
+    {
+        if (AddBlock(blocker, attacker, declared: false))
+            Flanking.OnBlocked(Game.Services.Triggers, attacker, blocker);
+    }
 
-    private void AddBlock(Permanent blocker, Permanent attacker, bool declared)
+    private bool AddBlock(Permanent blocker, Permanent attacker, bool declared)
     {
         ArgumentNullException.ThrowIfNull(blocker);
         ArgumentNullException.ThrowIfNull(attacker);
         var data = _data;
         var block = new Block(blocker.Ref, attacker.Ref, declared);
-        if (data.Blocks.Any(b => b.Blocker == block.Blocker && b.Attacker == block.Attacker)) return;
+        if (data.Blocks.Any(b => b.Blocker == block.Blocker && b.Attacker == block.Attacker)) return false;
         _data = data with
         {
             Blocks = data.Blocks.Add(block),
             Blocked = data.Blocked.Add(block.Attacker),
             EverBlocking = data.EverBlocking.Add(block.Blocker),
         };
+        return true;
     }
 
     /// <summary>CR 510.2 — this combat's damage has been dealt.</summary>

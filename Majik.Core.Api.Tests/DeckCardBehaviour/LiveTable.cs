@@ -37,6 +37,7 @@ public sealed class LiveTable
     /// <summary>The third seat of a three-seat table.</summary>
     public Player Carol => Facade.Seats[2];
     public List<PromptDto> Prompts { get; } = new();
+    public Func<PromptDto, DeclareAttackersCommand?>? AttackAnswer { get; set; }
     public List<string> Problems { get; } = new();
 
     /// <summary>Ids tried first when a targets or choice prompt offers them.</summary>
@@ -567,6 +568,7 @@ public sealed class LiveTable
         if (Expects(nameof(DeclareAttackersCommand)))
         {
             if (!useScript) return new DeclareAttackersCommand([]);
+            if (AttackAnswer?.Invoke(p) is { } planned) return planned;
             return new DeclareAttackersCommand(isAlice
                 ? Attack.Select(id => new AttackerDeclarationDto(id, them.Id)).ToList()
                 : BobAttacks.Select(a => new AttackerDeclarationDto(a.Attacker, a.Defender())).ToList());

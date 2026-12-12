@@ -63,6 +63,21 @@ public sealed class KeywordSet : ISet<string>, IReadOnlySet<string>
 {
     private readonly HashSet<string> _names = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, AbilityOrigin>? _added;
+    private Dictionary<string, int>? _instances;
+
+    /// <summary>Each keyword ability is a separate instance (CR 702.1), even when the set already has its name.</summary>
+    internal void AddInstance(string name)
+    {
+        if (Add(name)) return;
+        var count = InstancesOf(name);
+        (_instances ??= new(StringComparer.OrdinalIgnoreCase))[name] = count + 1;
+    }
+
+    internal int InstancesOf(string name)
+    {
+        if (_instances is not null && _instances.TryGetValue(name, out var count)) return count;
+        return Contains(name) ? 1 : 0;
+    }
 
     /// <summary>The origin keywords added now take; null while the copiable values are made (native).</summary>
     public AbilityOrigin? Applying { get; set; }
@@ -75,6 +90,11 @@ public sealed class KeywordSet : ISet<string>, IReadOnlySet<string>
     public void CopyFrom(KeywordSet other)
     {
         _names.UnionWith(other._names);
+        if (other._instances is not null)
+        {
+            _instances ??= new(StringComparer.OrdinalIgnoreCase);
+            foreach (var (name, count) in other._instances) _instances[name] = count;
+        }
         if (other._added is null) return;
         _added ??= new(StringComparer.OrdinalIgnoreCase);
         foreach (var (name, origin) in other._added) _added[name] = origin;
@@ -96,11 +116,13 @@ public sealed class KeywordSet : ISet<string>, IReadOnlySet<string>
     {
         _names.Clear();
         _added?.Clear();
+        _instances?.Clear();
     }
 
     public bool Remove(string item)
     {
         _added?.Remove(item);
+        _instances?.Remove(item);
         return _names.Remove(item);
     }
 
