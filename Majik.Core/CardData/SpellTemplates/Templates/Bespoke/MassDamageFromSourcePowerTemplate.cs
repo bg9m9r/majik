@@ -88,6 +88,7 @@ public sealed class MassDamageFromSourcePowerTemplate : ISpellTemplate
                     // the caster's own battlefield view.
                     var players = allPlayers ?? new[] { rc.YouOf(caster) };
                     var seen = new HashSet<Permanent>();
+                    using var change = Majik.Core.Primitives.Fx.ChangeTogether(sc);
                     foreach (var pl in ApnapOrdering.PlayersThisTurn(players))
                     {
                         foreach (var c in pl.Zones.Battlefield.GetCards().Creatures())

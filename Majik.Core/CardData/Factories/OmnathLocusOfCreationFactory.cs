@@ -167,16 +167,19 @@ public static class OmnathLocusOfCreationFactory
                     // made the 3rd-landfall burn INERT in real games
                     // (resolver-null bug class; mirrors Stormbreath #2540 /
                     // Grist #2549).
-                    foreach (var opp in ContextOpponents.Of(ctx, controller))
+                    using (Fx.ChangeTogether(ctx))
                     {
-                        Fx.DealDamageAny(opp, ThirdLandfallDamage);
-
-                        // "each planeswalker you don't control" — every
-                        // planeswalker an opponent controls on the battlefield.
-                        foreach (var pw in opp.Zones.Battlefield.GetCards()
-                            .OfType<Permanent>().Where(c => c.IsEffectivePlaneswalker()).ToList())
+                        foreach (var opp in ContextOpponents.Of(ctx, controller))
                         {
-                            Fx.DealDamageAny(pw, ThirdLandfallDamage);
+                            Fx.DealDamageAny(opp, ThirdLandfallDamage);
+
+                            // "each planeswalker you don't control" — every
+                            // planeswalker an opponent controls on the battlefield.
+                            foreach (var pw in opp.Zones.Battlefield.GetCards()
+                                .OfType<Permanent>().Where(c => c.IsEffectivePlaneswalker()).ToList())
+                            {
+                                Fx.DealDamageAny(pw, ThirdLandfallDamage);
+                            }
                         }
                     }
                     return ValueTask.CompletedTask;

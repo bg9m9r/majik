@@ -196,40 +196,50 @@ public static class PullFactory
         var reanimated = new List<Creature>();
         Player? sourceGraveyard = null;
 
-        foreach (var raw in chosen.Targets[0])
+        zoneService ??= ZoneServiceRegistry.Get(caster);
+        using (zoneService?.Simultaneously())
         {
-            var live = resolver(raw);
-
-            // CR 608.2b — illegal-on-resolution gate: must be a creature card
-            // still in a graveyard.
-            if (live is not Creature creature) continue;
-            if (creature.Zone != ZoneType.Graveyard) continue;
-            if (creature.Owner == null) continue;
-
-            // "from a single graveyard" — the first valid pick fixes the
-            // graveyard; a later pick from a different graveyard is dropped
-            // (CR 608.2b). The chosen targets should already share a graveyard
-            // when picked by a real agent; this is the resolution-time guard.
-            sourceGraveyard ??= creature.Owner;
-            if (!ReferenceEquals(creature.Owner, sourceGraveyard)) continue;
-
-            // "...onto the battlefield under your control" — CR 110.2: the
-            // permanent enters under the caster's control. ZoneService-routed
-            // when supplied so ETB triggers fire (CR 603.6a).
-            Fx.ReturnFromGraveyardToBattlefield(creature, caster, zoneService);
-
-            // "They gain haste until end of turn." (CR 702.10) — Layer 6
-            // keyword grant. No-op silently when no ActiveEffects service is
-            // wired (shape mode). Haste also clears summoning sickness so the
-            // creature is attack-ready immediately (CR 702.10b).
-            if (creature.ActiveEffects != null)
+            foreach (var raw in chosen.Targets[0])
             {
-                creature.ActiveEffects.Register(
-                    AbilityEffects.GrantUntilEndOfTurn(creature, GrantedKeyword));
-            }
-            creature.HasSummoningSickness = false;
+                var live = resolver(raw);
 
-            reanimated.Add(creature);
+                // CR 608.2b — illegal-on-resolution gate: must be a creature card
+                // still in a graveyard.
+                if (live is not Creature creature) continue;
+                if (creature.Zone != ZoneType.Graveyard) continue;
+                if (creature.Owner == null) continue;
+
+                // "from a single graveyard" — the first valid pick fixes the
+                // graveyard; a later pick from a different graveyard is dropped
+                // (CR 608.2b). The chosen targets should already share a graveyard
+                // when picked by a real agent; this is the resolution-time guard.
+                sourceGraveyard ??= creature.Owner;
+                if (!ReferenceEquals(creature.Owner, sourceGraveyard)) continue;
+
+                // "...onto the battlefield under your control" — CR 110.2: the
+                // permanent enters under the caster's control. ZoneService-routed
+                // when supplied so ETB triggers fire (CR 603.6a).
+                Fx.ReturnFromGraveyardToBattlefield(creature, caster, zoneService);
+
+                reanimated.Add(creature);
+            }
+        }
+
+        using (Fx.ChangeTogether(caster))
+        {
+            foreach (var creature in reanimated)
+            {
+                // "They gain haste until end of turn." (CR 702.10) — Layer 6
+                // keyword grant. No-op silently when no ActiveEffects service is
+                // wired (shape mode). Haste also clears summoning sickness so the
+                // creature is attack-ready immediately (CR 702.10b).
+                if (creature.ActiveEffects != null)
+                {
+                    creature.ActiveEffects.Register(
+                        AbilityEffects.GrantUntilEndOfTurn(creature, GrantedKeyword));
+                }
+                creature.HasSummoningSickness = false;
+            }
         }
 
         // "Sacrifice them at the beginning of the next end step." (CR 603.7) —

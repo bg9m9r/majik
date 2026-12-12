@@ -171,6 +171,7 @@ public static class EmrakulTheWorldAnewFactory
                 var creatures = targetPlayer.Zones.Battlefield.GetCards()
                     .Creatures()
                     .ToList();
+                using var change = Majik.Core.Primitives.Fx.ChangeTogether(effects);
                 foreach (var creature in creatures)
                 {
                     // CR 613.2 — gain control: register a control-changing

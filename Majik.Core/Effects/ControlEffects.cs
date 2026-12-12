@@ -1,4 +1,5 @@
 using Majik.Core.Cards;
+using Majik.Core.Definitions;
 using Majik.Core.Layers;
 using Majik.Core.Players;
 using Majik.Core.Targeting;
@@ -22,11 +23,11 @@ public static class ControlEffects
     /// <summary>"Gain control of [permanent]", with no duration: for as long as
     /// it stays on the battlefield (CR 611.2a, 400.7).</summary>
     public static DefinedEffect Gain(Permanent target, Player newController) =>
-        Make(target, newController, DurationDef.Indefinite, new ControlGrant(whileOnBattlefield: null));
+        Make(target, newController, DurationDef.Indefinite);
 
     /// <summary>"Gain control of [permanent] until end of turn" (CR 514.2).</summary>
     public static DefinedEffect GainUntilEndOfTurn(Permanent target, Player newController) =>
-        Make(target, newController, DurationDef.UntilEndOfTurn, new ControlGrant(whileOnBattlefield: null));
+        Make(target, newController, DurationDef.UntilEndOfTurn);
 
     /// <summary>"… for as long as <paramref name="keeper"/> remains on the
     /// battlefield" (CR 611.2b: Sower of Temptation): the object the keeper is
@@ -34,18 +35,22 @@ public static class ControlEffects
     public static DefinedEffect GainWhileOnBattlefield(Permanent target, Player newController, ICard keeper)
     {
         ArgumentNullException.ThrowIfNull(keeper);
-        return Make(target, newController, DurationDef.Indefinite, new ControlGrant(TrackedObject.Of(keeper)));
+        return GainWhile(target, newController, keeper, new DurationDef.Conditional(
+            Seq.Of(new DurationCondition(DurationObject.Source, DurationState.OnBattlefield))));
     }
 
-    private static DefinedEffect Make(Permanent target, Player newController, DurationDef duration, ControlGrant grant)
+    public static DefinedEffect GainWhile(Permanent target, Player newController, ICard? source,
+        DurationDef.Conditional duration) => Make(target, newController, duration, source);
+
+    private static DefinedEffect Make(Permanent target, Player newController, DurationDef duration, ICard? source = null)
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(newController);
         var def = new ContinuousEffectDef(
             Selector.Source, [new LayerPart.Control(PlayerSelector.Player(newController.Ref))], duration);
-        return new DefinedEffect(def, Layer.Control, target, newController, whileOnBattlefield: true)
+        return new DefinedEffect(def, Layer.Control, target, newController, whileOnBattlefield: true, durationSource: source)
         {
-            Control = grant,
+            Control = new ControlGrant(),
         };
     }
 }
@@ -60,21 +65,15 @@ public static class ControlEffects
 /// </summary>
 internal sealed class ControlGrant
 {
-    private readonly TrackedObject? _whileOnBattlefield;
     private ContinuousEffectsService? _service;
     private Player? _withoutControlEffects;
     private bool _ended;
     // A simulated copy's permanent already has the controller the effects give.
     private bool _alreadyApplied;
 
-    public ControlGrant(TrackedObject? whileOnBattlefield) => _whileOnBattlefield = whileOnBattlefield;
-
-    /// <summary>CR 611.2b — the "for as long as" duration has not lapsed.</summary>
-    public bool Holds() => _whileOnBattlefield is null || _whileOnBattlefield.Current is { Zone: ZoneType.Battlefield };
-
     /// <summary>The same state for a simulated copy of the game, which rebinds
     /// the objects and players in it. Registering it there changes nothing.</summary>
-    public ControlGrant ForCopy() => new(_whileOnBattlefield)
+    public ControlGrant ForCopy() => new()
     {
         _withoutControlEffects = _withoutControlEffects,
         _alreadyApplied = true,

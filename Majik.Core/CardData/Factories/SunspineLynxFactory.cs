@@ -163,17 +163,20 @@ public static class SunspineLynxFactory
                 var players = ctx.Game?.AllPlayers
                     ?? (IReadOnlyList<Player>)new[] { owner };
 
-                foreach (var p in ApnapOrdering.PlayersThisTurn(players))
+                using (Fx.ChangeTogether(ctx))
                 {
-                    if (p == null || p.HasLost) continue;
+                    foreach (var p in ApnapOrdering.PlayersThisTurn(players))
+                    {
+                        if (p == null || p.HasLost) continue;
 
-                    var nonbasicLands = p.Zones.Battlefield.GetCards()
-                        .Count(c => c.HasType(CardType.Land)
-                                    && !c.HasSupertype(CardSupertype.Basic));
+                        var nonbasicLands = p.Zones.Battlefield.GetCards()
+                            .Count(c => c.HasType(CardType.Land)
+                                        && !c.HasSupertype(CardSupertype.Basic));
 
-                    if (nonbasicLands <= 0) continue;
+                        if (nonbasicLands <= 0) continue;
 
-                    Fx.DealDamageAny(p, nonbasicLands, abilitySource);
+                        Fx.DealDamageAny(p, nonbasicLands, abilitySource);
+                    }
                 }
 
                 return ValueTask.CompletedTask;

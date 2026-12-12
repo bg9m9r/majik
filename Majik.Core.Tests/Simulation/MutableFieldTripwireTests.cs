@@ -123,6 +123,8 @@ public sealed class MutableFieldTripwireTests
 
         [typeof(PermanentState)] = new HashSet<string>
         {
+            "UntapCount",               // COPIED by value in PermanentState.CopyFor
+            "ControlChangeCount",       // COPIED by value in PermanentState.CopyFor
             "Counters",                 // COPIED (deep-copied per type)
             "ReturnsOnDeparture",       // COPIED and rebound to the simulated cards and owners (CopiedExileAbilitiesInAGameTests)
             "IsTapped",                 // COPIED

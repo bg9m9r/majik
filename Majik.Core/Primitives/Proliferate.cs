@@ -127,9 +127,12 @@ public static class Proliferate
     public static void Apply(IEnumerable<object> chosen, ReplacementBus? replacements, IEventBus? eventBus = null)
     {
         ArgumentNullException.ThrowIfNull(chosen);
-        foreach (var candidate in chosen)
+        using var members = chosen.GetEnumerator();
+        if (!members.MoveNext()) return;
+        using var change = Fx.ChangeTogether(members.Current);
+        do
         {
-            switch (candidate)
+            switch (members.Current)
             {
                 case Permanent permanent:
                     var kinds = permanent.Counters.All.Where(kv => kv.Value > 0).Select(kv => kv.Key).ToList();
@@ -141,7 +144,7 @@ public static class Proliferate
                         player.AddCounters(kind, 1);
                     break;
             }
-        }
+        } while (members.MoveNext());
     }
 }
 

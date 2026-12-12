@@ -31,6 +31,9 @@ public sealed record ResolutionContext(
     IReadOnlyList<IReadOnlyList<object>> ChosenTargets,
     CancellationToken Ct = default)
 {
+    internal Layers.DurationHistory? SourceHistory { get; init; }
+    internal Layers.DurationHistory? ResolutionHistory { get; init; }
+
     private static readonly IReadOnlyList<IReadOnlyList<object>> EmptyTargets =
         Array.Empty<IReadOnlyList<object>>();
 

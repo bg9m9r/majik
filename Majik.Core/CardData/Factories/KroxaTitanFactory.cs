@@ -270,6 +270,7 @@ public static class KroxaTitanFactory
         // Pass 2 — each opponent who didn't discard a nonland card this way
         // loses 3 life (CR 119.3). Empty-hand opponents (couldn't discard)
         // and land-discarders both fall here.
+        using var change = Fx.ChangeTogether(ctx);
         foreach (var opp in targets)
         {
             if (!discardedNonland[opp])

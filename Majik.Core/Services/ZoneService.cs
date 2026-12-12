@@ -555,6 +555,14 @@ public partial class ZoneService
             if (!card.HasLeftTheGame && card.Zone == ZoneType.Battlefield)
                 announcements.Add(Occurrence(card, card.Zone, ZoneType.None));
         MatchDepartures(announcements);
+        using (Triggers?.Layers?.ChangeTogether()) CommitDepartures(objects, announcements);
+
+        // CR 603.10a — one event: they left together (CR 800.4a).
+        AnnounceTogether(announcements);
+    }
+
+    private static void CommitDepartures(IReadOnlyList<Card> objects, List<Announcement> announcements)
+    {
         foreach (var card in objects)
         {
             if (card.HasLeftTheGame) continue;
@@ -572,9 +580,6 @@ public partial class ZoneService
             }
         }
         foreach (var announcement in announcements) announcement.Moved.CompleteDeparture();
-
-        // CR 603.10a — one event: they left together (CR 800.4a).
-        AnnounceTogether(announcements);
     }
 
     /// <summary>CR 800.4b / 800.4d — a move that cannot happen because of a
@@ -890,16 +895,19 @@ public partial class ZoneService
             return;
         }
 
-        if (Prepare(move) is { } prepared) CommitAndAnnounce(prepared);
+        if (Prepare(move) is not { } prepared) return;
+        Announcement[] made;
+        using (Triggers?.Layers?.ChangeTogether()) made = CommitOne(prepared);
+        AnnounceTogether(made);
     }
 
-    private void CommitAndAnnounce(PreparedMove prepared, Action? beforeCommit = null)
+    private Announcement[] CommitOne(PreparedMove prepared, Action? beforeCommit = null)
     {
         Announcement[] occurrences = [Occurrence(prepared.Move)];
         MatchDepartures(occurrences);
         beforeCommit?.Invoke();
         occurrences[0] = Commit(prepared, occurrences[0]);
-        AnnounceTogether(occurrences);
+        return occurrences;
     }
 
     private static void RestoreSameZone(ICard card, ZoneType fromZone)

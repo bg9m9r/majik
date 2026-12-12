@@ -294,6 +294,7 @@ public sealed class RingState
                 {
                     var everyone = _allPlayersResolver?.Invoke()
                         ?? (IReadOnlyList<Player>)new[] { _owner };
+                    using var change = Fx.ChangeTogether(_owner);
                     foreach (var p in everyone)
                     {
                         if (ReferenceEquals(p, _owner)) continue;

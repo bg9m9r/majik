@@ -126,6 +126,7 @@ public static class ElectrickeryFactory
                         () =>
                         {
                             var seen = new HashSet<Permanent>();
+                            using var change = Fx.ChangeTogether(controller);
                             foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                             {
                                 if (ReferenceEquals(pl, controller)) continue;

@@ -7,7 +7,7 @@ namespace Majik.Core.CardText.Families;
 public sealed class GrantEffectFamily : INodeFamily<EffectDef.GrantKeywords>
 {
     private static readonly System.Text.RegularExpressions.Regex Printed = EffectPhrases.Compile(
-        @"^(?<s>[^.]+?) (?<v>gains?) (?<k>[^.]+?) (?<d>until end of turn)$");
+        $@"^(?<s>[^.]+?) (?<v>gains?) (?<k>[^.]+?) (?<d>{EffectPhrases.DurationWords})$");
 
     public string Id => "effect.grant";
 

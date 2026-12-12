@@ -104,6 +104,7 @@ public static class SnapFactory
                     }),
                     new Effect("Snap — untap up to two lands", () =>
                     {
+                        using var change = Fx.ChangeTogether(landTargets.FirstOrDefault());
                         foreach (var t in landTargets)
                         {
                             // CR 608.2b — defensive type + zone check at

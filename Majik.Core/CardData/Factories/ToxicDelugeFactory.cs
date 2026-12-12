@@ -120,6 +120,7 @@ public static class ToxicDelugeFactory
                     // Same shape every -N/-N sweep uses; EOT cleanup runs
                     // through the shared layer-system expiry (CR 514.2).
                     // ---------------------------------------------------------
+                    using var change = Majik.Core.Primitives.Fx.ChangeTogether(allPlayers);
                     foreach (var pl in allPlayers)
                     {
                         foreach (var c in pl.Zones.Battlefield.GetCards().Creatures().ToList())

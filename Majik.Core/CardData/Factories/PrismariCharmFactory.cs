@@ -212,9 +212,10 @@ public static class PrismariCharmFactory
             // Resolve all chosen target tokens, dropping illegal-at-
             // resolution picks (CR 608.2b). Legal targets are Player /
             // Creature / Planeswalker — same shape as Lightning Bolt.
-            foreach (var token in slot)
+            var resolvedTargets = slot.Select(resolver).ToList();
+            using var change = Fx.ChangeTogether(resolvedTargets.FirstOrDefault());
+            foreach (var resolved in resolvedTargets)
             {
-                var resolved = resolver(token);
                 if (!Majik.Core.Targeting.DamageTargeting.IsAnyTarget(resolved)) continue;
                 Fx.DealDamageAny(resolved, DamagePerTarget);
             }

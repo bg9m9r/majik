@@ -96,6 +96,7 @@ public static class VaultOfTheArchangelFactory
             $"{CardName}: creatures you control gain deathtouch and lifelink EOT",
             () =>
             {
+                using var change = Majik.Core.Primitives.Fx.ChangeTogether(abilitySource);
                 foreach (var creature in (abilitySource.Controller ?? owner).Zones.Battlefield
                              .GetCards()
                              .Creatures())

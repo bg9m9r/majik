@@ -112,10 +112,13 @@ public static class AureliaTheWarleaderFactory
                 // "untap ALL creatures you control" (CR 701.20a) — including
                 // Aurelia herself (printed "all", not "all other"). Untapping an
                 // already-untapped creature is a no-op.
-                foreach (var c in rc.You(abilitySource).Zones.Battlefield.GetCards()
-                             .Creatures().ToList())
+                using (Majik.Core.Primitives.Fx.ChangeTogether(rc))
                 {
-                    Majik.Core.Primitives.Fx.Untap(c);
+                    foreach (var c in rc.You(abilitySource).Zones.Battlefield.GetCards()
+                                 .Creatures().ToList())
+                    {
+                        Majik.Core.Primitives.Fx.Untap(c);
+                    }
                 }
 
                 // "After this phase, there is an additional combat phase."

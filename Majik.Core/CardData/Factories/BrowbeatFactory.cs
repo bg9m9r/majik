@@ -158,15 +158,18 @@ public static class BrowbeatFactory
                                         SourceName = CardName,
                                     })).ConfigureAwait(false);
                             var anyAccepted = false;
-                            foreach (var (player, accepts) in answers)
+                            using (Fx.ChangeTogether(ctx))
                             {
-                                if (!accepts) continue;
+                                foreach (var (player, accepts) in answers)
+                                {
+                                    if (!accepts) continue;
 
-                                anyAccepted = true;
-                                // CR 119 — Browbeat deals 5 damage to the
-                                // accepting player, through the damage funnel
-                                // with Browbeat as its source (CR 609.7, 615).
-                                Fx.DealDamage(player, DamageAmount);
+                                    anyAccepted = true;
+                                    // CR 119 — Browbeat deals 5 damage to the
+                                    // accepting player, through the damage funnel
+                                    // with Browbeat as its source (CR 609.7, 615).
+                                    Fx.DealDamage(player, DamageAmount);
+                                }
                             }
 
                             // "If no one does, target player draws three

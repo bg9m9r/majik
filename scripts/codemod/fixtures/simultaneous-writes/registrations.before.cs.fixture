@@ -1,0 +1,9 @@
+using Majik.Core.Effects;
+
+class Instruction
+{
+    void Apply(ContinuousEffectsService effects, object[] cards)
+    {
+        foreach (var card in cards) effects.Register(card);
+    }
+}

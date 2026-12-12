@@ -166,7 +166,7 @@ public static class SandstormSalvagerFactory
             "they gain trample until end of turn",
             ctx =>
             {
-                var controller = abilitySource.Controller ?? owner;
+                var controller = ctx.You(abilitySource);
 
                 // CR 608.2 — snapshot the affected set before mutating
                 // (a fresh token can't be created mid-iteration here, but the
@@ -176,18 +176,26 @@ public static class SandstormSalvagerFactory
                     .Where(c => c.IsToken)
                     .ToList();
 
+                using (Fx.ChangeTogether(controller))
+                {
+                    foreach (var token in tokens)
+                    {
+                        // CR 121.1 / CR 614 — one +1/+1 counter, routed so
+                        // Hardened Scales / Doubling Season rewrite the count.
+                        CountersService.Add(
+                            token, CounterType.PlusOnePlusOne, CounterAmount,
+                            ResolvingGame.Replacements(ctx, replacements), ResolvingGame.EventBus(ctx, eventBus));
+                    }
+                }
+
+                var effects = ResolvingGame.Effects(ctx, continuousEffects);
+                using var grants = effects?.ChangeTogether();
                 foreach (var token in tokens)
                 {
-                    // CR 121.1 / CR 614 — one +1/+1 counter, routed so
-                    // Hardened Scales / Doubling Season rewrite the count.
-                    CountersService.Add(
-                        token, CounterType.PlusOnePlusOne, CounterAmount,
-                        ResolvingGame.Replacements(ctx, replacements), ResolvingGame.EventBus(ctx, eventBus));
-
                     // CR 702.19 / 613.1c Layer 6 — grant trample until end of
                     // turn (CR 514.2). One effect per token; no-op when no
                     // continuous-effects service is wired.
-                    ResolvingGame.Effects(ctx, continuousEffects)?.Register(
+                    effects?.Register(
                         AbilityEffects.GrantUntilEndOfTurn(token, GrantedKeyword));
                 }
             });

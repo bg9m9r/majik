@@ -16,8 +16,8 @@ public abstract partial record EffectDef
             ArgumentNullException.ThrowIfNull(who);
             ArgumentNullException.ThrowIfNull(power);
             ArgumentNullException.ThrowIfNull(toughness);
-            if (!Equals(duration, DurationDef.UntilEndOfTurn))
-                throw new ArgumentException("Only an until-end-of-turn power and toughness change is built.", nameof(duration));
+            if (duration != DurationDef.UntilEndOfTurn && duration is not DurationDef.Conditional)
+                throw new ArgumentException("Only a timed or conditional power and toughness change is built.", nameof(duration));
             Who = who;
             Power = power;
             Toughness = toughness;
@@ -42,15 +42,16 @@ public abstract partial record EffectDef
 
         private ValueTask Change(EffectContext context, IReadOnlyList<object> group)
         {
-            // The one duration built (CR 514.2, 611.2a): a node that holds another is not played as if it held this one.
-            if (!Equals(Duration, DurationDef.UntilEndOfTurn))
-                throw new NotSupportedException($"A {Duration.GetType().Name} change is not built: only until end of turn.");
+            if (Duration != DurationDef.UntilEndOfTurn && Duration is not DurationDef.Conditional)
+                throw new NotSupportedException($"A {Duration.GetType().Name} duration is not supported.");
             var power = Power.Evaluate(context);
             var toughness = Toughness.Evaluate(context);
+            using var change = Affecting.ChangeTogether(group);
             foreach (var affected in group)
             {
                 if (Affecting.Permanent(affected, Who) is not { } creature) continue;
-                creature.ActiveEffects!.Register(PtEffects.PumpUntilEndOfTurn(creature, power, toughness));
+                creature.ActiveEffects!.Register(PtEffects.Pump(creature, power, toughness, Duration,
+                    context.CurrentSource, context.Controller), context.Resolution);
             }
             return ValueTask.CompletedTask;
         }

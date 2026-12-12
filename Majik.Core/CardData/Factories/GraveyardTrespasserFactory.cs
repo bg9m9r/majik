@@ -234,9 +234,12 @@ public static class GraveyardTrespasserFactory
         // CR 119.3 — drain. Front: once-if-any; back: once-per-creature-card.
         var drain = perCreatureDrain ? creatureCardsExiled : 1;
         // CR 102.3, 800.4a — each opponent still in the game.
-        foreach (var opp in ContextOpponents.Of(scope, controller))
+        using (Fx.ChangeTogether(rc))
         {
-            Fx.LoseLife(opp, drain);
+            foreach (var opp in ContextOpponents.Of(scope, controller))
+            {
+                Fx.LoseLife(opp, drain);
+            }
         }
         Fx.GainLife(controller, drain);
     }

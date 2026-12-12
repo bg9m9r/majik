@@ -72,6 +72,7 @@ public sealed class ArcTrailTemplate : ISpellTemplate
                         $"Arc Trail: {MajorDamage} damage to any target and {MinorDamage} to any other target",
                         () =>
                         {
+                            using var damage = Effects.DamageFunnel.Simultaneously();
                             Fx.DealDamageAny(major, MajorDamage);
                             Fx.DealDamageAny(minor, MinorDamage);
                         }),

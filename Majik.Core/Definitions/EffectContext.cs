@@ -34,6 +34,8 @@ public sealed class EffectContext
     /// ability was built on when the context names none.</summary>
     public Permanent? Source => _resolution.Source ?? _card as Permanent;
 
+    internal Permanent? CurrentSource => SourceHasLeft ? null : Source;
+
     /// <summary>CR 400.7 — the source has left the battlefield since the ability
     /// was put on the stack: it is a new object now, and "this creature" is none
     /// of it. Last-known information (<see cref="SourceView"/>) is for reading.</summary>

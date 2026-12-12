@@ -60,6 +60,7 @@ public sealed class SupportTemplate : ISpellTemplate
                 var picks = p.Targets[0];
                 return new IEffect[] { new Effect($"support {n}", () =>
                 {
+                    using var change = Majik.Core.Primitives.Fx.ChangeTogether(ctx.Effects);
                     foreach (var raw in picks)
                     {
                         var resolved = resolver(raw);

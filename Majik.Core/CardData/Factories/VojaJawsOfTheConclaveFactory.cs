@@ -206,6 +206,7 @@ public static class VojaJawsOfTheConclaveFactory
             var creatures = controller.Zones.Battlefield.GetCards()
                 .Creatures()
                 .ToList();
+            using var change = Fx.ChangeTogether(ctx);
             foreach (var creature in creatures)
             {
                 CountersService.Add(creature, CounterType.PlusOnePlusOne, x, replacements);

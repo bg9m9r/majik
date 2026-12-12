@@ -37,6 +37,7 @@ public static class BattleCry
             {
                 Effect.WithContext($"{card.Name}: Battle cry — each other attacking creature +1/+0 EOT", rc =>
                 {
+                    using var change = Majik.Core.Primitives.Fx.ChangeTogether(rc);
                     foreach (var attacker in Majik.Core.Combat.CombatStatus.AttackingCreatures(rc.You(card)))
                     {
                         // "each OTHER attacking creature" (CR 702.91a).

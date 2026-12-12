@@ -133,9 +133,12 @@ public static class VoldarenEpicureFactory
                 // matching Creeping Chill's shape (deferred at the primitive
                 // level).
                 var controller = ctx.You(abilitySource);
-                foreach (var opp in ContextOpponents.Of(ctx, controller))
+                using (Fx.ChangeTogether(ctx))
                 {
-                    Fx.DealDamageAny(opp, EtbDamageAmount);
+                    foreach (var opp in ContextOpponents.Of(ctx, controller))
+                    {
+                        Fx.DealDamageAny(opp, EtbDamageAmount);
+                    }
                 }
 
                 // Clause 2 — "you create a Blood token". CR 111.10 —

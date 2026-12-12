@@ -112,11 +112,13 @@ public static class SearingBlazeFactory
                         var amount = IsLandfallActive(controller, turnStateResolver)
                             ? LandfallDamage
                             : BaseDamage;
-                        Majik.Core.CardData.SpellTemplates.Templates.Damage.DamageSpellFactory.Deal(replacements, stack, eventBus, controller, playerOrPw, amount);
                         // CR 608.2b — a creature no longer controlled by that
                         // player is an illegal target: it is dealt nothing.
                         var named = Majik.Core.Targeting.TargetCollection.ControllerNamedBy(playerOrPw);
-                        if (creature is Permanent perm && ReferenceEquals(perm.Controller ?? perm.Owner, named))
+                        var damageCreature = creature is Permanent perm && ReferenceEquals(perm.Controller ?? perm.Owner, named);
+                        using var damage = Effects.DamageFunnel.Simultaneously();
+                        Majik.Core.CardData.SpellTemplates.Templates.Damage.DamageSpellFactory.Deal(replacements, stack, eventBus, controller, playerOrPw, amount);
+                        if (damageCreature)
                             Majik.Core.CardData.SpellTemplates.Templates.Damage.DamageSpellFactory.Deal(replacements, stack, eventBus, controller, creature, amount);
                     }),
                 };

@@ -692,6 +692,7 @@ public static class OracleManaBinder
                 // CR 102.4 — "each opponent" of the ability's controller, read
                 // from the live player set at activation. The controller passed
                 // to the payer (`activator`) IS the ability's controller.
+                using var change = Fx.ChangeTogether(activator);
                 foreach (var opp in Majik.Core.Game.GamePlayersRegistry.OpponentsOf(activator))
                 {
                     Fx.GainLife(opp, lifeGainPerOpponent);

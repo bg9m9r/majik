@@ -200,6 +200,7 @@ public static class AtarkasCommandFactory
             // CR 800.4 — "each opponent" = every player who is not the caster.
             // CR 119.3 — damage to a player reduces their life total;
             // Fx.DealDamage routes Player → Player.LoseLife (CR 119.8).
+            using var change = Fx.ChangeTogether(caster);
             foreach (var opp in ApnapOrdering.PlayersThisTurn(allPlayers))
             {
                 if (ReferenceEquals(opp, caster)) continue;
@@ -266,6 +267,7 @@ public static class AtarkasCommandFactory
                     .Creatures()
                     .ToList();
 
+                using var change = Fx.ChangeTogether(caster);
                 foreach (var creature in creatures)
                 {
                     if (creature.Zone != ZoneType.Battlefield) continue;

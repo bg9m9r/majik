@@ -137,9 +137,12 @@ public static class ZulaportCutthroatFactory
             {
                 // CR 109.5, 603.3a, 603.10a — the controller the card had as it died.
                 var controller = ctx.You(abilitySource);
-                foreach (var opp in ContextOpponents.Of(ctx, controller))
+                using (Fx.ChangeTogether(ctx))
                 {
-                    Fx.LoseLife(opp, DrainAmount);
+                    foreach (var opp in ContextOpponents.Of(ctx, controller))
+                    {
+                        Fx.LoseLife(opp, DrainAmount);
+                    }
                 }
                 Fx.GainLife(controller, GainAmount);
                 return ValueTask.CompletedTask;

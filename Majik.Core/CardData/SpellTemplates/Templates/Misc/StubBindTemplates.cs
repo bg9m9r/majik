@@ -170,6 +170,7 @@ public sealed class UpToNCantBlockTemplate : ISpellTemplate
                 var resolved = slots.Select(s => resolver(s)).OfType<Creature>().ToList();
                 return new IEffect[] { new Effect($"cant-block up to {n} EOT", () =>
                 {
+                    using var change = Fx.ChangeTogether(effects);
                     foreach (var c in resolved)
                         effects.Register(RuleEffects.Cant(CombatRestriction.CannotBlock, c));
                 }) };
@@ -208,6 +209,7 @@ public sealed class UntapAllYourCreaturesTemplate : ISpellTemplate
             EffectFactory: _ => new IEffect[] { Effect.WithContext("untap your creatures", rc =>
             {
                 var you = rc.YouOf(caster);
+                using var change = Fx.ChangeTogether(you);
                 foreach (var p in you.Zones.Battlefield.GetCards().Creatures())
                 {
                     Majik.Core.Primitives.Fx.Untap(p);
@@ -246,6 +248,7 @@ public sealed class PlusOneCounterEachYouControlTemplate : ISpellTemplate
             EffectFactory: _ => new IEffect[] { Effect.WithContext("+1/+1 each you control", rc =>
             {
                 var you = rc.YouOf(caster);
+                using var change = Fx.ChangeTogether(you);
                 foreach (var c in you.Zones.Battlefield.GetCards().Creatures())
                 {
                     CountersService.Add(c, Majik.Core.Counters.CounterType.PlusOnePlusOne, 1);

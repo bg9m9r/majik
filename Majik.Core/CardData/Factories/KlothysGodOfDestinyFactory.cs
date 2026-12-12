@@ -79,6 +79,7 @@ public static class KlothysGodOfDestinyFactory
                 }
 
                 Fx.GainLife(controller, LifeGain);
+                using var change = Fx.ChangeTogether(ctx);
                 foreach (var opponent in ContextOpponents.Of(ctx, controller))
                 {
                     Fx.DealDamageAny(opponent, DamageToEachOpponent, card);

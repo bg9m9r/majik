@@ -124,6 +124,7 @@ public static class ElectrolyzeFactory
                                 ? NormalizeAllocation(distribute(legal), legal)
                                 : DefaultAllocation(legal);
 
+                            using var change = Fx.ChangeTogether(caster);
                             foreach (var (target, amount) in allocation)
                             {
                                 if (amount <= 0) continue;

@@ -308,6 +308,7 @@ public static class GlissaSunslayerFactory
             .Select(kvp => kvp.Key)
             .ToList();
 
+        using var change = Fx.ChangeTogether(permanent);
         foreach (var type in present)
         {
             if (remaining <= 0) break;

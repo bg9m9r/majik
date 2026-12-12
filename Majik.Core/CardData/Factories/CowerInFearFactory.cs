@@ -106,6 +106,7 @@ public static class CowerInFearFactory
         // Snapshot each player's creature list before applying effects so
         // any same-step zone-move side effects don't disturb enumeration
         // (matching Pyroclasm / AngerOfTheGods snapshot pattern).
+        using var change = Majik.Core.Primitives.Fx.ChangeTogether(caster);
         foreach (var player in allPlayers)
         {
             if (ReferenceEquals(player, caster)) continue;

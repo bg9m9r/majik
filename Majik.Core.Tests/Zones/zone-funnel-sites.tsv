@@ -126,7 +126,6 @@ hand-add	Keywords/DredgeFactory.cs	1
 hand-add	Keywords/TypedCyclingFactory.cs	1
 hand-add	Primitives/Fx.cs	4
 set-after-add	CardData/Adventures/AdventureState.cs	1
-set-after-add	CardData/Definitions/CardDefRuntime.cs	2
 set-after-add	CardData/Factories/AbbotOfKeralKeepFactory.cs	1
 set-after-add	CardData/Factories/AcrobaticManeuverFactory.cs	1
 set-after-add	CardData/Factories/AetherVialFactory.cs	1

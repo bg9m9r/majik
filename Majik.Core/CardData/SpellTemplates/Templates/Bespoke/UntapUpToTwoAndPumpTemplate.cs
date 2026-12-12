@@ -1,3 +1,4 @@
+using Majik.Core.Primitives;
 using System.Text.RegularExpressions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
@@ -69,16 +70,12 @@ public sealed class UntapUpToTwoAndPumpTemplate : ISpellTemplate
                 var chosen = param.Targets.Count > 0 ? param.Targets[0] : Array.Empty<object>();
                 return new IEffect[] { new Effect($"untap-up-to-two-and-pump +{p}/+{t}", () =>
                 {
-                    foreach (var raw in chosen)
-                    {
-                        var resolved = resolver(raw);
-                        if (resolved is not Permanent c || !c.IsEffectivelyCreature()) continue;
-                        Majik.Core.Primitives.Fx.Untap(c);
-                        if ((p != 0 || t != 0) && c.ActiveEffects is not null)
-                        {
-                            c.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(c, p, t));
-                        }
-                    }
+                    var creatures = chosen.Select(resolver).OfType<Permanent>().Where(c => c.IsEffectivelyCreature()).ToList();
+                    Fx.UntapTogether(creatures.ToList(), creatures.FirstOrDefault()?.ActiveEffects);
+                    if (p == 0 && t == 0) return;
+                    using var change = Fx.ChangeTogether(creatures.FirstOrDefault());
+                    foreach (var creature in creatures)
+                        creature.ActiveEffects?.Register(PtEffects.PumpUntilEndOfTurn(creature, p, t));
                 }) };
             });
     }

@@ -211,11 +211,14 @@ public static class FelidarRetreatFactory
             .Where(c => c.Zone == ZoneType.Battlefield)
             .ToList();
 
+        using (Majik.Core.Primitives.Fx.ChangeTogether(controller))
+        {
+            foreach (var creature in creatures)
+                CountersService.Add(creature, CounterType.PlusOnePlusOne, 1);
+        }
+        using var grants = Majik.Core.Primitives.Fx.ChangeTogether(controller);
         foreach (var creature in creatures)
         {
-            // CR 122 — put a +1/+1 counter on each.
-            CountersService.Add(creature, CounterType.PlusOnePlusOne, 1);
-
             // CR 702.21 / CR 613.1f Layer 6 — grant vigilance until end of turn
             // (CR 514.2 cleanup expiry). Read back by
             // CombatAbilities.HasVigilance.

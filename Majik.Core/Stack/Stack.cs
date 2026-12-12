@@ -149,6 +149,7 @@ public class Stack
         else if (stackObject is Majik.Core.Abilities.ActivatedAbility { Source: Card { Zone: Zones.ZoneType.Battlefield } source } ability)
         {
             ability.SourceObject ??= source.Ref;
+            ability.SourceHistory ??= Layers.DurationHistory.Of(source);
         }
     }
 

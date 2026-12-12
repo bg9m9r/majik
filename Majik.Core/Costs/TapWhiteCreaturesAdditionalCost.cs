@@ -48,7 +48,10 @@ public sealed class TapWhiteCreaturesAdditionalCost : IAdditionalCost, ITapChoic
             ? c
             : eligible.Take(Count).ToList();
         _chosen = null;
-        foreach (var p in tapped) Fx.Tap(p, caster, asCost: true);
+        using (Fx.ChangeTogether(caster))
+        {
+            foreach (var p in tapped) Fx.Tap(p, caster, asCost: true);
+        }
         return true;
     }
 }

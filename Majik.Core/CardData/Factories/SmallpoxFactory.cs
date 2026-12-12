@@ -156,7 +156,10 @@ public static class SmallpoxFactory
         var players = EachPlayer.Of(rc);
 
         // 1. CR 119 — each player loses 1 life (life loss, not damage).
-        foreach (var pl in ApnapOrdering.PlayersThisTurn(players)) Fx.LoseLife(pl, LifeLoss);
+        using (Fx.ChangeTogether(rc))
+        {
+            foreach (var pl in ApnapOrdering.PlayersThisTurn(players)) Fx.LoseLife(pl, LifeLoss);
+        }
 
         // 2. CR 701.8 — each player discards a card of their choice.
         var discards = await EachPlayer.ChooseAsync<ICard?>(

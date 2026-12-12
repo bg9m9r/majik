@@ -9,7 +9,7 @@ namespace Majik.Core.CardText.Families;
 public sealed class PumpAndGrantEffectFamily : INodeFamily<EffectDef.Sequence>
 {
     private static readonly System.Text.RegularExpressions.Regex Printed = EffectPhrases.Compile(
-        $@"^(?<s>[^.]+?) (?<v>gets?) (?<p>{EffectPhrases.Pt})/(?<t>{EffectPhrases.Pt}) and (?<w>gains?) (?<k>[^.]+?) (?<d>until end of turn)$");
+        $@"^(?<s>[^.]+?) (?<v>gets?) (?<p>{EffectPhrases.Pt})/(?<t>{EffectPhrases.Pt}) and (?<w>gains?) (?<k>[^.]+?) (?<d>{EffectPhrases.DurationWords})$");
 
     public string Id => "effect.pump-and-grant";
 

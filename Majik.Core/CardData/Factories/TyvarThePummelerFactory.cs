@@ -171,6 +171,7 @@ public static class TyvarThePummelerFactory
 
         if (x <= 0) return;
 
+        using var change = Majik.Core.Primitives.Fx.ChangeTogether(controller);
         foreach (var creature in creatures)
         {
             // CR 613.1c Layer 7c — +X/+X pump until end of turn. Shape-only

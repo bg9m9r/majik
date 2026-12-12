@@ -139,6 +139,7 @@ public static class RecklessRageFactory
                         {
                             // CR 608.2b — resolution-time legality: only deal
                             // damage to targets that are still creatures.
+                            using var damage = Effects.DamageFunnel.Simultaneously();
                             if (opponentTarget is Creature) Fx.DealDamageAny(opponentTarget, OpponentDamage);
                             if (ownTarget is Creature) Fx.DealDamageAny(ownTarget, SelfDamage);
                         }),

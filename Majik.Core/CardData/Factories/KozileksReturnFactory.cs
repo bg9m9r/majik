@@ -259,6 +259,7 @@ public static class KozileksReturnFactory
                     // CR 608.2 — "If you do, this card deals 5 damage to each
                     // creature." Gated on the exile succeeding above
                     // (CR 109.5 sweep over every supplied battlefield).
+                    using var change = Majik.Core.Primitives.Fx.ChangeTogether(ctx);
                     foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                     {
                         foreach (var creature in pl.Zones.Battlefield.GetCards()
@@ -290,6 +291,7 @@ public static class KozileksReturnFactory
                 $"{CardName}: deal {SweepDamage} damage to each creature",
                 () =>
                 {
+                    using var change = Majik.Core.Primitives.Fx.ChangeTogether(allPlayers);
                     foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                     {
                         foreach (var creature in pl.Zones.Battlefield.GetCards()

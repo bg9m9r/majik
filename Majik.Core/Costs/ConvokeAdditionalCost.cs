@@ -129,9 +129,12 @@ public sealed class ConvokeAdditionalCost : IPaysPartOfTotal
     {
         if (!CanPay(caster)) return false;
 
-        foreach (var c in Chosen)
+        using (Majik.Core.Primitives.Fx.ChangeTogether(caster))
         {
-            Majik.Core.Primitives.Fx.Tap(c, caster, asCost: true);
+            foreach (var c in Chosen)
+            {
+                Majik.Core.Primitives.Fx.Tap(c, caster, asCost: true);
+            }
         }
 
         return true;

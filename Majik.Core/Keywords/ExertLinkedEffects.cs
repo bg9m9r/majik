@@ -28,7 +28,10 @@ public sealed class SourceGetsUntilEndOfTurnEffect(int power, int toughness, IRe
         var effects = ((Players.Player?)ctx.Controller)?.Game?.Services.Effects ?? source.ActiveEffects;
         if (effects is null) return ValueTask.CompletedTask;
         if (Power != 0 || Toughness != 0) effects.Register(PtEffects.PumpUntilEndOfTurn(source, Power, Toughness));
-        foreach (var keyword in Keywords) effects.Register(AbilityEffects.GrantUntilEndOfTurn(source, keyword));
+        using (Majik.Core.Primitives.Fx.ChangeTogether(effects))
+        {
+            foreach (var keyword in Keywords) effects.Register(AbilityEffects.GrantUntilEndOfTurn(source, keyword));
+        }
         return ValueTask.CompletedTask;
     }
 }
@@ -42,9 +45,12 @@ public sealed class CreaturesYouControlGetUntilEndOfTurnEffect(int power, int to
     public ValueTask ExecuteAsync(ResolutionContext ctx)
     {
         if ((Players.Player?)ctx.Controller is not { } you) return ValueTask.CompletedTask;
-        foreach (var creature in you.Zones.Battlefield.GetCards().Creatures().ToList())
+        using (Majik.Core.Primitives.Fx.ChangeTogether(ctx))
         {
-            (you.Game?.Services.Effects ?? creature.ActiveEffects)?.Register(PtEffects.PumpUntilEndOfTurn(creature, power, toughness));
+            foreach (var creature in you.Zones.Battlefield.GetCards().Creatures().ToList())
+            {
+                (you.Game?.Services.Effects ?? creature.ActiveEffects)?.Register(PtEffects.PumpUntilEndOfTurn(creature, power, toughness));
+            }
         }
         return ValueTask.CompletedTask;
     }
@@ -59,10 +65,13 @@ public sealed class UntapAllOtherCreaturesYouControlEffect : IEffect
     public ValueTask ExecuteAsync(ResolutionContext ctx)
     {
         if ((Players.Player?)ctx.Controller is not { } you) return ValueTask.CompletedTask;
-        foreach (var creature in you.Zones.Battlefield.GetCards().Creatures().ToList())
+        using (Majik.Core.Primitives.Fx.ChangeTogether(ctx))
         {
-            // CR 400.7 — a source that left and came back is another creature.
-            if (!ReferenceEquals(creature, ctx.Source) || ctx.SourceHasLeft(creature)) Primitives.Fx.Untap(creature);
+            foreach (var creature in you.Zones.Battlefield.GetCards().Creatures().ToList())
+            {
+                // CR 400.7 — a source that left and came back is another creature.
+                if (!ReferenceEquals(creature, ctx.Source) || ctx.SourceHasLeft(creature)) Primitives.Fx.Untap(creature);
+            }
         }
         return ValueTask.CompletedTask;
     }
@@ -91,7 +100,10 @@ public sealed class SourceDealsDamageToEachOpponentEffect(int amount) : IEffect
     {
         if ((Players.Player?)ctx.Controller is not { } you || ((ICard?)ctx.Source ?? ctx.SourceCard) is not { } source) return ValueTask.CompletedTask;
         // In APNAP order (CR 101.4).
-        foreach (var opponent in Primitives.EachPlayer.OpponentsOf(ctx, you)) Primitives.Fx.DealDamageFrom(source, opponent, amount);
+        using (Majik.Core.Primitives.Fx.ChangeTogether(ctx))
+        {
+            foreach (var opponent in Primitives.EachPlayer.OpponentsOf(ctx, you)) Primitives.Fx.DealDamageFrom(source, opponent, amount);
+        }
         return ValueTask.CompletedTask;
     }
 }

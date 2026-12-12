@@ -53,6 +53,10 @@ public sealed class PermanentState
     /// <summary>CR 110.5 — tapped or untapped.</summary>
     public bool IsTapped { get; internal set; }
 
+    // Simulation and rollback copy both counters with the object's status.
+    internal int UntapCount { get; set; }
+    internal int ControlChangeCount { get; set; }
+
     /// <summary>CR 708 — face down.</summary>
     public bool IsFaceDown { get; internal set; }
 

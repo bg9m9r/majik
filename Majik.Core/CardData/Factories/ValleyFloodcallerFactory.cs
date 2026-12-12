@@ -197,22 +197,22 @@ public static class ValleyFloodcallerFactory
                     .Where(IsPumped)
                     .ToList();
 
-                foreach (var creature in targets)
+                using (Majik.Core.Primitives.Fx.ChangeTogether(controller))
                 {
-                    if (creature.Zone != ZoneType.Battlefield) continue;
+                    foreach (var creature in targets)
+                    {
+                        if (creature.Zone != ZoneType.Battlefield) continue;
 
-                    // CR 613.1c Layer 7c — +1/+1; CR 514.2 — expires at the
-                    // cleanup step. Shape-only safety: without a live
-                    // ContinuousEffectsService on the creature the pump
-                    // silently no-ops rather than NRE'ing (same posture as
-                    // ZealousPersecutionFactory).
-                    creature.ActiveEffects?.Register(
-                        PtEffects.PumpUntilEndOfTurn(creature, 1, 1));
-
-                    // "Untap them." Untap throws on an already-untapped
-                    // permanent, so guard on IsTapped.
-                    Majik.Core.Primitives.Fx.Untap(creature);
+                        // CR 613.1c Layer 7c — +1/+1; CR 514.2 — expires at the
+                        // cleanup step. Shape-only safety: without a live
+                        // ContinuousEffectsService on the creature the pump
+                        // silently no-ops rather than NRE'ing (same posture as
+                        // ZealousPersecutionFactory).
+                        creature.ActiveEffects?.Register(
+                            PtEffects.PumpUntilEndOfTurn(creature, 1, 1));
+                    }
                 }
+                Majik.Core.Primitives.Fx.UntapTogether(targets.Cast<Permanent>().ToList(), controller.Game?.Services.Effects);
             });
 
         var castTrigger = new TriggeredAbility(

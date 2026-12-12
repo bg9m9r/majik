@@ -63,6 +63,7 @@ public static class BoltwaveFactory
                 $"{CardName}: deal {Damage} to each opponent",
                 () =>
                 {
+                    using var change = Fx.ChangeTogether(controller);
                     foreach (var opp in ApnapOrdering.PlayersThisTurn(opponents))
                     {
                         if (ReferenceEquals(opp, controller)) continue;

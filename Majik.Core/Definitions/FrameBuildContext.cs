@@ -136,6 +136,7 @@ public sealed class FrameBuildContext
         WhileOnBattlefield(() =>
         {
             var effects = build((Permanent)Card);
+            using var change = Majik.Core.Primitives.Fx.ChangeTogether(Build.Services.Effects);
             foreach (var effect in effects)
             {
                 if (requirement is not null) effect.RequiredAbility = (_card, requirement);
@@ -143,6 +144,7 @@ public sealed class FrameBuildContext
             }
             return () =>
             {
+                using var removal = Build.Services.Effects.ChangeTogether();
                 foreach (var effect in effects) Build.Services.Effects.Unregister(effect);
             };
         }, maxSpeed ? new MaxSpeedDef(frame) { SourceParagraph = SourceParagraph } : frame);

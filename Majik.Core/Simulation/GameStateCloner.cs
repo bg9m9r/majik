@@ -222,6 +222,7 @@ public static class GameStateCloner
             // where its cards' layered effects and its resolving effects both
             // register.
             freshCes = services.Services.Effects;
+            freshCes.RestoringSimulationEffects = true;
 
             // clonedPlayersProvider lazy lambda — available to CloneForSim overrides
             // that need a whole-roster resolver (e.g. future allPlayers-variant lords).
@@ -304,6 +305,8 @@ public static class GameStateCloner
                         cperm.ActiveEffects = freshCes;
                 }
             }
+
+            freshCes.RestoringSimulationEffects = false;
         }
 
         return new ClonedGame

@@ -13,6 +13,7 @@ public static class Registry
         new SelectBuiltBackFace(),
         new BulkZoneMoves(),
         new AwaitedDeparture(),
+        new SimultaneousWrites(),
         new ZoneTriggerConditions(),
         new FilteredObjectCosts(),
     ];

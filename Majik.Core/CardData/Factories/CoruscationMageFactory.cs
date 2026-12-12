@@ -157,9 +157,12 @@ public static class CoruscationMageFactory
                 // build and made the damage INERT in real games (resolver-null
                 // bug class; mirrors Stormbreath #2540 / Electrostatic Field).
                 var controller = ctx.You(abilitySource);
-                foreach (var opp in ContextOpponents.Of(ctx, controller))
+                using (Fx.ChangeTogether(ctx))
                 {
-                    Fx.DealDamage(opp, DamageAmount);
+                    foreach (var opp in ContextOpponents.Of(ctx, controller))
+                    {
+                        Fx.DealDamage(opp, DamageAmount);
+                    }
                 }
                 return ValueTask.CompletedTask;
             });
