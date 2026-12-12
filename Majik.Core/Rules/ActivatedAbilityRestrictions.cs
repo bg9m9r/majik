@@ -129,15 +129,16 @@ public static class ActivatedAbilityRestrictions
     /// internally by <see cref="IsActivatedAbilityRestricted(IActivatedAbility)"/>
     /// and exposed for diagnostic / test assertions.
     /// </summary>
-    public static bool IsNameRestricted(string name)
+    public static bool IsNameRestricted(string name) => IsNameRestricted(new ObjectNames(name));
+
+    private static bool IsNameRestricted(ObjectNames names)
     {
-        if (string.IsNullOrEmpty(name)) return false;
         var store = Current;
         lock (store.Gate)
         {
             foreach (var entry in store.ByName)
             {
-                if (string.Equals(entry.Name, name, StringComparison.Ordinal))
+                if (names.Has(entry.Name))
                 {
                     return true;
                 }
@@ -252,7 +253,7 @@ public static class ActivatedAbilityRestrictions
         if (ability == null) return false;
         // CR 712.8d-f. A retained reference to a hidden ability cannot activate it.
         if (ability.Source is Card source && !source.IsOnUpFace(ability)) return true;
-        if (ability.Source is ICard card && CardNames.Of(card).Any(IsNameRestricted)) return true;
+        if (ability.Source is ICard card && IsNameRestricted(CardNames.Current(card))) return true;
         var store = Current;
         lock (store.Gate)
         {
@@ -337,7 +338,7 @@ public static class ActivatedAbilityRestrictions
         // (IsManaAbilityRestricted, CR 605.1a).
         if (ability is IManaAbility) return false;
 
-        if (ability.Source is ICard card && CardNames.Of(card).Any(IsNameRestricted))
+        if (ability.Source is ICard card && IsNameRestricted(CardNames.Current(card)))
         {
             return true;
         }

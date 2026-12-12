@@ -56,7 +56,8 @@ public class EldritchEvolutionTests
             Mana: PaymentPlan.Empty,
             AllPlayers: null,
             ModeIndexes: null,
-            AdditionalCostPayments: new IAdditionalCost[] { paidCost });
+            AdditionalCostPayments: new IAdditionalCost[] { paidCost })
+        { PaidObjects = [new(0, ObjectCostAction.Sacrifice, ((IObjectSelectionCost)paidCost).PaidObjects)] };
 
     private SacrificeACreatureAdditionalCost PaySacrificeOf(Player caster, Creature toSac)
     {

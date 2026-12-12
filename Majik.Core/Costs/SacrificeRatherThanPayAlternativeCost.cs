@@ -1,7 +1,9 @@
+using System.Collections.Immutable;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -20,9 +22,14 @@ namespace Majik.Core.Costs;
 /// permanents than it needs, it cannot be paid: the cost never picks for the
 /// player.</para>
 /// </summary>
-public abstract class SacrificeRatherThanPayAlternativeCost : IAlternativeCost, ISacrificeChoiceCost
+public abstract class SacrificeRatherThanPayAlternativeCost : IAlternativeCost, ISacrificeChoiceCost, IObjectSelectionCost
 {
     private IReadOnlyList<Permanent>? _chosen;
+    private readonly ObjectCostSelection _selection;
+    private ImmutableArray<PaidObject> _paid;
+
+    ObjectCostSelection IObjectSelectionCost.Selection => _selection;
+    ImmutableArray<PaidObject> IObjectSelectionCost.PaidObjects => _paid;
 
     /// <param name="count">How many permanents the cost sacrifices.</param>
     /// <param name="noun">The printed words for them ("a nontoken blue creature", "two Mountains").</param>
@@ -32,6 +39,7 @@ public abstract class SacrificeRatherThanPayAlternativeCost : IAlternativeCost, 
         if (count <= 0) throw new ArgumentOutOfRangeException(nameof(count));
         Count = count;
         Noun = noun ?? throw new ArgumentNullException(nameof(noun));
+        _selection = new(ObjectCostAction.Sacrifice, ObjectFilter.Any, count, null, legacy: IsOfKind);
         _chosen = chosen is { Count: > 0 } ? chosen.ToList() : null;
     }
 
@@ -62,7 +70,9 @@ public abstract class SacrificeRatherThanPayAlternativeCost : IAlternativeCost, 
     /// <summary>CR 701.21a — the permanents of the kind the player controls
     /// (whoever owns them), least valuable first.</summary>
     public IReadOnlyList<Permanent> EligiblePermanents(Player player) =>
-        player == null ? Array.Empty<Permanent>() : SacrificeChoice.Eligible(player, IsOfKind);
+        player == null ? [] : _selection.Candidates(player).Cast<Permanent>().ToArray();
+
+    internal void Bind(Player payer, ICard source) => _selection.Bind(payer, source);
 
     /// <summary>CR 601.2h — stamp the player's choice; an empty list clears it.</summary>
     public void ChoosePermanents(IReadOnlyList<Permanent> chosen) =>
@@ -77,7 +87,7 @@ public abstract class SacrificeRatherThanPayAlternativeCost : IAlternativeCost, 
         && c.All(p => IsStillEligible(p, caster));
 
     private bool IsStillEligible(Permanent p, Player caster) =>
-        p.Zone == ZoneType.Battlefield && ReferenceEquals(p.Controller ?? p.Owner, caster) && IsOfKind(p);
+        SacrificeChoice.CanSacrifice(_selection.PaymentBy(caster), p) && IsOfKind(p);
 
     /// <summary>The permanents to sacrifice: the player's choice, or, when the
     /// eligible permanents are exactly the number needed, those. Null when
@@ -96,12 +106,18 @@ public abstract class SacrificeRatherThanPayAlternativeCost : IAlternativeCost, 
     public bool CanCastFor(ICard card, Player caster)
     {
         if (caster == null) return false;
+        Bind(caster, card);
         if (_chosen is not null) return HasValidChoice(caster) && !_chosen.Any(p => ReferenceEquals(p, card));
         return EligiblePermanents(caster).Count(p => !ReferenceEquals(p, card)) >= Count;
     }
 
     /// <summary>CR 601.2h — the chosen permanents are still there to sacrifice.</summary>
-    public bool CanPayAtCast(ICard card, Player caster) => caster != null && Picks(caster) is not null;
+    public bool CanPayAtCast(ICard card, Player caster)
+    {
+        if (caster is null) return false;
+        Bind(caster, card);
+        return Picks(caster) is not null;
+    }
 
     /// <summary>
     /// CR 601.2h — paid as the spell is cast, not when it resolves: sacrifice
@@ -109,8 +125,10 @@ public abstract class SacrificeRatherThanPayAlternativeCost : IAlternativeCost, 
     /// </summary>
     public void PayAtCast(ICard card, Player caster)
     {
-        if (Picks(caster) is not { } picks) return;
-        SacrificeCostHelper.Sacrifice(caster, picks);
+        if (!CanPayAtCast(card, caster) || Picks(caster) is not { } picks) return;
+        _selection.Choose(picks);
+        var (_, paid) = SacrificeCostHelper.PaySelection(_selection, caster, Description, allowDefault: false);
+        _paid = paid;
     }
 
     /// <summary>Nothing to do on resolution: the cost was paid at cast.</summary>

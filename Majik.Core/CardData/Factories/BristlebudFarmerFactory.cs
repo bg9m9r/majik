@@ -4,6 +4,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
@@ -184,16 +185,11 @@ public static class BristlebudFarmerFactory
             {
                 var controller = ctx.You(abilitySource);
 
-                // "you may sacrifice a Food" — v1 takes the line whenever a
-                // Food is available (CR 116.1b decline = shared Food-prompt
-                // gap). The SacrificeAFoodCost picks + sacrifices the first
-                // Food the controller controls.
-                var foodCost = new UnderworldCookbookFactory.SacrificeAFoodCost();
-                if (!await Majik.Core.Primitives.ResolutionPayment.PayChosenAsync(ctx, controller, foodCost).ConfigureAwait(false))
-                {
-                    // No Food → "if you do" fails; mill + recur don't happen.
-                    return;
-                }
+                var foodCost = new Majik.Core.Costs.SacrificeFilteredCost(
+                    Majik.Core.Targeting.ObjectFilter.Is(CardSubtype.Food), 1, "sacrifice a Food", abilitySource);
+                var offer = PaymentOffer.MayPay(controller, Majik.Core.ValueObjects.ManaCost.Zero, abilitySource,
+                    "mill three cards and return a permanent card from among them", BotIntent.CardAdvantage, [foodCost]);
+                if (!await ResolutionPayment.TryPayAsync(offer, ctx).ConfigureAwait(false)) return;
 
                 // "If you do, mill three cards. You may put a permanent card
                 // from among them into your hand." (CR 701.13b mill = top N
@@ -220,8 +216,7 @@ public static class BristlebudFarmerFactory
             controller: owner,
             condition: Triggers.OnAttackSelf(card),
             effects: new IEffect[] { attackEffect },
-            activeZones: new[] { ZoneType.Battlefield },
-            optionalPrompt: new OptionalTriggerPrompt("Bristlebud Farmer: sacrifice a Food and mill three?", BotIntent.None));
+            activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(attackTrigger);
         triggers?.RegisterTriggeredAbility(attackTrigger);

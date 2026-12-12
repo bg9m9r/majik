@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Counters;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
+using Majik.Core.Effects;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
 using Majik.TestSupport;
@@ -18,6 +19,84 @@ namespace Majik.Core.Tests.Rules;
 /// </summary>
 public class LastKnownByObjectTests
 {
+    private sealed class Rename(Creature target) : ContinuousEffect
+    {
+        public override Layer Layer => Layer.Text;
+        public override bool AppliesTo(Creature creature) => creature == target;
+        public override void Apply(CreatureCharacteristics chars) => chars.Name = "Legitimate Businessperson";
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALayerThreeNameIsCurrentAndLastKnownButIsNotCopied(bool afterDeparture)
+    {
+        using var game = new TestGame();
+        using var scope = game.Game.EnterScope();
+        var bear = (Creature)game.Place(game.Alice, "Grizzly Bears");
+        var original = bear.Ref;
+        game.Services.Effects.Register(new Rename(bear));
+        game.Services.Effects.Compute(bear).Name.Should().Be("Legitimate Businessperson");
+
+        if (afterDeparture)
+        {
+            Move(game, bear, ZoneType.Graveyard);
+            var last = game.Game.LastKnown(original)!;
+            last.Copiable!.Spec.Values.Names.ToList().Should().Equal("Grizzly Bears");
+            last.Names.ToList().Should().Equal("Legitimate Businessperson");
+        }
+        else
+        {
+            CopyEffects.CopiableValuesOf(bear).Spec.Values.Names.ToList().Should().Equal("Grizzly Bears");
+            CardNames.Of(bear).Should().Equal("Legitimate Businessperson");
+        }
+    }
+
+    [Fact]
+    public void ANameChangingEffectMovesTheBearerOfANamedGrantBeforeAnyLayerRead()
+    {
+        using var game = new TestGame();
+        using var scope = game.Game.EnterScope();
+        var bear = (Creature)game.Place(game.Alice, "Grizzly Bears");
+        var lord = game.Place(game.Alice, new Enchantment("Lord", "{2}"));
+        var effects = game.Services.Effects;
+        effects.Register(AbilityEffects.PermanentsHave(lord,
+            Majik.Core.Targeting.ObjectFilter.Named("Legitimate Businessperson"),
+            GrantedAbility.Keyword("Flying")));
+        var rename = new Rename(bear);
+        effects.Register(rename);
+        bear.Abilities.OfType<KeywordAbility>().Should().ContainSingle(a => a.Keyword == "Flying");
+        effects.Unregister(rename);
+        bear.Abilities.OfType<KeywordAbility>().Should().NotContain(a => a.Keyword == "Flying");
+    }
+
+    [Fact]
+    public void TheGraveyardObjectRetainsItsNamesWhenExiled()
+    {
+        using var game = new TestGame();
+        var room = (Permanent)game.Place(game.Alice, "Bottomless Pool // Locker Room", ZoneType.Graveyard);
+        var reference = room.Ref;
+        Move(game, room, ZoneType.Exile);
+        game.Game.LastKnown(reference)!.Names.ToList().Should().Equal("Bottomless Pool", "Locker Room");
+    }
+
+    [Fact]
+    public void ProtectionChecksTheNameOfTheObjectThatProducedTheDeathTrigger()
+    {
+        using var game = new TestGame();
+        var hero = (Creature)game.Place(game.Alice, "Heartfire Hero");
+        var rename = new Rename(hero);
+        game.Services.Effects.Register(rename);
+        Move(game, hero, ZoneType.Graveyard);
+        PutTriggersOnStack(game);
+        var trigger = game.Services.Stack.GetAll().OfType<TriggeredAbility>().Single();
+        game.Services.Effects.Unregister(rename);
+        Move(game, hero, ZoneType.Battlefield);
+
+        new Majik.Core.Rules.ProtectionQuality.Named("Legitimate Businessperson").Matches(trigger).Should().BeTrue();
+        new Majik.Core.Rules.ProtectionQuality.Named("Heartfire Hero").Matches(trigger).Should().BeFalse();
+    }
+
     private static void Move(TestGame game, ICard card, ZoneType to) =>
         game.Services.Zones.MoveCard(card, card.Zone, to);
 

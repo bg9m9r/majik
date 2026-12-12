@@ -144,7 +144,8 @@ public static class ExtirpateFactory
                         "Extirpate's target has no owner.");
                 }
                 var targetOwner = target.Owner;
-                var targetName = target.Name;
+                var names = CardNames.Current(target);
+                var targetName = names.Display;
 
                 return new IEffect[]
                 {
@@ -154,11 +155,11 @@ public static class ExtirpateFactory
                         {
                             var sweep = new List<ICard>();
                             sweep.AddRange(targetOwner.Zones.Graveyard.GetCards()
-                                .Where(c => string.Equals(c.Name, targetName, StringComparison.OrdinalIgnoreCase)));
+                                .Where(c => CardNames.Current(c).Shares(names)));
                             sweep.AddRange(targetOwner.Zones.Hand.GetCards()
-                                .Where(c => string.Equals(c.Name, targetName, StringComparison.OrdinalIgnoreCase)));
+                                .Where(c => CardNames.Current(c).Shares(names)));
                             sweep.AddRange(targetOwner.Zones.Library.GetCards()
-                                .Where(c => string.Equals(c.Name, targetName, StringComparison.OrdinalIgnoreCase)));
+                                .Where(c => CardNames.Current(c).Shares(names)));
 
                             Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(sweep, ZoneType.Exile);
 

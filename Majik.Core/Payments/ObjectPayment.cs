@@ -12,12 +12,13 @@ namespace Majik.Core.Payments;
 /// of the total. Mana activations remove their choices before this assignment.</summary>
 internal static class ObjectPayment
 {
-    internal sealed record Entry(int Index, object Cost, ICard? Source, Part? Part = null)
+    internal sealed record Entry(int Index, object Cost, ICard? Source, int? ExactCount = null, Part? Part = null)
     {
         public Entry Read(Player payer)
         {
             Bind(payer);
             var part = Describe(Cost, payer);
+            if (part is not null && ExactCount is { } count) part = part with { Count = count, ExactCount = count };
             if (part?.Selection is { HasSlotFilters: true } selection)
                 part = part with { SlotCandidates = selection.Slots(payer, part.Eligible, []) };
             return this with { Part = part };
@@ -49,11 +50,13 @@ internal static class ObjectPayment
 
         internal IReadOnlyList<IReadOnlyList<ICard>>? SlotCandidates { get; init; }
 
-        public int Maximum => Cost is ITapChoiceCost { Requirement.TotalPower: not null } ? Eligible.Count : Selection?.MaximumCount ?? Count;
+        internal int? ExactCount { get; init; }
+
+        public int Maximum => ExactCount ?? (Cost is ITapChoiceCost { Requirement.TotalPower: not null } ? Eligible.Count : Selection?.MaximumCount ?? Count);
 
         public bool Allows(Player payer, IReadOnlyList<ICard> chosen) =>
-            Cost is ITapChoiceCost tap ? tap.Requirement.Refusal(chosen.Cast<Permanent>().ToArray()) is null
-                : Selection?.AllowsGroup(payer, chosen) ?? chosen.Count == Count;
+            (ExactCount is null || chosen.Count == ExactCount) && (Cost is ITapChoiceCost tap ? tap.Requirement.Refusal(chosen.Cast<Permanent>().ToArray()) is null
+                : Selection?.AllowsGroup(payer, chosen) ?? chosen.Count == Count);
 
         public Task<IReadOnlyList<ICard>> AskAsync(Player payer, IDecisions decisions, GameContext game,
             IReadOnlyList<ICard> candidates, object? source, bool mayFinish, CancellationToken ct, int count = 1) =>
@@ -88,6 +91,9 @@ internal static class ObjectPayment
     {
         switch (cost)
         {
+            case IChooseAdditionalCostPayment chooser:
+                chooser.ApplyChoice(cards ?? []);
+                break;
             case ITapChoiceCost tap:
                 tap.ChooseTapped(cards?.Cast<Permanent>().ToList());
                 break;
@@ -223,7 +229,7 @@ internal static class ObjectPayment
     public static bool CanFinish(Player payer, IReadOnlyList<Entry> costs, Func<ICard, bool> unavailable,
         Func<ICard, bool> unavailableToTap, IReadOnlyDictionary<int, Nomination>? nominations)
     {
-        if (costs.Count == 1 && costs[0].Cost is IObjectSelectionCost selected && nominations is not { Count: > 0 })
+        if (costs.Count == 1 && costs[0].ExactCount is null && costs[0].Cost is IObjectSelectionCost selected && nominations is not { Count: > 0 })
         {
             costs[0].Bind(payer);
             return selected.Selection.CanPay(payer, unavailable);

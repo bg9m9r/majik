@@ -164,21 +164,7 @@ public static class VoltageSurgeFactory
                         $"{CardName}: deal damage (sac-conditional) + gain {{E}}{{E}}",
                         () =>
                         {
-                            // CR 601.2f — branch on whether the optional
-                            // sacrifice-an-artifact cost was actually paid.
-                            // SacrificeAnArtifactAdditionalCost.Sacrificed
-                            // is non-null only after a successful Pay (the
-                            // cast flow's additional-cost loop), so the
-                            // closure-captured reference is the canonical
-                            // resolve-time read — same posture as
-                            // BurstLightningFactory reading Card.WasKicked.
-                            // When the caller passed null (caster opted
-                            // out), the read trivially yields false → base
-                            // damage path. When the caller passed the SAME
-                            // cost reference to both this factory and the
-                            // cast flow's additionalCosts parameter, the
-                            // Sacrificed sentinel is observed live.
-                            var sacd = sacrificeCost?.Sacrificed != null;
+                            var sacd = chosen.SacrificePaidFor<SacrificeAnArtifactAdditionalCost>() is not null;
                             var amount = sacd ? KickedDamage : BaseDamage;
                             Fx.DealDamage(target, amount);
 

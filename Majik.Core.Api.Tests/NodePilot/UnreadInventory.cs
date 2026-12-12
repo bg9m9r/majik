@@ -97,9 +97,8 @@ internal static class UnreadInventory
             else owner = 5457;
         }
         else if (subject == "The chosen creature") owner = 5458;
-        else if (subject.Length > 0 && line.Card.Name.StartsWith(subject + " ", StringComparison.Ordinal)) owner = 5467;
-        else if (subject.StartsWith("Each ", StringComparison.Ordinal) || subject.Contains("creatures ", StringComparison.OrdinalIgnoreCase)
-            || subject.Contains(" and each other ", StringComparison.Ordinal)) owner = 5456;
+        // CR 702.22: which creatures are banded with one is banding's to answer.
+        else if (subject.Contains(" banded with ", StringComparison.Ordinal)) owner = 5450;
         else throw new InvalidOperationException($"Unowned subject: {subject}");
         return ($"Subject reader refused {subject}", $"#{owner}");
     }

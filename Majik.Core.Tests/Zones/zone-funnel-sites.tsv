@@ -167,7 +167,7 @@ set-after-add	CardData/Factories/DistressFactory.cs	1
 set-after-add	CardData/Factories/DivestFactory.cs	1
 set-after-add	CardData/Factories/DominatorDroneFactory.cs	1
 set-after-add	CardData/Factories/DuressFactory.cs	1
-set-after-add	CardData/Factories/EldritchEvolutionFactory.cs	2
+set-after-add	CardData/Factories/EldritchEvolutionFactory.cs	1
 set-after-add	CardData/Factories/EmberheartChallengerFactory.cs	1
 set-after-add	CardData/Factories/EmperorOfBonesFactory.cs	2
 set-after-add	CardData/Factories/EphemerateFactory.cs	1
@@ -236,7 +236,6 @@ set-after-add	CardData/Factories/NarcomoebaFactory.cs	1
 set-after-add	CardData/Factories/NecrodominanceFactory.cs	1
 set-after-add	CardData/Factories/NecrogenSpellbombFactory.cs	1
 set-after-add	CardData/Factories/NecropotenceFactory.cs	1
-set-after-add	CardData/Factories/NeoformFactory.cs	1
 set-after-add	CardData/Factories/NikoLightOfHopeFactory.cs	1
 set-after-add	CardData/Factories/OcelotPrideFactory.cs	1
 set-after-add	CardData/Factories/OtherworldlyJourneyFactory.cs	1

@@ -114,7 +114,8 @@ public readonly struct ManaSpendContext
             hasTapChoices |= part is Costs.ITapChoiceCost;
             if (ObjectPayment.ConsumesObjects(part))
             {
-                (objects ??= []).Add(new(index, part, source ?? Spell?.Card ?? AbilitySource));
+                (objects ??= []).Add(new(index, part, source ?? Spell?.Card ?? AbilitySource,
+                    part is Costs.DiscardXCardsAdditionalCost ? Spell?.ChosenX : null));
                 if (part is Costs.IObjectSelectionCost selected)
                     selected.Selection.Bind(payer, source ?? Spell?.Card ?? AbilitySource);
             }
@@ -130,6 +131,7 @@ public readonly struct ManaSpendContext
             ICard? taken = part switch
             {
                 Costs.SacrificeSelfCost sacrifice => sacrifice.Self,
+                Costs.SacrificeCreatureCost sacrifice => sacrifice.Target,
                 Costs.DiscardSelfCost discard => discard.Self,
                 Costs.AdditionalCost { CostType: Costs.AdditionalCostType.Sacrifice } additional => additional.Permanent,
                 _ => null,

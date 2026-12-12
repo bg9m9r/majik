@@ -231,7 +231,7 @@ public class ActionValidator
         // CR 601.3 — named-card cast block (Meddling Mage): any name the spell
         // has (CR 709.4a — a fused split spell has two).
         if (card != null
-            && CardNames.Of(card).Any(CastingRestrictions.IsCardNameBlocked))
+            && CastingRestrictions.IsCardNameBlocked(CardNames.Current(card)))
         {
             return ValidationResult.Invalid(
                 $"{card.Name} can't be cast (Meddling Mage / named-card block)",
@@ -241,7 +241,7 @@ public class ActionValidator
         // CR 601.3 — per-player named-card cast block (Reflector Mage).
         if (card != null
             && player != null
-            && CardNames.Of(card).Any(n => CastingRestrictions.IsCardNameBlockedForPlayer(player, n)))
+            && CastingRestrictions.IsCardNameBlockedForPlayer(player, CardNames.Current(card)))
         {
             return ValidationResult.Invalid(
                 $"{player.Name} can't cast {card.Name} (Reflector Mage / per-player name block)",

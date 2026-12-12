@@ -36,9 +36,7 @@ public sealed class SacrificeChoiceEffectGuardTests
     private static readonly Dictionary<string, string> NotThroughTheChoice = new(StringComparer.Ordinal)
     {
         ["Archon of Cruelty"] = "#4063: asks a battlefield pick (FromBattlefieldAsync) over SacrificeChoice.Eligible, not the shared prompt",
-        ["Bristlebud Farmer"] = "#4063: pays a sacrifice cost object as the effect; asks nothing",
         ["Diabolic Edict"] = "#4063: asks a battlefield pick (FromBattlefieldAsync) over SacrificeChoice.Eligible, not the shared prompt",
-        ["Disturbing Mirth"] = "#4063: pays a sacrifice cost object as the effect; asks nothing",
         ["Phyrexian Obliterator"] = "#4063: sacrifices N permanents; the shared choice picks one",
         ["Pick Your Poison"] = "#4063: asks a battlefield pick (FromBattlefieldAsync) over SacrificeChoice.Eligible, not the shared prompt",
         ["Plaguecrafter"] = "#4063: asks a battlefield pick (FromBattlefieldAsync) over SacrificeChoice.Eligible, not the shared prompt",
@@ -192,6 +190,9 @@ public sealed class SacrificeChoiceEffectGuardTests
         if (!visited.Add(file)) return false;
         var code = CodeOf(file);
         if (code.Contains("SacrificeChoice.ChooseAsync(", StringComparison.Ordinal)) return true;
+        // CR 118.12: sacrificing as an optional payment uses the payment's choice.
+        if (code.Contains("PaymentOffer.MayPay(", StringComparison.Ordinal)
+            && code.Contains("ResolutionPayment.TryPayAsync(", StringComparison.Ordinal)) return true;
         // The same question as a decision, for several players who choose in
         // APNAP order before any of them sacrifices (CR 101.4, #4780).
         if (code.Contains("SacrificeChoice.Decision(", StringComparison.Ordinal)) return true;

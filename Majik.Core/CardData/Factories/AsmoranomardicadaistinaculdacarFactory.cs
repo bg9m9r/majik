@@ -262,7 +262,7 @@ public static class AsmoranomardicadaistinaculdacarFactory
     private static async ValueTask TutorCookbookToHandAsync(Player player, ResolutionContext ctx)
     {
         bool IsTarget(ICard c) =>
-            string.Equals(c.Name, TutorTargetName, StringComparison.Ordinal);
+            CardNames.Has(c, TutorTargetName);
 
         var candidates = player.Zones.Library.GetCards().Where(IsTarget).ToList();
         ICard? pick = null;

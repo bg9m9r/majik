@@ -217,10 +217,10 @@ public static class PyromancerAscensionFactory
         if (!IsControllerInstantOrSorceryCast(e, card, owner, out var spellCard)) return false;
         // Same-name match against the controller's graveyard.
         var controller = card.Controller ?? owner;
-        var name = spellCard!.Name;
+        var names = CardNames.Current(spellCard!);
         foreach (var raw in controller.Zones.Graveyard.GetCards())
         {
-            if (raw is Card g && g.Name == name) return true;
+            if (CardNames.Current(raw).Shares(names)) return true;
         }
         return false;
     }

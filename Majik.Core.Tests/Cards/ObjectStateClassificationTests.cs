@@ -154,6 +154,7 @@ public class ObjectStateClassificationTests
                 : type == typeof(List<Majik.Core.Primitives.DepartureHold>) ? new List<Majik.Core.Primitives.DepartureHold>()
                 : type == typeof(DateTime) ? DateTime.UnixEpoch
                 : type == typeof(Guid) ? Guid.NewGuid()
+                : type == typeof(IReadOnlyList<string>) ? new[] { "A name" }
                 : throw new InvalidOperationException($"teach this test to set {property.Name} ({type.Name})");
             property.SetValue(state, value);
         }

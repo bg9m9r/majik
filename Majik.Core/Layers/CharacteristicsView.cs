@@ -50,6 +50,9 @@ public sealed class CharacteristicsView
         return i >= 0;
     }
 
+    internal ObjectNames NamesOf(ObjectRef obj) =>
+        TryGet(obj, out var now) ? now.Names : Board.DepartedNames?.GetValueOrDefault(obj) ?? default;
+
     /// <summary>Every object with its characteristics, in board order.</summary>
     public IEnumerable<(BoardObject Object, ObjectCharacteristics Now)> Objects
     {

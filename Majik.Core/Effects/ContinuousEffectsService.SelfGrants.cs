@@ -19,15 +19,16 @@ public sealed partial class ContinuousEffectsService
         _syncingAbilityGrants = true;
         try
         {
+            Layers.CharacteristicsView? view = null;
             foreach (var effect in _conditionalTriggers)
             {
-                Sync(effect, effect.Grant!);
+                Sync(effect, effect.Grant!, ref view);
                 // A fork can already hold the granted object when its new manager is wired.
                 if (effect.SelfGrant!.Ability is ITriggeredAbility trigger && effect.GrantedTo(effect.Anchor).Count != 0)
                     manager.RegisterTriggeredAbility(trigger);
             }
         }
-        finally { _syncingAbilityGrants = false; }
+        finally { _desiredBearers?.Clear(); _syncingAbilityGrants = false; }
     }
 
     private void TrackSelfAbilityGrant(ContinuousEffect effect)
@@ -66,9 +67,10 @@ public sealed partial class ContinuousEffectsService
         _syncingAbilityGrants = true;
         try
         {
-            foreach (var effect in effects) Sync(effect, effect.Grant!);
+            Layers.CharacteristicsView? view = null;
+            foreach (var effect in effects) Sync(effect, effect.Grant!, ref view);
         }
-        finally { _syncingAbilityGrants = false; }
+        finally { _desiredBearers?.Clear(); _syncingAbilityGrants = false; }
     }
 
     internal IReadOnlyList<IAbility> ApplySelfGrantedKeywordChanges(Permanent source, IReadOnlyList<IAbility> abilities)

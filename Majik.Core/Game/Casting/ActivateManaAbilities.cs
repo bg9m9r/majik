@@ -19,8 +19,7 @@ namespace Majik.Core.Game.Casting;
 /// <summary>
 /// CR 601.2g for a spell (<see cref="ManaAbilitiesStage{TProposal,TContext}"/>):
 /// what is asked before the mana abilities are activated is what delve,
-/// improvise and convoke pay, the mana abilities, and what each other cost
-/// takes.
+/// improvise and convoke pay and which mana abilities to activate.
 /// </summary>
 internal sealed class ActivateManaAbilities : ManaAbilitiesStage<CastProposal, CastStageContext>, ICastStage
 {
@@ -31,10 +30,10 @@ internal sealed class ActivateManaAbilities : ManaAbilitiesStage<CastProposal, C
     {
         var (card, caster, alternative, payment) = (proposal.Card, proposal.Caster, proposal.Alternative, proposal.Payment);
         var (agent, ctx) = (context.Agent, context.Game);
-        var paymentContext = payment?.Context ?? PaymentContext.For(caster);
+        var paymentContext = (payment?.Context ?? PaymentContext.For(caster)) with { Decisions = AgentDecisions.Of(agent) };
 
         // CR 702.51a / 702.66a / 702.126a — what pays part of the locked-in total.
-        var spend = CastSpend.For(card, caster, alternative, proposal.Additional, chosenX: proposal.X);
+        var spend = proposal.Total!.Spend;
         var parts = await TotalCostPayments.ChooseAsync(
             card, caster, agent, ctx, proposal.Total!.Mana, proposal.Additional, alternative,
             choice => new ManaAvailability(paymentContext)
@@ -42,6 +41,7 @@ internal sealed class ActivateManaAbilities : ManaAbilitiesStage<CastProposal, C
             ct).ConfigureAwait(false);
         var additional = proposal.Additional.AddRange(parts);
         var total = proposal.Total.PaidWith(parts);
+        if (parts.Count > 0) total = total.WithSpend(CastSpend.For(card, caster, alternative, additional, proposal.X));
         RequireEachPartPaysOneMana(card, total);
 
         var cost = total;
@@ -66,11 +66,6 @@ internal sealed class ActivateManaAbilities : ManaAbilitiesStage<CastProposal, C
                     new PaymentRequest(cost, paymentContext, card), Majik.Core.Decisions.AgentDecisions.Of(agent), ctx, ct).ConfigureAwait(false)
                 ?? throw new InvalidOperationException($"Cannot cast {card.Name}: mana payment failed (CR 601.2h).");
         }
-        if (alternative != null || additional.Count > 0)
-        {
-            var resources = Payments.Payment.ResourcesAfter(cost, plan, paymentContext);
-            await ChooseWhatTheOtherCostsTakeAsync(proposal, additional, resources, context, ct);
-        }
 
         return new(proposal with
         {
@@ -91,17 +86,36 @@ internal sealed class ActivateManaAbilities : ManaAbilitiesStage<CastProposal, C
     /// </summary>
     public DryStep<CastProposal> DryRun(CastProposal proposal, CastDryContext context)
     {
+        if (proposal.Additional.Exists(c => c is IChooseCostOption))
+        {
+            var choices = proposal.Additional.OfType<IChooseCostOption>().Distinct(ReferenceEqualityComparer.Instance)
+                .Cast<IChooseCostOption>().ToArray();
+            if (SacrificeCostPrompt.PayableOptions(choices, 0, proposal.Caster, proposal.Card,
+                () => CanPayOption(proposal, context)).Any()) return proposal;
+            return new(proposal, $"Cannot cast {proposal.Card.Name}: no payable cost option (CR 601.2b).");
+        }
+        if (CanPay(proposal, context, proposal.Total!)) return proposal;
+        return new(proposal,
+            $"Cannot cast {proposal.Card.Name}: its total cost {proposal.Total!.Mana.ToBraceString()} cannot be paid (CR 601.2g-h).");
+    }
+
+    internal static bool CanPayOption(CastProposal proposal, CastDryContext context, bool skipMana = false)
+    {
+        var total = DetermineTotalCost.Cheapest(proposal, context);
+        return CanPay(proposal, context, skipMana ? total.WithoutMana() : total);
+    }
+
+    private static bool CanPay(CastProposal proposal, CastDryContext context, TotalCost total)
+    {
         var (card, caster, alternative) = (proposal.Card, proposal.Caster, proposal.Alternative);
-        var total = proposal.Total!;
-        var spend = CastSpend.For(card, caster, alternative, proposal.Additional, chosenX: proposal.X);
-        if (Pays(total.Match, spend)) return proposal;
+        var spend = total.Spend;
+        if (Pays(total.Match, spend)) return true;
         foreach (var plan in TotalCostPayments.Plans(card, caster, total.Mana, alternative))
         {
             var rest = total.SpendAsAnyColor ? plan.Rest.WithColoredFoldedToGeneric() : plan.Rest;
-            if (Pays(rest, plan.ReserveIn(spend))) return proposal;
+            if (Pays(rest, plan.ReserveIn(spend))) return true;
         }
-        return new(proposal,
-            $"Cannot cast {card.Name}: its total cost {total.Mana.ToBraceString()} cannot be paid (CR 601.2g-h).");
+        return false;
 
         bool Pays(ManaCost mana, Mana.ManaSpendContext under) =>
             context.Mana.CanPayWithAnySource(mana, under, card);
@@ -128,38 +142,4 @@ internal sealed class ActivateManaAbilities : ManaAbilitiesStage<CastProposal, C
         }
     }
 
-    /// <summary>CR 601.2h — which permanents and cards the costs that are not
-    /// mana take. A permanent a chosen mana ability sacrifices is gone before
-    /// they are paid, and one it taps cannot be tapped for them: neither is
-    /// offered.</summary>
-    private static async Task ChooseWhatTheOtherCostsTakeAsync(
-        CastProposal proposal, IReadOnlyList<IAdditionalCost> additional, ManaPaymentState resources,
-        CastStageContext context, CancellationToken ct)
-    {
-        var (card, caster, alternative) = (proposal.Card, proposal.Caster, proposal.Alternative);
-        var (agent, ctx) = (context.Agent, context.Game);
-        // "Sacrifice [permanents] rather than pay this spell's mana cost", built
-        // without them chosen.
-        if (alternative is SacrificeRatherThanPayAlternativeCost { Chosen: null } sacrificeInstead)
-            await SacrificeCostPrompt.ChooseAsync(sacrificeInstead, sacrificeInstead.Description, caster, card, Majik.Core.Decisions.AgentDecisions.Of(agent), ctx,
-                ct, resources.Unavailable).ConfigureAwait(false);
-
-        // CR 702.138a — escape's other graveyard cards; what delve exiles is not offered again.
-        if (alternative is IChooseCardsCost { ChosenCards: null } exiles)
-        {
-            var taken = new HashSet<ICard>(
-                additional.OfType<IPaysPartOfTotal>().SelectMany(p => p.PaidWith), ReferenceEqualityComparer.Instance);
-            taken.UnionWith(resources.Unavailable);
-            await SacrificeCostPrompt.ChooseCardsAsync(exiles, caster, Majik.Core.Decisions.AgentDecisions.Of(agent), ctx, taken, ct).ConfigureAwait(false);
-        }
-
-        if (alternative != null && !alternative.CanPayAtCast(card, caster))
-        {
-            throw new InvalidOperationException(
-                $"Cannot cast {card.Name}: {alternative.Description} can no longer be paid (CR 601.2h).");
-        }
-
-        await AdditionalCostChooserPrompt.PromptForChoicesAsync(additional, caster, agent, ctx, ct, resources.Unavailable, resources.Tapped.Union(resources.Unavailable))
-            .ConfigureAwait(false);
-    }
 }

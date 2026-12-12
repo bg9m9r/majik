@@ -36,7 +36,7 @@ public sealed class CastPipelineGuardTests
     }
 
     [Fact]
-    public void NoStageFromThePaymentOn_AsksThePlayer()
+    public void PaymentAndStackStagesUseThePaymentDecisionContextForChoices()
     {
         var asking = ProposalSources()
             .Where(f => Path.GetFileName(f) is "PaymentStages.cs" or "PayCosts.cs" or "BecomeCast.cs" or "BecomeActivated.cs")

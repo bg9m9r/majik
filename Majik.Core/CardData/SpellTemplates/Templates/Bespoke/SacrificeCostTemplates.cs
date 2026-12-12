@@ -58,21 +58,8 @@ internal static class SacrificeCostHelpers
         @"^\s*as\s+an\s+additional\s+cost\s+to\s+cast\s+this\s+spell,\s+pay\s+x\s+life\.\s*",
         RegexOptions.IgnoreCase);
 
-    /// <summary>
-    /// Pulls the first <see cref="SacrificeACreatureAdditionalCost"/>
-    /// from a chosen-spell params payment list — returns null when no
-    /// such cost was paid (e.g. the spell was cast via a code path that
-    /// bypassed the binder).
-    /// </summary>
-    public static SacrificeRecord? SacrificedCreature(ChosenSpellParams p)
-    {
-        foreach (var cost in p.AdditionalCostPaymentsOrEmpty)
-        {
-            if (cost is SacrificeACreatureAdditionalCost { Sacrificed: not null, Record: { } record })
-                return record;
-        }
-        return null;
-    }
+    public static PaidObjectView? SacrificedCreature(ChosenSpellParams p) =>
+        p.SacrificePaidFor<SacrificeACreatureAdditionalCost>();
 }
 
 /// <summary>
@@ -237,7 +224,7 @@ public sealed class FlingLikeTemplate : ISpellTemplate
                 return new IEffect[] { Effect.WithContext("fling-like damage", rc =>
                 {
                     if (sacrificed == null) return;
-                    var dmg = sacrificed.View.Power;
+                    var dmg = sacrificed.Power;
                     if (dmg <= 0) return;
                     Majik.Core.Primitives.Fx.DealDamageAny(target, dmg);
                     if (lifeGain) Fx.GainLife(rc.YouOf(caster), dmg);
@@ -296,7 +283,7 @@ public sealed class IchorExplosionTemplate : ISpellTemplate
                 return new IEffect[] { new Effect("ichor explosion", () =>
                 {
                     if (sacrificed == null) return;
-                    var x = sacrificed.View.Power;
+                    var x = sacrificed.Power;
                     if (x <= 0) return;
                     using var change = Fx.ChangeTogether(effects);
                     foreach (var pl in p.AllPlayers ?? Array.Empty<Player>())
@@ -367,10 +354,10 @@ public sealed class LifesLegacyTemplate : ISpellTemplate
                 {
                     var you = rc.YouOf(caster);
                     if (sacrificed == null) return;
-                    await Fx.DrawCardsAsync(you, sacrificed.View.Power, rc).ConfigureAwait(false);
+                    await Fx.DrawCardsAsync(you, sacrificed.Power, rc).ConfigureAwait(false);
                     if (drawAndGain)
                     {
-                        var t = sacrificed.View.Toughness;
+                        var t = sacrificed.Toughness;
                         if (t > 0) Fx.GainLife(you, t);
                     }
                 }) };
@@ -422,7 +409,7 @@ public sealed class TormentedThoughtsTemplate : ISpellTemplate
                 {
                     if (sacrificed == null) return;
                     if (target is not Player victim) return;
-                    var n = sacrificed.View.Power;
+                    var n = sacrificed.Power;
                     for (var i = 0; i < n; i++)
                     {
                         var hand = victim.Zones.Hand.GetCards().ToList();

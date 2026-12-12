@@ -137,6 +137,15 @@ public sealed class CombatState
     // snapshot for a client) sees one consistent combat.
     private volatile Data _data = Data.Empty;
 
+    private Data Current
+    {
+        set
+        {
+            _data = value;
+            _game.Services.Effects.BumpGeneration();
+        }
+    }
+
     internal CombatState(Majik.Core.Game.Game game, Player attackingPlayer)
     {
         ArgumentNullException.ThrowIfNull(game);
@@ -431,7 +440,7 @@ public sealed class CombatState
         var self = creature.Ref;
         if (data.Attacks.Any(a => a.Attacker == self)) return;
         var attack = new Attack(self, target, declared);
-        _data = data with
+        Current = data with
         {
             Attacks = data.Attacks.Add(attack),
             EverAttacking = data.EverAttacking.SetItem(self, attack),
@@ -448,7 +457,7 @@ public sealed class CombatState
         foreach (var block in declared)
             if (AddBlock(block.Blocker, block.Attacker, declared: true))
                 added.Add((block.Blocker, block.Attacker));
-        _data = _data with { BlockersDeclared = true };
+        Current = _data with { BlockersDeclared = true };
         foreach (var (blocker, attacker) in added)
             Flanking.OnBlocked(Game.Services.Triggers, attacker, blocker);
     }
@@ -469,7 +478,7 @@ public sealed class CombatState
         var data = _data;
         var block = new Block(blocker.Ref, attacker.Ref, declared);
         if (data.Blocks.Any(b => b.Blocker == block.Blocker && b.Attacker == block.Attacker)) return false;
-        _data = data with
+        Current = data with
         {
             Blocks = data.Blocks.Add(block),
             Blocked = data.Blocked.Add(block.Attacker),
@@ -479,7 +488,7 @@ public sealed class CombatState
     }
 
     /// <summary>CR 510.2 — this combat's damage has been dealt.</summary>
-    internal void MarkCombatDamageDealt() => _data = _data with { CombatDamageDealt = true };
+    internal void MarkCombatDamageDealt() => Current = _data with { CombatDamageDealt = true };
 
     /// <summary>
     /// CR 506.4 — remove <paramref name="permanent"/> from combat, for an
@@ -496,7 +505,7 @@ public sealed class CombatState
         ArgumentNullException.ThrowIfNull(permanent);
         var data = _data;
         var self = permanent.Ref;
-        _data = data with
+        Current = data with
         {
             Attacks = data.Attacks.RemoveAll(a => a.Attacker == self)
                 .ConvertAll(a => a.Target.Permanent == self
@@ -526,7 +535,7 @@ public sealed class CombatState
         {
             if (!attack.Target.IsBattle || attack.Target.Permanent is not { } reference ||
                 reference == NothingAttacked || Resolve(attack.Target) is not null) continue;
-            _data = _data with
+            Current = _data with
             {
                 Attacks = _data.Attacks.Replace(attack,
                     attack with { Target = attack.Target with { Permanent = NothingAttacked } }),

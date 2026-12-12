@@ -27,7 +27,16 @@ public sealed record SelectedFaces(CardDefinition Definition, FaceSelection Sele
         Definition.Faces[0].Printed.Subtypes.Contains(Cards.Types.CardSubtype.Room);
 
     public IEnumerable<PrintedFace> Printed => Faces.Select(f => f.Printed);
-    public IReadOnlyList<string> Names => Printed.Select(f => f.Name).Distinct(StringComparer.Ordinal).ToArray();
+    public IReadOnlyList<string> Names => ActiveNames.ToList();
+    internal ObjectNames ActiveNames => NamesOf(Definition, Selection);
+
+    private static ObjectNames NamesOf(CardDefinition print, FaceSelection selection) => selection switch
+    {
+        FaceSelection.Front => new(print.Faces[0].Printed.Name),
+        FaceSelection.Back => new(print.Faces[1].Printed.Name),
+        FaceSelection.Both => new(print.Faces[0].Printed.Name, print.Faces[1].Printed.Name),
+        _ => default,
+    };
     public bool IsFlip => Definition.Layout == Layout.Flip;
     public IEnumerable<FaceDef> ColorFaces => IsFlip && Selection != FaceSelection.Neither ? [Definition.Faces[0]] : Faces;
     public string Cost => IsFlip && Selection != FaceSelection.Neither ? Definition.Faces[0].Printed.ManaCost
@@ -40,7 +49,7 @@ public sealed record SelectedFaces(CardDefinition Definition, FaceSelection Sele
     public string ManaValueBasis => Selection == FaceSelection.Back && Definition.Layout is Layout.Transform or Layout.Flip
         ? Definition.Faces[0].Printed.ManaCost : Cost;
     public IEnumerable<PrintedFace> TypeLine => IsRoom ? [Definition.Faces[0].Printed] : Printed;
-    internal SpellFace AsSpellFace() => new(string.Join(" // ", Names), ValueObjects.ManaCost.Parse(Cost),
+    internal SpellFace AsSpellFace() => new(ActiveNames.Display, ValueObjects.ManaCost.Parse(Cost),
         TypeLine.SelectMany(p => p.Types).Distinct().ToArray(), TypeLine.SelectMany(p => p.Subtypes).Distinct().ToArray(), Selection);
     public int? Power => Printed.FirstOrDefault()?.Power;
     public int? Toughness => Printed.FirstOrDefault()?.Toughness;
@@ -85,9 +94,21 @@ public sealed record SelectedFaces(CardDefinition Definition, FaceSelection Sele
 
     internal static SelectedFaces? Physical(Card card, bool inspectingConcealedPrint = false)
     {
-        var print = card.PrintedDefinition;
-        if (print is null) return null;
-        if (!inspectingConcealedPrint && (card is Permanent { IsFaceDown: true } || card.IsExiledFaceDown)) return new(print, FaceSelection.Neither);
+        if (card.PrintedDefinition is not { } print) return null;
+        return PhysicalSelection(card, print, inspectingConcealedPrint) is { } selection ? new(print, selection) : null;
+    }
+
+    // A reversible printing can have a joined data label and a single rules face.
+    // Use the same selection for names without allocating a SelectedFaces object.
+    internal static ObjectNames? PhysicalNames(Card card)
+    {
+        if (card.PrintedDefinition is not { } print) return null;
+        return PhysicalSelection(card, print, inspectingConcealedPrint: false) is { } selection ? NamesOf(print, selection) : null;
+    }
+
+    private static FaceSelection? PhysicalSelection(Card card, CardDefinition print, bool inspectingConcealedPrint)
+    {
+        if (!inspectingConcealedPrint && (card is Permanent { IsFaceDown: true } || card.IsExiledFaceDown)) return FaceSelection.Neither;
         var selection = card.CastFace?.Selection ?? (print.Layout switch
         {
             Layout.Split when card.Zone == ZoneType.Battlefield && print.Faces[0].Printed.Subtypes.Contains(Majik.Core.Cards.Types.CardSubtype.Room)
@@ -98,7 +119,7 @@ public sealed record SelectedFaces(CardDefinition Definition, FaceSelection Sele
             _ => FaceSelection.Front,
         });
         return selection is FaceSelection.Back or FaceSelection.Both && print.Faces.Count < 2
-            ? null : new(print, selection);
+            ? null : selection;
     }
 
     internal static CopySpec? CopyOn(Card card) =>

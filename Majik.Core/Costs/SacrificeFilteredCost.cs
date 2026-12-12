@@ -86,8 +86,7 @@ public class SacrificeFilteredCost : IChoosePermanentToSacrificeCost, IAdditiona
     {
         ArgumentNullException.ThrowIfNull(player);
         if (!CanPay(player)) throw new InvalidOperationException($"Cannot pay {Description}: not enough eligible permanents.");
-        var (picks, paid) = Selection.Take(player, Description, allowDefault: true);
-        SacrificeCostHelper.Sacrifice(Selection.PaymentBy(player), picks);
+        var (picks, paid) = SacrificeCostHelper.PaySelection(Selection, player, Description, allowDefault: true);
         _paid = paid;
         _targets = picks.Cast<Permanent>().ToList();
         Sacrificed = _targets.FirstOrDefault();
