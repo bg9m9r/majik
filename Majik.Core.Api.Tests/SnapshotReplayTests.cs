@@ -1,3 +1,4 @@
+using System.Threading.Channels;
 using FluentAssertions;
 using Majik.Core.Api;
 using Majik.Core.Api.Commands;
@@ -5,10 +6,13 @@ using Majik.Core.Api.Dtos;
 using Majik.Core.Api.Tests.DeckCardBehaviour;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Combat;
+using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Random;
+using Majik.Core.Simulation;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Microsoft.Extensions.Time.Testing;
@@ -38,6 +42,97 @@ namespace Majik.Core.Api.Tests;
 public class SnapshotReplayTests
 {
     private const int Seed = 1234;
+
+    [Fact]
+    public async Task SteelRestrictsTheSameBlocksAfterReplayAndAfterForkingTheRestoredGame()
+    {
+        const string auraName = "Steel of the Godhead";
+        const string attackerName = "Merfolk Looter";
+        var originalPrompts = Channel.CreateUnbounded<PromptDto>();
+        var restoredPrompts = Channel.CreateUnbounded<PromptDto>();
+        using var original = Position();
+        using var originalSub = original.SubscribePrompts(p => originalPrompts.Writer.TryWrite(p));
+        await original.StartFullGameAsync(maxTurns: 30, rng: new GameRandom(Seed));
+        PromptDto block;
+        do
+        {
+            block = await originalPrompts.Reader.ReadAsync().AsTask().WaitAsync(HangGuard.Bound);
+            if (block.BlockOptions is null)
+                await original.SubmitAsync(NextCommand(original, block) with { PlayerId = block.PlayerId });
+        } while (block.BlockOptions is null);
+
+        var snapshot = original.SaveSnapshot();
+        var restoredEvents = new List<string>();
+        using var restored = await GameFacade.FromSnapshot(snapshot, Position, onFacadeCreated: f =>
+        {
+            f.SubscribePrompts(p => restoredPrompts.Writer.TryWrite(p));
+            f.Subscribe(e => restoredEvents.Add(e.Type));
+        }).WaitAsync(HangGuard.Bound);
+        restoredEvents.Should().BeEmpty();
+        var restoredBlock = await FindBlock(restoredPrompts.Reader);
+        Pairs(original, block).Should().BeEquivalentTo(Pairs(restored, restoredBlock));
+        Pairs(restored, restoredBlock).Should().Equal("Grizzly Bears/Hill Giant");
+
+        var attacker = (Permanent)restored.Alice.Zones.Battlefield.GetCards().Single(c => c.Name == attackerName);
+        var steel = (Permanent)restored.Alice.Zones.Battlefield.GetCards().Single(c => c.Name == auraName);
+        var fork = GameStateCloner.Clone(restored.Seats);
+        using (fork.Players[0].Game!.EnterScope())
+        {
+            fork.Effects!.HasRestriction((Permanent)fork.CardMap[attacker.InstanceId], CombatRestriction.CannotBeBlocked)
+                .Should().BeTrue();
+            CountSteelRules(fork.Effects, (Permanent)fork.CardMap[steel.InstanceId]).Should().Be(1);
+            CountSteelRules(restored.Game.Services.Effects, steel).Should().Be(1);
+        }
+
+        var originalEvents = new List<string>();
+        using var events = original.Subscribe(e => originalEvents.Add(e.Type));
+        await Finish(original, originalPrompts.Reader, block);
+        await Finish(restored, restoredPrompts.Reader, restoredBlock);
+        restoredEvents.Should().Equal(originalEvents);
+        Structural(restored.GetState()).Should().BeEquivalentTo(Structural(original.GetState()));
+
+        static GameFacade Position()
+        {
+            var table = LiveTable.Create(
+                new Seat(Battlefield: [auraName, attackerName, "Hill Giant"]),
+                new Seat(Battlefield: ["Grizzly Bears"]));
+            var aura = (Permanent)table.In(table.Alice, ZoneType.Battlefield, auraName);
+            aura.AttachTo((Permanent)table.In(table.Alice, ZoneType.Battlefield, attackerName));
+            return table.Facade;
+        }
+
+        static int CountSteelRules(ContinuousEffectsService effects, Permanent source) =>
+            effects.RegisteredEffects.OfType<DefinedStaticEffect>()
+                .Count(e => e.Layer == Layer.Rules && ReferenceEquals(e.Anchor, source));
+
+        static IEnumerable<string> Pairs(GameFacade facade, PromptDto prompt)
+        {
+            var names = facade.GetState().Players.SelectMany(p => p.Battlefield.Cards).ToDictionary(c => c.InstanceId, c => c.Name);
+            return prompt.BlockOptions!.SelectMany(b => b.AttackerIds.Select(a => $"{names[b.BlockerId]}/{names[a]}"));
+        }
+
+        static async Task<PromptDto> FindBlock(ChannelReader<PromptDto> prompts)
+        {
+            PromptDto prompt;
+            do { prompt = await prompts.ReadAsync().AsTask().WaitAsync(HangGuard.Bound); }
+            while (prompt.BlockOptions is null);
+            return prompt;
+        }
+
+        static async Task Finish(GameFacade facade, ChannelReader<PromptDto> prompts, PromptDto block)
+        {
+            var game = facade.FullGameTask!;
+            await facade.SubmitAsync(NextCommand(facade, block) with { PlayerId = block.PlayerId });
+            while (!game.IsCompleted)
+            {
+                var read = prompts.ReadAsync().AsTask();
+                if (await Task.WhenAny(game, read).WaitAsync(HangGuard.Bound) == game) break;
+                var prompt = await read;
+                await facade.SubmitAsync(NextCommand(facade, prompt) with { PlayerId = prompt.PlayerId });
+            }
+            await game.WaitAsync(HangGuard.Bound);
+        }
+    }
 
     [Theory]
     [InlineData(false)]

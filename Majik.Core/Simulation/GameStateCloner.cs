@@ -124,12 +124,23 @@ public static class GameStateCloner
         // Pass 2c: re-link reference fields (Owner, Controller, AttachedTo,
         // _attachments) through the remap tables — so every reference on a
         // cloned object points at the CLONE, never the original.
+        List<(Card Card, Cards.BattlefieldRegistrations.Entry Entry)>? staticCombatRegistrations = null;
         foreach (var (instanceId, clonedCard) in cardMap)
         {
             var src = originalById[instanceId];
-            ((Card)clonedCard).RelinkReferences(src, cardMap, playerMap);
+            var card = (Card)clonedCard;
+            card.RelinkReferences(src, cardMap, playerMap);
             // #4441 — its casting restrictions, rebound by Pass 2d.
-            ((Card)clonedCard).CarryCastingRestrictionsFrom(src);
+            card.CarryCastingRestrictionsFrom(src);
+            var entries = src.BattlefieldRegistrationsMade;
+            for (var i = 0; i < entries.Count; i++)
+            {
+                var entry = entries[i];
+                if (!entry.CarriesStaticCombatRule || entry.FromCopy is not null) continue;
+                // The library card's deferred binding owns its inactive registrations.
+                if (card.Zone == ZoneType.Library) card.ImportBattlefieldRegistration(entry);
+                else (staticCombatRegistrations ??= []).Add((card, entry));
+            }
         }
 
         // Pass 2d (#4148): every copied card and player gets its own
@@ -282,6 +293,8 @@ public static class GameStateCloner
                     cloned2.CopyCreationTimeFrom(liveEffect);
                     cloned2.CopyNextTurnDurationFrom(liveEffect, live => playerMap.TryGetValue(live, out var c) ? c : null);
                     freshCes.Register(cloned2);
+                    if (liveEffect is DefinedStaticEffect { Rule.UsesSelector: true } staticRule)
+                        ((DefinedStaticEffect)cloned2).CopyRegistrationLifetimeFrom(staticRule);
                 }
             }
 
@@ -308,6 +321,12 @@ public static class GameStateCloner
 
             freshCes.RestoringSimulationEffects = false;
         }
+
+        // The undo must reach the exact effect rebound in Pass 5. Installing
+        // the entry normally would create a second effect.
+        if (staticCombatRegistrations is not null)
+            foreach (var (card, entry) in staticCombatRegistrations)
+                card.ImportBattlefieldRegistration((Cards.BattlefieldRegistrations.Entry)rebinder.Rebind(entry)!);
 
         return new ClonedGame
         {

@@ -652,7 +652,7 @@ non-static card lambda	CardData/Factories/CruxOfFateFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/CryptOfAgadeemFactory.cs	1
 non-static card lambda	CardData/Factories/CryptOfAgadeemFactory.cs	2
 non-static card lambda	CardData/Factories/CryptcallerChariotFactory.cs	3
-non-static card lambda	CardData/Factories/CrypticCoatFactory.cs	3
+non-static card lambda	CardData/Factories/CrypticCoatFactory.cs	2
 non-static card lambda	CardData/Factories/CrypticCommandFactory.cs	5
 ICard.HasType(CardType)	CardData/Factories/CrypticSerpentFactory.cs	2
 non-static card lambda	CardData/Factories/CrypticSerpentFactory.cs	1
@@ -2940,7 +2940,6 @@ class test: Creature	CardData/Factories/SteelLeafChampionFactory.cs	1
 non-static card lambda	CardData/Factories/SteelLeafChampionFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/SteelOfTheGodheadFactory.cs	1
 class test: Enchantment	CardData/Factories/SteelOfTheGodheadFactory.cs	1
-non-static card lambda	CardData/Factories/SteelOfTheGodheadFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/SteelOverseerFactory.cs	1
 class test: Creature	CardData/Factories/SteelOverseerFactory.cs	1
 non-static card lambda	CardData/Factories/SteelOverseerFactory.cs	1
@@ -3522,7 +3521,6 @@ non-static card lambda	CardData/Factories/WhirOfInventionFactory.cs	2
 non-static card lambda	CardData/Factories/WhirlerRogueFactory.cs	2
 non-static card lambda	CardData/Factories/WhirlerVirtuosoFactory.cs	2
 class test: Artifact	CardData/Factories/WhispersilkCloakFactory.cs	1
-non-static card lambda	CardData/Factories/WhispersilkCloakFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/WickTheWhorledMindFactory.cs	2
 class test: Creature	CardData/Factories/WickTheWhorledMindFactory.cs	2
 non-static card lambda	CardData/Factories/WickTheWhorledMindFactory.cs	3

@@ -446,8 +446,8 @@ public sealed class DefinedStaticEffect : StaticAbilityEffect, IDefinedEffect
     public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
 
     public override bool AppliesTo(Permanent permanent) =>
-        Rule is not null ? Rule.Which?.Invoke(permanent) ?? ReferenceEquals(permanent, _bearer)
-        : DefinedEffects.Picks(this, _service!, permanent);
+        Rule is { UsesSelector: false } legacy ? legacy.Which?.Invoke(permanent) ?? ReferenceEquals(permanent, _bearer)
+            : DefinedEffects.Picks(this, _service!, permanent);
 
     public override void Apply(CreatureCharacteristics chars) => DefinedEffects.Apply(this, _service!, chars);
 
@@ -464,7 +464,9 @@ public sealed class DefinedStaticEffect : StaticAbilityEffect, IDefinedEffect
     internal override ContinuousEffect? CloneForSim(
         Permanent clonedSource, Func<IReadOnlyList<Player>>? clonedPlayers) =>
         // The cloner rebinds the grant with the effect, so the copy's grant
-        // holds the copy's bearers and the ability objects on them. An effect on
-        // the rules asks functions bound to the live game and is not copied.
-        Rule is null ? new DefinedStaticEffect(_def, _layer, clonedSource, _namesSource, Grant) { SelfGrant = SelfGrant } : null;
+        // holds the copy's bearers and the ability objects on them. Only a rule
+        // whose whole affected set is data can follow its new source.
+        Rule is null or { UsesSelector: true }
+            ? new DefinedStaticEffect(_def, _layer, clonedSource, _namesSource, Grant) { SelfGrant = SelfGrant, Rule = Rule }
+            : null;
 }

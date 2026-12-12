@@ -37,6 +37,9 @@ internal sealed class BattlefieldRegistrations
         if (onBattlefield && entry.IsOnFace(upFace)) entry.Activate();
     }
 
+    /// <summary>Carry a registration as it stands. Its effect, if active, has already been restored.</summary>
+    internal void Import(Entry entry) => _entries.Add(entry);
+
     /// <summary>
     /// #4441 — the registrations a simulated copy of the card keeps: its casting
     /// restrictions (CR 601.3), made or not as they are on this card; null when
@@ -83,6 +86,8 @@ internal sealed class BattlefieldRegistrations
         public Func<Action> Register { get; } = register;
 
         public bool RestrictsCasting { get; } = restrictsCasting;
+
+        internal bool CarriesStaticCombatRule { get; init; }
 
         public bool IsActive => _undo is not null;
         internal Definitions.FrameDef? PrintedFrame { get; init; }

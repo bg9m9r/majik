@@ -32,6 +32,10 @@ public abstract class StaticAbilityEffect : ContinuousEffect
     internal void NoteRegistered() =>
         _sourceOnBattlefieldWhenRegistered = StaticSource?.Zone == ZoneType.Battlefield;
 
+    /// <summary>A restored static rule keeps the lifetime of its original registration.</summary>
+    internal void CopyRegistrationLifetimeFrom(StaticAbilityEffect original) =>
+        _sourceOnBattlefieldWhenRegistered = original._sourceOnBattlefieldWhenRegistered;
+
     /// <summary>
     /// Over for good only when its source object is gone:
     /// <list type="bullet">

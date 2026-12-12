@@ -875,10 +875,14 @@ public partial class Card : ICard
     /// <see cref="BattlefieldRegistrations"/>; a factory reaches this through
     /// <c>CardBuildContext.WhileOnBattlefield</c>.
     /// </summary>
-    internal void AddBattlefieldRegistration(Func<Action> register, bool restrictsCasting = false, int? faceOrdinal = null)
+    internal void AddBattlefieldRegistration(Func<Action> register, bool restrictsCasting = false, int? faceOrdinal = null,
+        bool carriesStaticCombatRule = false)
     {
         ArgumentNullException.ThrowIfNull(register);
-        InstallBattlefieldRegistration(new BattlefieldRegistrations.Entry(register, restrictsCasting, faceOrdinal));
+        InstallBattlefieldRegistration(new BattlefieldRegistrations.Entry(register, restrictsCasting, faceOrdinal)
+        {
+            CarriesStaticCombatRule = carriesStaticCombatRule,
+        });
     }
 
     internal void InstallBattlefieldRegistration(BattlefieldRegistrations.Entry entry) =>
@@ -889,11 +893,14 @@ public partial class Card : ICard
     /// casting-restriction registrations, so a restriction lifts as its source
     /// leaves the battlefield in the copy and is made as one enters there. They
     /// are rebound to the copy with the rest of its behaviour
-    /// (<see cref="RebindBehaviour"/>). Its other registrations are not carried
-    /// (Majik-Gaming-LLC/majik#3696).
+    /// (<see cref="RebindBehaviour"/>). Selector-based combat rules are
+    /// carried separately once the effect service has their cloned effects.
     /// </summary>
     internal void CarryCastingRestrictionsFrom(Card source) =>
         _battlefieldRegistrations = source._battlefieldRegistrations?.CastingRestrictionsOnly();
+
+    internal void ImportBattlefieldRegistration(BattlefieldRegistrations.Entry entry) =>
+        (_battlefieldRegistrations ??= new BattlefieldRegistrations()).Import(entry);
 
     /// <summary>The registrations this card made while on the battlefield, as they were handed in (CR 707.2: a copy of it makes the same).</summary>
     internal IReadOnlyList<BattlefieldRegistrations.Entry> BattlefieldRegistrationsMade =>

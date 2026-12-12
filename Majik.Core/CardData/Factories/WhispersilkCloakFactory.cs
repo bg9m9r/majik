@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -107,8 +108,6 @@ public static class WhispersilkCloakFactory
                 $"Expected '{CardName}' to materialise as an Artifact but got "
                 + $"'{built.GetType().Name}'.");
         }
-        Permanent abilitySource = card;
-
         if (continuousEffects != null)
         {
             // CR 702.18 — grant Shroud. Layer-6 ability grant (CR 613.1f)
@@ -117,14 +116,11 @@ public static class WhispersilkCloakFactory
             // target for any spell or ability, including the controller's own.
             continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Keyword("Shroud")));
 
-            // CR 509.1c — "can't be blocked." Predicate-mode restriction gating
-            // on "is the currently equipped creature" so it tracks
-            // re-attachment. IsActiveGate ties the restriction to the Cloak being
-            // on the battlefield AND attached to a battlefield permanent.
+            // CR 509.1b — the restriction follows the equipped creature.
             continuousEffects.Register(RuleEffects.StaticCant(
                 card,
                 CombatRestriction.CannotBeBlocked,
-                c => ReferenceEquals(abilitySource.AttachedTo, c)));
+                Selector.AttachedTo));
         }
 
         // --------------------------------------------------------------
