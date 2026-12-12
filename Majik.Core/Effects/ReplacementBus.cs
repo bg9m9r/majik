@@ -212,7 +212,8 @@ public sealed class ReplacementBus
                     step.Choose(pick);
                 }
                 application.Current = await step.Effect.ReplaceAsync(step.Event, step.History, ctx).ConfigureAwait(false);
-                if (step.Effect.OneShot) chain?.Save(application.Current, step.History, step.Effect.Tag ?? step.Effect, step.Effect.IsProhibition);
+                if (chain is not null && (step.Effect.OneShot || chain.HasContributions))
+                    chain.Save(application.Current, step.History, step.Effect.Tag ?? step.Effect, step.Effect.IsProhibition);
             }
         }
         finally { chain?.Dispose(); }

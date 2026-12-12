@@ -30,6 +30,10 @@ internal sealed class EntryBatch(EntryAnswers given)
         private Action<EntryBatch>? _replay = earlier?.Replay;
         private Action? _retain;
 
+        // A contributed entrant can itself receive a one-shot replacement. Keep the
+        // original entrant and its identity across retries of the enclosing event.
+        public bool HasContributions => _retain is not null;
+
         public void Record(Action<EntryBatch> replay)
         {
             _replay += replay;

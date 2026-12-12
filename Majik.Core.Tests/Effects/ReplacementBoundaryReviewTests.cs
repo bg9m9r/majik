@@ -194,4 +194,41 @@ public sealed class ReplacementBoundaryReviewTests
         await game.Services.Zones.MoveCardsToAsync([new(forest, ZoneType.Graveyard)], context);
         calls.Should().Be(1);
     }
+
+    [Fact]
+    public async Task OneShotAppliedToAContributedEntrySurvivesAProtectorConcession()
+    {
+        using var game = new TestGame(carol: new(), dave: new());
+        game.SetTurn(game.Alice);
+        var artist = (Permanent)game.Place(game.Alice, "Blood Artist");
+        var land = game.Place(game.Alice, "Forest");
+        var siege = game.Place(game.Bob, "Invasion of Gobakhan // Lightshield Array", ZoneType.Graveyard);
+        game.Services.Replacements.Register(new LambdaReplacement<ZoneMoveIntent>(
+            (move, _) => move.Card == land && move.ToZone == ZoneType.Graveyard,
+            (move, _) => move,
+            async (move, _, ctx) =>
+            {
+                await TokenFactory.CreateCopiesAsync(artist, game.Alice, ctx);
+                return move;
+            }));
+        var applications = 0;
+        game.Services.Replacements.Register(new LambdaReplacement<ZoneMoveIntent>(
+            (move, _) => move.ToZone == ZoneType.Battlefield && move.Card is Permanent { IsToken: true },
+            (move, _) => { applications++; return move with { EntersTapped = true }; },
+            oneShot: true));
+        game.Script(game.Bob).QueueChoice(_ =>
+        {
+            game.Game.ConcedeWhenNextChecked(game.Carol);
+            return [game.Carol];
+        });
+        game.Script(game.Bob).QueueChoice(_ => [game.Alice]);
+
+        await game.Services.Zones.MoveCardsToAsync([new(land, ZoneType.Graveyard), new(siege, ZoneType.Battlefield, game.Bob)],
+            ResolutionContext.For(game.Alice, null, game.Context(), null));
+
+        applications.Should().Be(1);
+        var copy = game.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Single(p => p.IsToken);
+        copy.IsTapped.Should().BeTrue();
+        ((Permanent)siege).BattleProtectorId.Should().Be(game.Alice.Id);
+    }
 }
