@@ -12,10 +12,8 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Random;
 using Majik.Core.Rules;
-using Majik.Core.Services;
 using Majik.Core.Zones;
 using Majik.TestSupport;
-using GameStack = Majik.Core.Stack.Stack;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -66,7 +64,7 @@ internal static class UncalledOverloadScan
                 var routes = Join(builds.Select(build => $"{build.Route}:{dispatch}"));
                 var decks = Join(builds.SelectMany(build => deckNames[build.PrintedName]));
                 var deckName = builds.Select(build => build.PrintedName).Order(StringComparer.Ordinal).First();
-                var deficits = Join(Measure(attribute, overloads, deckName));
+                var deficits = Join(Measure(attribute, overloads, deckName, includeAllServices: true));
                 inventory.AddRange(services.Select(service => new ServiceRow(key, service.Service, routes, decks, deficits)));
             }
         }
@@ -92,16 +90,27 @@ internal static class UncalledOverloadScan
     internal static IEnumerable<(string Key, string Service)> ServiceKeys(string key, Type factory, bool suppliesEffects) =>
         Overloads(factory).SelectMany(method => method.GetParameters().Skip(1))
             .Select(parameter => parameter.ParameterType)
-            .Select(type => typeof(IEventBus).IsAssignableFrom(type) ? typeof(IEventBus) : type)
-            .Where(type => ServiceTypes.Contains(type) && (!suppliesEffects || type != typeof(ContinuousEffectsService)))
+            .Where(type => !suppliesEffects || type != typeof(ContinuousEffectsService))
+            .Select(ServiceType)
+            .Where(ServiceTypes.Contains)
             .Distinct()
-            .Select(service => (key, service.Name));
+            .Select(service => (key, service == typeof(Func<IReadOnlyList<Player>>) ? nameof(GameServices.Players) : service.Name));
+
+    private static Type ServiceType(Type parameter)
+    {
+        // An accessor can defer the service lookup until an ability runs.
+        if (parameter.IsGenericType && parameter.GetGenericTypeDefinition() == typeof(Func<>)
+            && !ServiceTypes.Contains(parameter))
+            parameter = parameter.GetGenericArguments()[0];
+        return typeof(IEventBus).IsAssignableFrom(parameter) ? typeof(IEventBus) : parameter;
+    }
+
+    private static readonly PropertyInfo[] GameServiceProperties = typeof(GameServices).GetProperties();
 
     private static readonly HashSet<Type> ServiceTypes =
     [
-        typeof(IEventBus), typeof(ContinuousEffectsService), typeof(ReplacementBus), typeof(TriggerManager),
-        typeof(ZoneService), typeof(GameStack), typeof(TurnManager), typeof(GameRandom),
-        typeof(LandDropTracker), typeof(GameServices),
+        .. GameServiceProperties.Select(property => property.PropertyType),
+        typeof(TurnManager), typeof(GameRandom), typeof(GameServices),
     ];
 
     internal static IEnumerable<Type> Factories() =>
@@ -141,7 +150,8 @@ internal static class UncalledOverloadScan
         return Measure(attribute, overloads, name);
     }
 
-    private static List<string> Measure(CardNameAttribute attribute, List<MethodInfo> overloads, string deckName)
+    private static List<string> Measure(CardNameAttribute attribute, List<MethodInfo> overloads, string deckName,
+        bool includeAllServices = false)
     {
         var deck = Weigh(game => game.Game.CreateCard(game.Alice, deckName));
         var missing = new SortedDictionary<string, int>(StringComparer.Ordinal);
@@ -150,7 +160,7 @@ internal static class UncalledOverloadScan
             Weight full;
             try
             {
-                full = Weigh(game => (ICard)overload.Invoke(null, Arguments(overload, game, attribute))!);
+                full = Weigh(game => (ICard)overload.Invoke(null, Arguments(overload, game, attribute, includeAllServices))!);
             }
             catch (TargetInvocationException)
             {
@@ -175,10 +185,15 @@ internal static class UncalledOverloadScan
         && !LandsBuiltByDefinition.Names.Contains(name)
         && !NamedCardFactory.ContextEntryPointNames.Contains(name);
 
-    private static object?[] Arguments(MethodInfo overload, TestGame game, CardNameAttribute attribute)
+    private static object?[] Arguments(MethodInfo overload, TestGame game, CardNameAttribute attribute,
+        bool includeAllServices)
     {
         var services = game.Services;
-        object?[] offered =
+        // The older loss table controls cast eligibility. Keep its existing probe
+        // inputs while the service inventory records deficits with the full context.
+        object?[] offered = includeAllServices
+            ? [.. GameServiceProperties.Select(property => property.GetValue(services)), services, GameRandomRegistry.Get(game.Alice)]
+            :
         [
             services.Effects, services.Replacements, services.Triggers, services.EventBus, services.Zones,
             services.Stack, services.Players, services.LandDrops, services,
@@ -186,7 +201,12 @@ internal static class UncalledOverloadScan
         var args = new List<object?> { game.Alice };
         foreach (var p in overload.GetParameters().Skip(1))
         {
-            if (offered.FirstOrDefault(o => p.ParameterType.IsInstanceOfType(o)) is { } service) args.Add(service);
+            var type = p.ParameterType;
+            if ((!includeAllServices || ServiceTypes.Contains(ServiceType(type)))
+                && offered.FirstOrDefault(type.IsInstanceOfType) is { } service) args.Add(service);
+            else if (includeAllServices && type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Func<>)
+                && GameServiceProperties.FirstOrDefault(property => property.PropertyType == type.GetGenericArguments()[0]) is { } getter)
+                args.Add(getter.GetMethod!.CreateDelegate(type, services));
             else if (p.ParameterType == typeof(string)) args.Add(attribute.Name);
             else if (p.ParameterType == typeof(string[])) args.Add(new[] { attribute.Name }.Concat(attribute.Args).ToArray());
             else if (p.HasDefaultValue) args.Add(p.DefaultValue);

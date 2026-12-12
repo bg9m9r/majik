@@ -6,6 +6,7 @@ using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Effects;
 using Majik.Core.Events;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
@@ -247,12 +248,12 @@ public sealed class UncalledOverloadGuardTests
         const string key = "Previously safe card";
         var before = UncalledOverloadScan.ServiceKeys(key, typeof(SafeFactory), suppliesEffects: true);
         var now = UncalledOverloadScan.ServiceKeys(key, typeof(PrivateServiceFactory), suppliesEffects: true);
-        var onMain = before.Append(("Repaired card", nameof(ReplacementBus))).ToList();
+        var onMain = before.Append(("Repaired card", nameof(TurnState))).ToList();
 
         before.Should().BeEmpty();
         now.Should().HaveCount(onMain.Count);
         NewServiceDependencies(now, onMain).Should().ContainSingle().Which.Should()
-            .Contain(key).And.Contain(nameof(ReplacementBus));
+            .Contain(key).And.Contain(nameof(TurnState));
     }
 
     private static class OptionalBusFactory
@@ -272,14 +273,14 @@ public sealed class UncalledOverloadGuardTests
 
     private static class PrivateServiceFactory
     {
-        public static Card Create(Player owner, ContinuousEffectsService effects) => Create(owner, replacements: null);
+        public static Card Create(Player owner, ContinuousEffectsService effects) => Create(owner, turnState: null);
 
-        private static Card Create(Player owner, ReplacementBus? replacements)
+        private static Card Create(Player owner, Func<TurnState>? turnState)
         {
             var card = new Creature("Previously safe card", "1G", 2, 2);
-            var effect = Effect.WithContext("Gain 1 life if there is a replacement service", _ =>
+            var effect = Effect.WithContext("Gain 1 life if you have cast two spells this turn", _ =>
             {
-                if (replacements is not null) Fx.GainLife(owner, 1);
+                if (turnState?.Invoke().SpellsCastByPlayer(owner) >= 2) Fx.GainLife(owner, 1);
             });
             card.AddAbility(new ActivatedAbility(card, owner, effects: [effect]));
             return card;

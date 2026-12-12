@@ -103,6 +103,7 @@ Bonny Pall, Clearcutter	TriggerManager	Factory:owner/name/args	-	-
 Bonny Pall, Clearcutter	ZoneService	Factory:owner/name/args	-	-
 Borderland Ranger	TriggerManager	Factory:owner/name/args	-	-
 Boromir, Warden of the Tower	ContinuousEffectsService	Factory:owner/name/args	BorosEnergy	-
+Boromir, Warden of the Tower	Players	Factory:owner/name/args	BorosEnergy	-
 Boromir, Warden of the Tower	Stack	Factory:owner/name/args	BorosEnergy	-
 Boromir, Warden of the Tower	TriggerManager	Factory:owner/name/args	BorosEnergy	-
 Boros Reckoner	TriggerManager	Factory:owner/name/args	-	-
@@ -111,6 +112,7 @@ Brago, King Eternal	TriggerManager	Factory:owner/name/args	-	-
 Brago, King Eternal	ZoneService	Factory:owner/name/args	-	-
 Brain Freeze	Stack	Factory:owner/name/args	-	-
 Brain Freeze	TriggerManager	Factory:owner/name/args	-	-
+Brain Freeze	TurnState	Factory:owner/name/args	-	-
 Brain Maggot	TriggerManager	Factory:owner/name/args	-	-
 Bridge from Below	TriggerManager	Factory:owner/name/args	-	-
 Bridge from Below	ZoneService	Factory:owner/name/args	-	-
@@ -129,6 +131,7 @@ Bygone Bishop	ZoneService	Factory:owner/name/args	-	-
 Cabal Therapist	TriggerManager	Factory:owner/name/args	-	-
 Cackling Prowler	ReplacementBus	Factory:owner/name/args	-	-
 Cackling Prowler	TriggerManager	Factory:owner/name/args	-	-
+Cackling Prowler	TurnState	Factory:owner/name/args	-	-
 Cadaver Imp	TriggerManager	Factory:owner/name/args	-	-
 Cadaver Imp	ZoneService	Factory:owner/name/args	-	-
 Call to the Netherworld	ReplacementBus	Factory:owner/name/args	-	replacement:MadnessReplacement
@@ -192,6 +195,7 @@ Cursecatcher	Stack	Factory:effects	-	-
 Cynical Loner	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedEffect
 Cynical Loner	TriggerManager	Factory:owner/name/args	-	effect:DefinedEffect
 Cynical Loner	ZoneService	Factory:owner/name/args	-	effect:DefinedEffect
+Damping Sphere	TurnState	Factory:owner/name/args	MonoBlackMidrange	-
 Dark Confidant	TriggerManager	Factory:owner/name/args	-	-
 Darksteel Reactor	TriggerManager	Factory:owner/name/args	-	-
 Dauntless Veteran	ContinuousEffectsService	Factory:owner/name/args	-	-
@@ -245,6 +249,7 @@ Emberheart Challenger	ContinuousEffectsService	Factory:owner/name/args	-	handler
 Emberheart Challenger	TriggerManager	Factory:owner/name/args	-	handler:TurnStartedEvent
 Empty the Warrens	Stack	Factory:owner/name/args	RubyStorm	-
 Empty the Warrens	TriggerManager	Factory:owner/name/args	RubyStorm	-
+Empty the Warrens	TurnState	Factory:owner/name/args	RubyStorm	-
 Emrakul's Hatcher	TriggerManager	Factory:owner/name/args	-	-
 Emrakul's Hatcher	ZoneService	Factory:owner/name/args	-	-
 Emrakul, the Aeons Torn	TriggerManager	Factory:owner/name/args	-	-
@@ -303,6 +308,7 @@ Felidar Retreat	TriggerManager	Factory:owner/name/args	-	-
 Felidar Retreat	ZoneService	Factory:owner/name/args	-	-
 Felidar Savior	ReplacementBus	Factory:owner/name/args	-	-
 Felidar Savior	TriggerManager	Factory:owner/name/args	-	-
+Fellwar Stone	Players	Factory:owner/name/args	-	-
 Felothar, Dawn of the Abzan	ReplacementBus	Factory:owner/name/args	-	-
 Felothar, Dawn of the Abzan	TriggerManager	Factory:owner/name/args	-	-
 Fertile Ground	TriggerManager	Factory:owner/name/args	-	-
@@ -327,6 +333,7 @@ Frilled Mystic	TriggerManager	Factory:owner/name/args	-	-
 Frost Lynx	TriggerManager	Factory:owner/name/args	-	-
 Galvanic Relay	Stack	Factory:owner/name/args	-	-
 Galvanic Relay	TriggerManager	Factory:owner/name/args	-	-
+Galvanic Relay	TurnState	Factory:owner/name/args	-	-
 Garruk's Uprising	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffect
 Garruk's Uprising	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffect
 Geist of Saint Traft	TriggerManager	Factory:owner/name/args	-	-
@@ -388,6 +395,7 @@ Golgari Grave-Troll	TriggerManager	Factory:owner/name/args	-	replacement:LambdaR
 Gorgon Recluse	TriggerManager	Factory:owner/name/args	-	-
 Grapeshot	Stack	Factory:owner/name/args	RubyStorm	-
 Grapeshot	TriggerManager	Factory:owner/name/args	RubyStorm	-
+Grapeshot	TurnState	Factory:owner/name/args	RubyStorm	-
 Grave Scrabbler	TriggerManager	Factory:effects	-	-
 Grave Titan	TriggerManager	Factory:owner/name/args	-	-
 Grave Titan	ZoneService	Factory:owner/name/args	-	-
@@ -424,6 +432,7 @@ Helpful Hunter	TriggerManager	Factory:owner/name/args	-	-
 Hero of Bladehold	TriggerManager	Factory:owner/name/args	-	-
 Hivespine Wolverine	TriggerManager	Factory:owner/name/args	-	-
 Hollow Marauder	TriggerManager	Factory:owner/name/args	-	-
+Hollow One	TurnState	Factory:owner/name/args	-	-
 Honest Rutstein	TriggerManager	Factory:owner/name/args	-	-
 Honest Rutstein	ZoneService	Factory:owner/name/args	-	-
 Honored Crop-Captain	TriggerManager	Factory:owner/name/args	-	-
@@ -627,7 +636,9 @@ Nahiri, the Harbinger	TriggerManager	Factory:owner/name/args	BorosLandDestructio
 Nahiri, the Harbinger	ZoneService	Factory:owner/name/args	BorosLandDestruction	-
 Narcomoeba	TriggerManager	Factory:owner/name/args	-	-
 Narcomoeba	ZoneService	Factory:owner/name/args	-	-
-Narnam Renegade	ReplacementBus	Factory:owner/name/args	-	-
+Narnam Renegade	ReplacementBus	Factory:owner/name/args	-	replacement:RevoltEntersWithCountersReplacement
+Narnam Renegade	TurnState	Factory:owner/name/args	-	replacement:RevoltEntersWithCountersReplacement
+Narset, Parter of Veils	Players	Factory:owner/name/args	-	handler:CardMovedEvent | handler:TurnStartedEvent | replacement:NarsetDrawRestrictionReplacementx2
 Necropede	ReplacementBus	Factory:owner/name/args	-	-
 Necropede	TriggerManager	Factory:owner/name/args	-	-
 Nekrataal	TriggerManager	Factory:owner/name/args	-	-
@@ -749,6 +760,7 @@ Recruiter of the Guard	TriggerManager	Factory:owner/name/args	-	-
 Reflector Mage	TriggerManager	Factory:owner/name/args	AzoriusBlink	-
 Reflector Mage	ZoneService	Factory:owner/name/args	AzoriusBlink	-
 Renegade Rallier	TriggerManager	Factory:owner/name/args	-	-
+Renegade Rallier	TurnState	Factory:owner/name/args	-	-
 Renegade Rallier	ZoneService	Factory:owner/name/args	-	-
 Resolute Reinforcements	TriggerManager	Factory:owner/name/args	-	-
 Resolute Reinforcements	ZoneService	Factory:owner/name/args	-	-
@@ -858,6 +870,7 @@ Slickshot Show-Off	TriggerManager	Factory:owner/name/args	Prowess	-
 Sling-Gang Lieutenant	TriggerManager	Factory:owner/name/args	-	-
 Sling-Gang Lieutenant	ZoneService	Factory:owner/name/args	-	-
 Sliver Legion	ContinuousEffectsService	Factory:owner/name/args	-	effect:SliverLegionAnthemEffect
+Sliver Legion	Players	Factory:owner/name/args	-	effect:SliverLegionAnthemEffect
 Slogurk, the Overslime	TriggerManager	Factory:owner/name/args	-	-
 Slogurk, the Overslime	ZoneService	Factory:owner/name/args	-	-
 Smuggler's Copter	TriggerManager	Factory:owner/name/args | FrontFactory:owner/name/args	-	-
@@ -889,6 +902,7 @@ Spike Feeder	ReplacementBus	Factory:owner/name/args	-	-
 Spineseeker Centipede	ContinuousEffectsService	Factory:owner/name/args	-	effect:DeliriumPumpEffectx2 | handler:CardMovedEvent
 Spineseeker Centipede	TriggerManager	Factory:owner/name/args	-	effect:DeliriumPumpEffectx2 | handler:CardMovedEvent
 Spinewoods Paladin	TriggerManager	Factory:owner/name/args	-	-
+Spirit of the Labyrinth	Players	Factory:owner/name/args	-	handler:CardMovedEvent | handler:TurnStartedEvent | replacement:SpiritDrawRestrictionReplacementx2
 Spirited Companion	TriggerManager	Factory:owner/name/args	-	-
 Spiteful Prankster	ContinuousEffectsService	Factory:owner/name/args	-	effect:ConditionalFirstStrikeStaticEffect | handler:CardMovedEvent
 Spiteful Prankster	TriggerManager	Factory:owner/name/args	-	effect:ConditionalFirstStrikeStaticEffect | handler:CardMovedEvent
@@ -902,6 +916,7 @@ Springbloom Druid	TriggerManager	Factory:owner/name/args	-	-
 Sprite Dragon	ReplacementBus	Factory:owner/name/args	-	-
 Sprite Dragon	TriggerManager	Factory:owner/name/args	-	-
 Spyglass Siren	TriggerManager	Factory:owner/name/args	-	-
+Spymaster's Vault	TurnState	Factory:owner/name/args	Yawg	-
 Squee, Dubious Monarch	TriggerManager	Factory:owner/name/args	-	-
 Squee, Dubious Monarch	ZoneService	Factory:owner/name/args	-	-
 Squee, Goblin Nabob	TriggerManager	Factory:owner/name/args	-	-
@@ -930,6 +945,7 @@ Stormchaser Mage	TriggerManager	Factory:owner/name/args	-	-
 Stormchaser's Talent	TriggerManager	Factory:owner/name/args	-	-
 Stormchaser's Talent	ZoneService	Factory:owner/name/args	-	-
 Stormscale Scion	Stack	Factory:effects	Belcher	-
+Stormscale Scion	TurnState	Factory:effects	Belcher	-
 Stormsplitter	TriggerManager	Factory:owner/name/args	-	-
 Stormsplitter	ZoneService	Factory:owner/name/args	-	-
 Stormwing Entity	ContinuousEffectsService	Factory:owner/name/args	-	handler:SpellCastEvent | handler:TurnStartedEvent
@@ -946,6 +962,7 @@ Sun Titan	TriggerManager	Factory:owner/name/args	-	-
 Sun Titan	ZoneService	Factory:owner/name/args	-	-
 Suncleanser	ReplacementBus	Factory:owner/name/args	-	-
 Suncleanser	TriggerManager	Factory:owner/name/args	-	-
+Sundering Titan	Players	Factory:owner/name/args	-	-
 Sundering Titan	TriggerManager	Factory:owner/name/args	-	-
 Sunpearl Kirin	TriggerManager	Factory:owner/name/args	-	-
 Sunpearl Kirin	ZoneService	Factory:owner/name/args	-	-
@@ -982,6 +999,7 @@ Tameshi, Reality Architect	TriggerManager	Factory:owner/name/args	AzoriusLotusBe
 Tarrian's Soulcleaver	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffect
 Tarrian's Soulcleaver	ReplacementBus	Factory:owner/name/args	-	effect:DefinedStaticEffect
 Tarrian's Soulcleaver	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffect
+Tasigur, the Golden Fang	Players	Factory:owner/name/args	DimirMidrange	-
 Tatyova, Benthic Druid	TriggerManager	Factory:owner/name/args	-	-
 Taurean Mauler	ReplacementBus	Factory:owner/name/args	-	-
 Taurean Mauler	TriggerManager	Factory:owner/name/args	-	-
@@ -991,6 +1009,7 @@ Tenacious Underdog	ZoneService	Factory:owner/name/args	-	-
 Tender Wildguide	TriggerManager	Factory:owner/name/args	-	-
 Tendrils of Agony	Stack	Factory:owner/name/args	-	-
 Tendrils of Agony	TriggerManager	Factory:owner/name/args	-	-
+Tendrils of Agony	TurnState	Factory:owner/name/args	-	-
 Terrarion	ReplacementBus	Factory:owner/name/args	-	-
 Terrarion	TriggerManager	Factory:owner/name/args	-	-
 Territorial Kavu	TriggerManager	Factory:owner/name/args	DomainZoo	-
@@ -1018,6 +1037,7 @@ The Restoration of Eiganjo	TriggerManager	FrontFactory:owner/name/args	-	-
 The Restoration of Eiganjo	ZoneService	FrontFactory:owner/name/args	-	-
 The Wandering Emperor	ZoneService	Factory:owner/name/args	-	-
 Thermo-Alchemist	TriggerManager	Factory:owner/name/args	-	-
+Thieves' Guild Enforcer	Players	Factory:effects	-	-
 Thieves' Guild Enforcer	TriggerManager	Factory:effects	-	-
 Third Path Iconoclast	TriggerManager	Factory:owner/name/args	-	-
 Third Path Iconoclast	ZoneService	Factory:owner/name/args	-	-
