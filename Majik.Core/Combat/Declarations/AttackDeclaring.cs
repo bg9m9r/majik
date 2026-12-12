@@ -106,14 +106,21 @@ internal static class AttackDeclaring
     {
         public string Rule => "508.1a";
 
-        public async Task<AttackProposal> RunAsync(AttackProposal proposal, DeclarationContext context, CancellationToken ct)
+        public Task<AttackProposal> RunAsync(AttackProposal proposal, DeclarationContext context, CancellationToken ct) =>
+            ChooseAsync(proposal, context, reviewReason: null, ct);
+
+        public Task<AttackProposal> ReviewAsync(AttackProposal proposal, DeclarationContext context, string reason, CancellationToken ct) =>
+            ChooseAsync(proposal, context, reason, ct);
+
+        private static async Task<AttackProposal> ChooseAsync(AttackProposal proposal, DeclarationContext context,
+            string? reviewReason, CancellationToken ct)
         {
             if (proposal.Declared is not null) return proposal;
             var question = new DeclareAttackers(
                 context.Player,
                 new DecisionContext(DecisionReason.Attackers) { View = context.View },
                 proposal.Request);
-            return proposal with { Declared = await AgentDecisions.Of(context.Agent).Ask(question, ct).ConfigureAwait(false) };
+            return proposal with { Declared = await context.ChooseAsync(question, reviewReason, ct).ConfigureAwait(false) };
         }
     }
 

@@ -27,6 +27,15 @@ internal sealed class DeclarationContext(
     public GameContext View { get; } = view;
     public ContinuousEffectsService Effects { get; } = effects;
     public IEventBus Events { get; } = events;
+    public bool RequiresReview =>
+        (Player.Game?.Services.Decisions.Policy ?? DecisionPolicy.Default).For(Agent.Kind).RequiresCorrection;
+
+    public Task<TAnswer> ChooseAsync<TAnswer>(Decision<TAnswer> decision, string? reviewReason, CancellationToken ct)
+    {
+        if (reviewReason is null) return AgentDecisions.Of(Agent).Ask(decision, ct);
+        var channel = Player.Game?.Services.Decisions ?? DecisionChannel.OfNoGame();
+        return channel.ReviewOf(Agent, decision, reviewReason, ct);
+    }
 
     /// <summary>CR 508.1f — <paramref name="permanent"/> is tapped by being
     /// declared; <see cref="ReleaseHeld"/> takes it back.</summary>
@@ -82,6 +91,10 @@ internal interface IDeclarationStage<TProposal>
     /// filled in; throws <see cref="DeclarationReversedException"/> when the
     /// step cannot be completed.</summary>
     Task<TProposal> RunAsync(TProposal proposal, DeclarationContext context, CancellationToken ct);
+
+    /// <summary>Only choosing changes during review. The other stages still run normally.</summary>
+    Task<TProposal> ReviewAsync(TProposal proposal, DeclarationContext context, string reason, CancellationToken ct) =>
+        RunAsync(proposal, context, ct);
 }
 
 /// <summary>CR 732.1 — a declaration that cannot be completed.</summary>
@@ -96,33 +109,46 @@ internal sealed class DeclarationReversedException(string rule, string reason) :
 /// </summary>
 internal static class DeclarationPipeline
 {
-    /// <summary>After this many reversals the declaration that makes no choice
-    /// is taken, which costs nothing, so a seat that never pays cannot hold
-    /// the game.</summary>
+    /// <summary>After this many reversals, propose the cost-free declaration.
+    /// Interactive seats must submit a declaration before it can stand.</summary>
     internal const int MaxReversals = 8;
 
-    /// <param name="propose">The proposal for a try; given true on the last,
-    /// when it comes already filled in with the declaration that makes no
-    /// choice.</param>
+    /// <param name="propose">A fresh proposal, or the cost-free declaration
+    /// when a non-interactive seat reaches its last try.</param>
     public static async Task<TProposal> RunAsync<TProposal>(
         IReadOnlyList<IDeclarationStage<TProposal>> stages,
         Func<bool, TProposal> propose,
         DeclarationContext context,
         CancellationToken ct)
     {
-        for (var reversals = 0; ; reversals++)
+        var reversals = 0;
+        var takeRepair = false;
+        string? reviewReason = null;
+        while (true)
         {
-            var proposal = propose(reversals >= MaxReversals);
             try
             {
-                foreach (var stage in stages) proposal = await stage.RunAsync(proposal, context, ct).ConfigureAwait(false);
+                var proposal = propose(takeRepair);
+                foreach (var stage in stages)
+                    proposal = await (reviewReason is null ? stage.RunAsync(proposal, context, ct)
+                        : stage.ReviewAsync(proposal, context, reviewReason, ct)).ConfigureAwait(false);
                 return proposal;
             }
-            catch (DeclarationReversedException reversed) when (reversals < MaxReversals)
+            catch (DeclarationReversedException reversed) when (!takeRepair)
             {
                 context.ReleaseHeld();
                 context.Events.Publish(new DeclarationReversedEvent(context.Player, reversed.Rule, reversed.Message));
-                context.Agent.NotifyActionReversed($"{reversed.Message} (CR {reversed.Rule}, 732.1). Declare again.");
+                var reason = $"{reversed.Message} (CR {reversed.Rule}, 732.1).";
+                reversals = Math.Min(reversals + 1, MaxReversals);
+                if (reversals >= MaxReversals && context.RequiresReview)
+                {
+                    reviewReason = reason;
+                }
+                else
+                {
+                    context.Agent.NotifyActionReversed($"{reason} Declare again.");
+                    takeRepair = reversals >= MaxReversals;
+                }
             }
             catch
             {

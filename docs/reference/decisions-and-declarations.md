@@ -12,6 +12,8 @@ Every answer a seat gives is judged by the game's `DecisionChannel` against its 
 
 "Defending player" is about one attacking creature (CR 508.5, 802.2a; #4781). Card behaviour reads `ResolutionContext.DefendingPlayer` as it resolves, or `TriggeredAbility.DefendingPlayer` for per-firing targets and intervening ifs (`DefendingPlayerTargets`): the firing keeps the attack it triggered on (`TriggeringAttack`). Never keep an attack's defender in a variable or field; `DefendingPlayerGuardTests` fails on it, and on a member that names a defending player without an attacker.
 
+After eight unpaid declarations, the pipeline rolls back the last attempt and gives the effective chooser a declaration review with the exact cost-free proposal and the reversal reason (CR 732.1, 722.1). The chooser can submit the proposal or edit it through the ordinary declare command. An illegal edit leaves that review pending. A legal edit that adds a cost goes through the usual payment steps, and declining payment returns to review. Replay rebuilds the offer from the accepted command prefix. Bots retain the bounded cost-free fallback. Block reviews are private to their chooser, and earlier defenders' declarations wait for the usual joint commit (CR 802.4).
+
 Each `DeclareAttackersCommand` row names an offered player, planeswalker or battle with the same `DefenderId` field (CR 508.1b). The attack request checks that defender against the current board. For an attacked battle, its protector is the defending player and may block (CR 310.8b–d). Save and replay bind a permanent defender to its specific zone incarnation (CR 400.7).
 
 ## Flanking and combat damage (CR 702.25, 510.1, 702.19)

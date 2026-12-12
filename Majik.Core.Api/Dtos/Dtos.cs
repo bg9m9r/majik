@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Majik.Core.Api.Commands;
 
 namespace Majik.Core.Api.Dtos;
 
@@ -806,7 +807,11 @@ public sealed record PromptDto(
     /// player only looks at the cards in <see cref="LibraryView"/> (CR
     /// 701.20e): a client must not word that as a search.
     /// </summary>
-    Guid? SearchedLibraryOf = null);
+    Guid? SearchedLibraryOf = null,
+    /// <summary>Proposed selections on their declaration review. An empty list
+    /// proposes no declarations. Null means no proposal for this command.</summary>
+    IReadOnlyList<AttackerDeclarationDto>? ProposedAttackers = null,
+    IReadOnlyList<BlockerDeclarationDto>? ProposedBlockers = null);
 
 /// <summary>
 /// #3983 — body of <see cref="PromptDto.CardNameView"/>: a "choose a card name"
