@@ -125,8 +125,7 @@ public class FakeYourOwnDeathFactoryTests
 
         var trig = bear.Abilities.OfType<TriggeredAbility>().Single();
         trig.ActiveZones.Should().Contain(ZoneType.Battlefield);
-        trig.ActiveZones.Should().Contain(ZoneType.Graveyard,
-            "Graveyard must be in ActiveZones — the trigger evaluates after the death zone-move");
+        trig.ActiveZones.Should().NotContain(ZoneType.Graveyard);
     }
 
     // =========================================================================

@@ -172,12 +172,12 @@ public class TriggerManagerTests
         var lateSource = _game.Place(_alice, new Creature("Late", "1G", 2, 2));
         var lateFired = 0;
         var late = new TriggeredAbility(lateSource, _alice,
-            new EventTriggerCondition<CardMovedEvent>((_, _) => { lateFired++; return false; }));
+            Triggers.AfterZoneChange((_, _) => { lateFired++; return false; }));
 
         var earlySource = _game.Place(_alice, new Creature("Early", "1G", 2, 2));
         var registeredOnce = false;
         var early = new TriggeredAbility(earlySource, _alice,
-            new EventTriggerCondition<CardMovedEvent>((_, _) =>
+            Triggers.AfterZoneChange((_, _) =>
             {
                 if (!registeredOnce)
                 {
@@ -207,11 +207,11 @@ public class TriggerManagerTests
         var secondSource = _game.Place(_alice, new Creature("Second", "1G", 2, 2));
         var secondEvaluated = 0;
         var second = new TriggeredAbility(secondSource, _alice,
-            new EventTriggerCondition<CardMovedEvent>((_, _) => { secondEvaluated++; return false; }));
+            Triggers.AfterZoneChange((_, _) => { secondEvaluated++; return false; }));
 
         var firstSource = _game.Place(_alice, new Creature("First", "1G", 2, 2));
         var first = new TriggeredAbility(firstSource, _alice,
-            new EventTriggerCondition<CardMovedEvent>((_, _) =>
+            Triggers.AfterZoneChange((_, _) =>
             {
                 _manager.UnregisterTriggeredAbility(second);
                 return false;
@@ -236,7 +236,7 @@ public class TriggerManagerTests
         var src = _game.Place(_alice, new Creature("Delayed", "1G", 2, 2));
         var fired = 0;
         var delayed = new DelayedTriggeredAbility(src, _alice,
-            new EventTriggerCondition<CardMovedEvent>((_, _) => { fired++; return true; }), About.NoObject);
+            Triggers.AfterZoneChange((_, _) => { fired++; return true; }), About.NoObject);
         _manager.RegisterDelayed(delayed);
 
         _manager.EvaluateTriggers(new CardMovedEvent(src, ZoneType.Hand, ZoneType.Battlefield));

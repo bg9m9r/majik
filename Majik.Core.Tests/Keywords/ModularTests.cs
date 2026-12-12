@@ -105,7 +105,7 @@ public class ModularTests
             "the Modular death trigger is attached at construction");
         var trig = beast.Abilities.OfType<TriggeredAbility>().Single();
         trig.ActiveZones.Should().Contain(ZoneType.Battlefield);
-        trig.ActiveZones.Should().Contain(ZoneType.Graveyard);
+        trig.ActiveZones.Should().NotContain(ZoneType.Graveyard);
     }
 
     // -------------------------------------------------------------------------

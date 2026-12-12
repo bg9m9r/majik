@@ -140,7 +140,7 @@ public static class TheOzolithFactory
         // two creatures leaving at once each put their own counters.
         TriggeredAbility? captureTrigger = null;
 
-        var captureCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
+        var captureCondition = Triggers.OnLeavesBattlefield((e, ability) =>
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.Card is not Permanent leaving) return false;

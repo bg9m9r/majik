@@ -106,12 +106,7 @@ public static class BrightglassGearhulkFactory
                     .ToList();
 
                 // CR 701.19a — declining or no candidates is a legal no-op.
-                foreach (var pick in picks)
-                {
-                    owner.Zones.Library.RemoveCard(pick);
-                    owner.Zones.Hand.AddCard(pick);
-                    pick.SetZone(ZoneType.Hand);
-                }
+                Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(picks, Majik.Core.Zones.ZoneType.Hand);
 
                 // CR 701.20a — shuffle after the search resolves, whether or
                 // not any card was found.

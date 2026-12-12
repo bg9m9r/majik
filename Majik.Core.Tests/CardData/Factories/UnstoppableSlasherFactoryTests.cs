@@ -79,7 +79,7 @@ public class UnstoppableSlasherFactoryTests
     // side-effect) during the probe.
     private static TriggeredAbility CombatTrigger(Creature c) =>
         c.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.ActiveZones.Count == 1 && t.ActiveZones.Contains(ZoneType.Battlefield));
+            .Single(t => t.Condition.ZoneTiming == ZoneTriggerTiming.Ordinary);
 
     [Fact]
     public void CombatDamageToPlayer_DrainsHalfRoundedUp_FromLiveLife()

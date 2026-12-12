@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Rules;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
@@ -29,15 +30,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implemented (v1)
 /// - Card identity (Artifact, mana cost {1}, owner / controller wiring).
-/// - <b>"Players play with the top card of their libraries revealed."</b> —
-///   a description-only <see cref="StaticAbility"/> (CR 604.1 — functions while
-///   on the battlefield). Same posture as <see cref="ConspicuousSnoopFactory"/>'s
-///   "Play with the top card of your library revealed" rider: the engine has no
-///   live public top-of-library reveal broadcast through the event/agent layer,
-///   so the static is wired for audit / bot-surface visibility and the
-///   <see cref="LookAtTopOfLibrary"/> helper exposes the per-player peek. Lantern
-///   reveals the top card of <i>every</i> player's library (not just the
-///   controller's), which the description records.
+/// - Each player's top card is publicly visible while Lantern is on the battlefield.
 /// - <b>{T}, Sacrifice this artifact: Target player shuffles</b> — single
 ///   <see cref="ActivatedAbility"/> (CR 605 — not a mana ability; goes on the
 ///   stack) with two costs: <see cref="AdditionalCost.Tap"/> +
@@ -52,12 +45,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="NihilSpellbombFactory"/>).
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>Top-of-library revealed (public window)</b>: the static is
-///   description-only — opponents' agents don't see each player's revealed top
-///   card as a live public reveal, only the controller-side
-///   <see cref="LookAtTopOfLibrary"/> peek works. Same gap as Conspicuous Snoop /
-///   Future Sight / Dark Confidant — no continuous public top-card broadcast
-///   exists yet.
+/// - A continuous public top-card broadcast to clients is still deferred.
 /// - <b>Target player prompt</b>: v1 reads <c>ChosenTargets[0][0]</c> and falls
 ///   back to the controller when unset (same posture as Nihil Spellbomb).
 /// - <b>Sacrifice payment side effects</b>: the engine's generic
@@ -116,12 +104,12 @@ public static class LanternOfInsightFactory
         // ----------------------------------------------------------------
         // "Players play with the top card of their libraries revealed."
         // CR 604.1 — static ability, functions while on the battlefield.
-        // Description-only (no live public-reveal broadcast — see class doc).
         // ----------------------------------------------------------------
         lantern.AddAbility(new StaticAbility(
             source: lantern,
             controller: owner,
             description: TopRevealedDescription));
+        ZonePlayPermissions.RevealEveryLibraryWhileOnBattlefield(lantern);
 
         // ----------------------------------------------------------------
         // {T}, Sacrifice this artifact: Target player shuffles.

@@ -6,6 +6,9 @@ using Majik.Core.Zones;
 
 namespace Majik.Core.Rules;
 
+/// <summary>CR 401.2, 701.20. A private look and a public reveal grant different viewers.</summary>
+public enum LibraryTopVisibility { Hidden, Controller, Public }
+
 /// <summary>
 /// Which top-of-library cards a "play from the top of your library" grant
 /// (CR 601.3e / CR 305.6) lets its controller play.
@@ -55,6 +58,14 @@ public static class LibraryTopPlayPermissions
         TopPlayFilter filter, bool revealsTop = true,
         Func<ICard, bool>? extraPredicate = null,
         Func<IAlternativeCost>? topCastAltCostFactory = null,
+        Func<Player, bool>? activeWhile = null) =>
+        Permission(filter, revealsTop ? LibraryTopVisibility.Controller : LibraryTopVisibility.Hidden,
+            extraPredicate, topCastAltCostFactory, activeWhile);
+
+    public static ZonePlayPermission Permission(
+        TopPlayFilter filter, LibraryTopVisibility visibility,
+        Func<ICard, bool>? extraPredicate = null,
+        Func<IAlternativeCost>? topCastAltCostFactory = null,
         Func<Player, bool>? activeWhile = null)
     {
         var playsLands = filter is TopPlayFilter.Lands or TopPlayFilter.Any;
@@ -64,7 +75,7 @@ public static class LibraryTopPlayPermissions
             From = ZoneType.Library,
             Lands = playsLands ? card => extraPredicate?.Invoke(card) != false : null,
             Spells = casts ? card => MatchesCast(filter, card) && extraPredicate?.Invoke(card) != false : null,
-            RevealsTop = revealsTop,
+            TopVisibility = visibility,
             InsteadOfManaCost = topCastAltCostFactory,
             While = activeWhile,
         };
@@ -160,12 +171,21 @@ public static class LibraryTopPlayPermissions
         return MayCastTopCard(controller, top) ? top : null;
     }
 
-    /// <summary>True if a grant reveals the top card of the player's library
-    /// or lets them look at it.</summary>
-    public static bool IsTopRevealed(Player controller)
+    /// <summary>Who can see this library's top card under its standing permissions.</summary>
+    public static LibraryTopVisibility VisibilityOfTop(Player controller) =>
+        controller is null ? LibraryTopVisibility.Hidden : ZonePlayPermissions.TopVisibility(controller);
+
+    /// <summary>Whether its controller can see the top card. Use <see cref="VisibilityOfTop"/>
+    /// to distinguish a public reveal from a private look.</summary>
+    public static bool IsTopRevealed(Player controller) => VisibilityOfTop(controller) != LibraryTopVisibility.Hidden;
+
+    internal static LibraryTopVisibility VisibilityOf(ICard card, Player owner)
     {
-        if (controller == null) return false;
-        return ZonePlayPermissions.Holding(controller, ZoneType.Library).Any(g => g.Permission.RevealsTop);
+        var library = owner.Zones.Library;
+        // Direct placement can provisionally remove the top card before ZoneService sees it.
+        var wasTop = card is Card { HeldBy: null, RemovedFrom: { Index: 0 } removed } && removed.Zone == library;
+        if (!wasTop && !ReferenceEquals(TopOfLibrary(owner), card)) return LibraryTopVisibility.Hidden;
+        return VisibilityOfTop(owner);
     }
 
     /// <summary>Install a fresh per-game store.</summary>
@@ -175,7 +195,7 @@ public static class LibraryTopPlayPermissions
     public static void Clear() => ZonePlayPermissions.Clear();
 
     private static ICard? TopOfLibrary(Player controller) =>
-        controller.Zones.Library.GetCards().FirstOrDefault();
+        controller.Zones.Library.CardsView is { Count: > 0 } cards ? cards[0] : null;
 
     // A grant with `granted` filter covers a `wanted` capability when the
     // granted filter is at least as permissive.

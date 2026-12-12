@@ -263,18 +263,10 @@ public static class KayasGuileFactory
             var players = p.AllPlayers is { Count: > 0 } fresh ? fresh : allPlayers;
             if (players == null) return;
 
-            foreach (var pl in ApnapOrdering.PlayersThisTurn(players))
-            {
-                // "Opponents'" — skip the caster (CR 102.1).
-                if (ReferenceEquals(pl, caster)) continue;
-
-                foreach (var card in pl.Zones.Graveyard.GetCards().ToList())
-                {
-                    pl.Zones.Graveyard.RemoveCard(card);
-                    pl.Zones.Exile.AddCard(card);
-                    card.SetZone(ZoneType.Exile);
-                }
-            }
+            var cards = ApnapOrdering.PlayersThisTurn(players)
+                .Where(player => player != caster)
+                .SelectMany(player => player.Zones.Graveyard.GetCards());
+            Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(cards, ZoneType.Exile);
         });
 
     /// <summary>

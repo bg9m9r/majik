@@ -165,7 +165,7 @@ public static class VesperlarkFactory
         ltb = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
+            condition: Triggers.OnLeavesBattlefield((e, _) =>
                 ReferenceEquals(e.Card, abilitySource)
                 && e.FromZone == ZoneType.Battlefield),
             effects: new IEffect[] { ltbEffect },

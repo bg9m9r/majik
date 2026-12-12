@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Majik.Core.Cards;
+using Majik.Core.Abilities;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Events;
@@ -273,6 +274,26 @@ public class CommanderReturnToCommandZoneTests
         MovesOf(moves, isamaru).Should().Equal((ZoneType.Battlefield, ZoneType.Command));
         game.Script(game.Alice).YesNoAsked.Should().Equal(InsteadOf(Isamaru, ZoneType.Hand));
         game.Script(game.Bob).YesNoAsked.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ALookBackWatcherSeesTheReplacedCommandZoneMove()
+    {
+        using var game = Table(carol: [Thalia]);
+        var commander = OnTheBattlefield(game, game.Alice);
+        var source = game.Place(game.Carol, "Forest");
+        var hand = new TriggeredAbility(source, game.Carol,
+            Triggers.OnVisibleObjectPutIntoHandOrLibrary((e, _) => ReferenceEquals(e.DepartedCard, commander)));
+        var leave = new TriggeredAbility(source, game.Carol, Triggers.OnLeavesBattlefield((e, _) =>
+            ReferenceEquals(e.DepartedCard, commander) && e.ToZone == ZoneType.Command && commander.Zone == ZoneType.Battlefield));
+        game.Services.Triggers.RegisterTriggeredAbility(hand);
+        game.Services.Triggers.RegisterTriggeredAbility(leave);
+        var fired = game.Record<TriggeredAbilityTriggeredEvent>();
+        game.Script(game.Alice).QueueYesNo(true);
+        await CastAndResolveAsync(game, game.Bob, "Unsummon", "U", commander);
+
+        commander.Zone.Should().Be(ZoneType.Command);
+        fired.Where(e => ReferenceEquals(e.Ability.Source, source)).Select(e => e.Ability).Should().Equal(leave);
     }
 
     [Fact]

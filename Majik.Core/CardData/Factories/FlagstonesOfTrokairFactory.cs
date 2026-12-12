@@ -111,9 +111,7 @@ public static class FlagstonesOfTrokairFactory
         //   "When Flagstones of Trokair is put into a graveyard from the
         //    battlefield, you may search your library for a Plains card, put it
         //    onto the battlefield tapped, then shuffle."
-        // Active in Battlefield + Graveyard: ZoneService stamps the zone before
-        // publishing the CardMovedEvent (mirrors Solemn Simulacrum's dies
-        // trigger). "You may" auto-accepts in v1.
+        // The ability triggers from the battlefield immediately before the move (CR 603.10a). "You may" auto-accepts in v1.
         // ----------------------------------------------------------------
         var tutorEffect = new Effect(
             $"{CardName}: search a Plains card -> battlefield tapped, then shuffle",
@@ -128,7 +126,7 @@ public static class FlagstonesOfTrokairFactory
             controller: owner,
             condition: Triggers.OnDies(land), // Battlefield -> Graveyard zone move
             effects: new IEffect[] { tutorEffect },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
 
         land.AddAbility(ltbTrigger);
         triggers?.RegisterTriggeredAbility(ltbTrigger);

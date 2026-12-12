@@ -129,33 +129,10 @@ public static class LifeFromTheLoamFactory
                             .ToList();
                     }
 
-                    var seen = new HashSet<ICard>();
-                    var graveyard = caster.Zones.Graveyard.GetCards().ToHashSet();
-                    var returned = 0;
-
-                    foreach (var pick in picks)
-                    {
-                        if (returned >= MaxLands) break;
-                        if (pick == null) continue;
-                        // CR 608.2b — illegal-on-resolution gates. The
-                        // pick must still be a Land card in the caster's
-                        // graveyard at the moment of resolution.
-                        if (!pick.HasType(CardType.Land)) continue;
-                        if (!graveyard.Contains(pick)) continue;
-                        if (!seen.Add(pick)) continue;
-
-                        if (zoneServiceInPlay != null)
-                        {
-                            zoneServiceInPlay.MoveCard(pick, ZoneType.Graveyard, ZoneType.Hand, caster);
-                        }
-                        else
-                        {
-                            caster.Zones.Graveyard.RemoveCard(pick);
-                            caster.Zones.Hand.AddCard(pick);
-                            pick.SetZone(ZoneType.Hand);
-                        }
-                        returned++;
-                    }
+                    var graveyard = caster.Zones.Graveyard;
+                    var lands = picks.Where(pick => pick != null && pick.HasType(CardType.Land) && graveyard.ContainsCard(pick))
+                        .Distinct().Take(MaxLands);
+                    Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(lands, ZoneType.Hand, zoneServiceInPlay);
                 }),
         };
     }

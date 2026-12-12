@@ -192,20 +192,31 @@ public sealed class ReplacementBus
         where TIntent : class
     {
         ArgumentNullException.ThrowIfNull(ctx);
-        var application = new Application<TIntent>(this, intent);
-        foreach (var step in application.Steps())
+        var batch = ctx.EntryBatch;
+        var completed = batch?.Resume(intent);
+        if (completed is { Prohibited: true }) return (TIntent?)completed.Event;
+        var application = new Application<TIntent>(this, intent, completed);
+        Services.EntryBatch.ReplacementChain? chain = null;
+        try
         {
-            if (step.NeedsOrder)
+            foreach (var step in application.Steps())
             {
-                var pick = ctx.DecisionsOf(step.Player!) is { } decisions
-                    ? (await decisions.Ask(new ChooseOption(step.Player!,
-                        new DecisionContext(DecisionReason.ReplacementOrder) { View = ctx.Game },
-                        step.Labels), ctx.Ct).ConfigureAwait(false))[0]
-                    : OrderChooser?.Invoke(step.Player!, step.Labels) ?? 0;
-                step.Choose(pick);
+                if (batch is not null) chain ??= batch.StartChain(intent, completed);
+                if (step.NeedsOrder)
+                {
+                    var pick = ctx.DecisionsOf(step.Player!) is { } decisions
+                        ? (await decisions.Ask(new ChooseOption(step.Player!,
+                            new DecisionContext(DecisionReason.ReplacementOrder) { View = ctx.Game },
+                            step.Labels), ctx.Ct).ConfigureAwait(false))[0]
+                        : OrderChooser?.Invoke(step.Player!, step.Labels) ?? 0;
+                    step.Choose(pick);
+                }
+                application.Current = await step.Effect.ReplaceAsync(step.Event, step.History, ctx).ConfigureAwait(false);
+                if (chain is not null && (step.Effect.OneShot || chain.HasContributions))
+                    chain.Save(application.Current, step.History, step.Effect.Tag ?? step.Effect, step.Effect.IsProhibition);
             }
-            application.Current = await step.Effect.ReplaceAsync(step.Event, step.History, ctx).ConfigureAwait(false);
         }
+        finally { chain?.Dispose(); }
         return application.Current;
     }
 
@@ -237,11 +248,12 @@ public sealed class ReplacementBus
 
     // CR 614.5, 616.1a-f. Yield one eligible decision at a time. The caller supplies its
     // answer and replacement result before eligibility is calculated again.
-    private sealed class Application<TIntent>(ReplacementBus bus, TIntent intent) where TIntent : class
+    private sealed class Application<TIntent>(ReplacementBus bus, TIntent intent,
+        Services.EntryBatch.ReplacementResult? completed = null) where TIntent : class
     {
-        private List<object>? _applied;
+        private List<object>? _applied = completed is null ? null : [.. completed.Applied];
         private IReadOnlyList<ReplacementChoice<TIntent>> _choices = [];
-        public TIntent? Current { get; set; } = intent;
+        public TIntent? Current { get; set; } = completed is null ? intent : (TIntent?)completed.Event;
         public TIntent Event => Current!;
         public IReplacementEffect<TIntent> Effect { get; private set; } = null!;
         public Players.Player? Player => Affected(Event);

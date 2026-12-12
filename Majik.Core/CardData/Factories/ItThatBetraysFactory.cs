@@ -150,7 +150,7 @@ public static class ItThatBetraysFactory
         // (CR 111.7 — a token in the graveyard ceases to exist). "That card"
         // is captured off the live event at match time.
         // ----------------------------------------------------------------
-        var stealCondition = new EventTriggerCondition<PermanentSacrificedEvent>((e, ability) =>
+        var stealCondition = Triggers.OnSacrifice((e, ability) =>
         {
             // "an opponent" — any player that is not the controller (CR
             // 102.1). Re-read the live controller so a control change is

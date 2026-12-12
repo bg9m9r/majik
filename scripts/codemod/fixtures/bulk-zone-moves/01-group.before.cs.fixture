@@ -1,0 +1,17 @@
+class Demo
+{
+    void Transfer(Player p, List<ICard> chosen)
+    {
+        foreach (var card in chosen)
+        {
+            p.Zones.Graveyard.RemoveCard(card);
+            p.Zones.Exile.AddCard(card);
+            card.SetZone(ZoneType.Exile);
+        }
+        foreach (var card in chosen)
+        {
+            p.Zones.Library.RemoveCard(card);
+            p.Zones.Library.AddCard(card);
+        }
+    }
+}

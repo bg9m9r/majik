@@ -67,9 +67,8 @@ public static class BlitzFactory
             effects: new[] { diesEffect },
             // CR 603.10a — the permanent that died had its blitz cost paid.
             interveningIfFor: firing => firing.SourceView(source).Status.BlitzWasPaid,
-            // Battlefield + Graveyard: zone is stamped to Graveyard before the
-            // CardMovedEvent fires, so the trigger must be active in both zones.
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard }) { KeywordName = "Blitz" };
+            // The ability triggers from the battlefield immediately before the move (CR 603.10a).
+            activeZones: [ZoneType.Battlefield]) { KeywordName = "Blitz" };
     }
 
     /// <summary>

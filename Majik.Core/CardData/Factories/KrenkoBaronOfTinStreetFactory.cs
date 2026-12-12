@@ -183,7 +183,7 @@ public static class KrenkoBaronOfTinStreetFactory
         // battlefield". Same predicate shape as Triggers.OnDies but with an
         // Artifact type check rather than ReferenceEquals(source).
         // ----------------------------------------------------------------
-        var artifactDiesCondition = new EventTriggerCondition<CardMovedEvent>(
+        var artifactDiesCondition = Triggers.OnLeavesBattlefield(
             (e, _) =>
                 e.FromZone == ZoneType.Battlefield
                 && e.ToZone == ZoneType.Graveyard

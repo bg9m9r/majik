@@ -660,12 +660,7 @@ public sealed class ShuffleGraveyardIntoLibraryTemplate : ISpellTemplate
                 {
                     if (target is not Player pl) return;
                     var cards = pl.Zones.Graveyard.GetCards().ToList();
-                    foreach (var c in cards)
-                    {
-                        pl.Zones.Graveyard.RemoveCard(c);
-                        pl.Zones.Library.AddCard(c);
-                        c.SetZone(Majik.Core.Zones.ZoneType.Library);
-                    }
+                    Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(cards, Majik.Core.Zones.ZoneType.Library);
                     // CR 701.20 — the printed effect is a "shuffle into
                     // library" which the rules treat as an explicit shuffle
                     // of the destination library.

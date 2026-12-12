@@ -224,12 +224,7 @@ public static class SqueeDubiousMonarchFactory
 
                 if (pool.Count < ExileCardsForReanimation) return; // can't pay
 
-                foreach (var picked in pool)
-                {
-                    owner.Zones.Graveyard.RemoveCard(picked);
-                    owner.Zones.Exile.AddCard(picked);
-                    picked.SetZone(ZoneType.Exile);
-                }
+                Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(pool, Majik.Core.Zones.ZoneType.Exile);
 
                 // Return Squee from graveyard to battlefield.
                 if (zoneServiceInPlay != null)

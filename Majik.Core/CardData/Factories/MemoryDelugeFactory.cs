@@ -196,12 +196,7 @@ public static class MemoryDelugeFactory
                         toHand.Add(pick);
                     }
 
-                    foreach (var card in toHand)
-                    {
-                        caster.Zones.Library.RemoveCard(card);
-                        caster.Zones.Hand.AddCard(card);
-                        card.SetZone(ZoneType.Hand);
-                    }
+                    Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(toHand, Majik.Core.Zones.ZoneType.Hand);
 
                     // The rest go on the BOTTOM of the library in a RANDOM
                     // order. Library index 0 is the top; AddCard appends, so

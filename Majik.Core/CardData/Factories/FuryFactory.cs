@@ -135,7 +135,7 @@ public static class FuryFactory
         var etbTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<CardMovedEvent>(
+            condition: Triggers.AfterZoneChange(
                 (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield),
             effects: new[] { effect },
             interveningIf: null,

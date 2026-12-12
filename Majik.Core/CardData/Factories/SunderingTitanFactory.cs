@@ -163,7 +163,7 @@ public static class SunderingTitanFactory
         // 603.6d resolves the LTB against the permanent as it last existed
         // on the battlefield.
         // ----------------------------------------------------------------
-        var ltbCondition = new EventTriggerCondition<CardMovedEvent>(
+        var ltbCondition = Triggers.OnLeavesBattlefield(
             (e, _) => ReferenceEquals(e.Card, abilitySource)
                       && e.FromZone == ZoneType.Battlefield);
 

@@ -189,7 +189,7 @@ public static class FeloniousRageFactory
             source: target,
             controller: caster,
             about: doomed,
-            condition: new EventTriggerCondition<CardMovedEvent>(
+            condition: Triggers.OnLeavesBattlefield(
                 (e, _) => doomed.IsAbout(e)
                           && e.FromZone == ZoneType.Battlefield
                           && e.ToZone == ZoneType.Graveyard

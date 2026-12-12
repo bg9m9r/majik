@@ -161,6 +161,7 @@ public static class VendilionCliqueFactory
 
                 // CR 701.20 — "that player reveals the chosen card", then
                 // hand → bottom of library.
+                using var showing = HandReveals.RevealToAll([pick]);
                 bus?.Publish(new CardRevealedEvent(pick, target, ZoneType.Hand, CardName));
                 target.Zones.Hand.RemoveCard(pick);
                 target.Zones.Library.AddCard(pick); // AddCard appends — that's the bottom.

@@ -325,7 +325,7 @@ public static class IntiSeneschalOfTheSunFactory
         IEventBus? eventBus,
         TriggerManager? triggers)
     {
-        var condition = BatchedTriggerCondition.On<CardMovedEvent>((e, _) =>
+        var condition = new BatchedTriggerCondition(Triggers.AfterZoneChange((e, _) =>
         {
             // Discards funnel through Hand → Graveyard CardMovedEvents (see
             // Containment Construct / Necropotence). "You discard" — gate to
@@ -335,7 +335,7 @@ public static class IntiSeneschalOfTheSunFactory
             if (e.ToZone != ZoneType.Graveyard) return false;
             if (!ReferenceEquals(e.ArrivedCard.Owner, card.Controller ?? owner)) return false;
             return true;
-        });
+        }));
 
         var exileEffect = Effect.WithContext(
             $"{CardName}: on discard, exile the top card of your library; you may play it until your next end step",

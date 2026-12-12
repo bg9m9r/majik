@@ -75,6 +75,8 @@ public sealed class AwaitedEntryAnalyzer : DiagnosticAnalyzer
 
     private static bool IsCommitSeam(ISymbol owner, IMethodSymbol called) =>
         (owner.ContainingType?.ToDisplayString(), owner.Name, called.Name) is
+            // This caller rejects a battlefield source or destination before opening the group.
+            (ZoneService, "MoveNonbattlefieldCards", "MoveCardsTo") or
             (ZoneService, "Commit", "MoveCard") or
             (ZoneService, "MoveBetweenZones", "MoveCard") or
             (ZoneManager, "MoveCard", "AddCard") or

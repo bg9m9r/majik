@@ -141,7 +141,7 @@ public static class ModularFactory
             controller: controller,
             condition: Triggers.OnDies(source),
             effects: new IEffect[] { deathEffect },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard },
+            activeZones: [ZoneType.Battlefield],
             targetRequests: new[]
             {
                 TargetRequest.For(

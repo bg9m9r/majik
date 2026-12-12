@@ -127,8 +127,8 @@ public static class CrimeNovelistFactory
             // controller. CR 205.2 — "an artifact": the sacrificed permanent has
             // the Artifact card type (a token artifact qualifies too — no
             // nontoken restriction).
-            condition: new EventTriggerCondition<PermanentSacrificedEvent>(
-                (e, _) => ReferenceEquals(e.SacrificingPlayer, card.Controller ?? owner)
+            condition: Triggers.OnSacrifice(
+                (e, a) => ReferenceEquals(e.SacrificingPlayer, a.Controller)
                           && e.SacrificedCard.HasType(CardType.Artifact)),
             effects: new IEffect[] { payoff },
             interveningIf: null,

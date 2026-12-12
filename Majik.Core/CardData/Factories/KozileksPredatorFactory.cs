@@ -126,7 +126,7 @@ public static class KozileksPredatorFactory
         var etb = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<CardMovedEvent>(
+            condition: Triggers.AfterZoneChange(
                 (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield),
             effects: new IEffect[] { etbEffect },
             activeZones: new[] { ZoneType.Battlefield });

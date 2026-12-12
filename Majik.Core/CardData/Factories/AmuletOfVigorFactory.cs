@@ -92,7 +92,7 @@ public static class AmuletOfVigorFactory
 
         // "Whenever a permanent enters tapped under your control, untap it."
         // (CR 603.2 + CR 603.6a — ETB-trigger over CardMovedEvent.)
-        var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var condition = Triggers.AfterZoneChange((e, _) =>
         {
             if (e.ToZone != ZoneType.Battlefield) return false;
             if (e.Card is not Permanent permanent) return false;

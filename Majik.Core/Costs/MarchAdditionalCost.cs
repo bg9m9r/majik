@@ -127,12 +127,7 @@ public sealed class MarchAdditionalCost : IReducesTotalCost
     {
         if (!CanPay(caster)) return false;
 
-        foreach (var c in Chosen)
-        {
-            caster.Zones.Hand.RemoveCard(c);
-            caster.Zones.Exile.AddCard(c);
-            c.SetZone(ZoneType.Exile);
-        }
+        Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(Chosen, Majik.Core.Zones.ZoneType.Exile);
 
         return true;
     }

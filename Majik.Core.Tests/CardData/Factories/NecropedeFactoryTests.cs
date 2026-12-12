@@ -98,7 +98,7 @@ public class NecropedeFactoryTests
     }
 
     [Fact]
-    public void Necropede_DiesTrigger_ActiveZones_IncludeBattlefieldAndGraveyard()
+    public void Necropede_DiesTrigger_FunctionsOnTheBattlefield()
     {
         // The trigger source is Necropede itself; at resolution time its zone
         // is Graveyard (it just died). active-zones must include Graveyard so
@@ -108,7 +108,7 @@ public class NecropedeFactoryTests
         var trigger = c.Abilities.OfType<TriggeredAbility>().Single();
 
         trigger.ActiveZones.Should().Contain(ZoneType.Battlefield);
-        trigger.ActiveZones.Should().Contain(ZoneType.Graveyard);
+        trigger.ActiveZones.Should().NotContain(ZoneType.Graveyard);
     }
 
     // -------------------------------------------------------------------------

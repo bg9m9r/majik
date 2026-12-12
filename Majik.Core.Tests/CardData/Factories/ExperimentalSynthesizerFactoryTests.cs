@@ -7,7 +7,9 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Events;
+using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Players;
+using Majik.TestSupport;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
@@ -103,22 +105,12 @@ public class ExperimentalSynthesizerFactoryTests
     [Fact]
     public void LeavesBattlefield_AlsoTriggers()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-
-        var card = ExperimentalSynthesizerFactory.Create(_alice, bus, triggers);
-        NewCardInLibrary(_alice, "C1");
-
-        // Simulate the artifact leaving the battlefield (e.g. sacrificed). The
-        // trigger stays active in the graveyard (CR 603.6d), so the card's
-        // post-move zone (Graveyard) keeps it registered.
-        _alice.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
-        bus.Publish(new CardMovedEvent(card, ZoneType.Battlefield, ZoneType.Graveyard));
-
-        triggers.PendingCount.Should().Be(1,
-            "the enters-or-leaves trigger fires when the artifact leaves");
+        using var game = new TestGame();
+        var card = (Permanent)game.Place(game.Alice, "Experimental Synthesizer");
+        var firings = game.Record<TriggeredAbilityTriggeredEvent>();
+        game.Leave(card, ZoneType.Graveyard);
+        firings.Should().ContainSingle(f => ReferenceEquals(f.Ability.Source, card),
+            "the enters-or-leaves trigger sees the artifact leave the battlefield");
     }
 
     [Fact]

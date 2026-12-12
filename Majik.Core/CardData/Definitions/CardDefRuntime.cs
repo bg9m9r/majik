@@ -1128,7 +1128,7 @@ public static class CardDefRuntime
         var youControlOnly = def.YouControlOnly;
         var includeSelf = def.IncludeSelf;
         var subtype = ParseOptionalSubtype(def.Subtype);
-        return new EventTriggerCondition<Majik.Core.Events.CardMovedEvent>((e, _) =>
+        return Triggers.AfterZoneChange((e, _) =>
         {
             if (e.ToZone != ZoneType.Battlefield) return false;
             if (!CurrentTypes.HasType(e.Card, CardType.Creature)) return false;
@@ -1163,7 +1163,7 @@ public static class CardDefRuntime
         var nontokenOnly = def.NontokenOnly;
         var includeSelf = def.IncludeSelf;
         var subtype = ParseOptionalSubtype(def.Subtype);
-        return new EventTriggerCondition<Majik.Core.Events.CardMovedEvent>((e, _) =>
+        return Triggers.OnLeavesBattlefield((e, _) =>
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
@@ -1198,7 +1198,7 @@ public static class CardDefRuntime
         var nontokenOnly = def.NontokenOnly;
         var includeSelf = def.IncludeSelf;
         var subtype = ParseOptionalSubtype(def.Subtype);
-        return new EventTriggerCondition<Majik.Core.Events.CardMovedEvent>((e, _) =>
+        return Triggers.OnLeavesBattlefield((e, _) =>
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
@@ -1260,7 +1260,7 @@ public static class CardDefRuntime
             ? (CardType?)null
             : ParseType(def.PermanentType);
         var nontokenOnly = def.NontokenOnly;
-        return new EventTriggerCondition<Majik.Core.Events.PermanentSacrificedEvent>((e, ability) =>
+        return Triggers.OnSacrifice((e, ability) =>
         {
             var controller = card.Controller;
             if (controller is null) return false;
@@ -1305,7 +1305,7 @@ public static class CardDefRuntime
             ? (CardType?)null
             : ParseType(def.PermanentType);
         var nontokenOnly = def.NontokenOnly;
-        return new EventTriggerCondition<Majik.Core.Events.PermanentSacrificedEvent>((e, ability) =>
+        return Triggers.OnSacrifice((e, ability) =>
         {
             // CR 700.6 — "a player" is unrestricted; the trigger fires off any
             // player's sacrifice (no controller read needed; works even before a
@@ -1433,17 +1433,9 @@ public static class CardDefRuntime
         CardLeavesYourGraveyardTriggerDef def, ICard card)
     {
         var types = def.CardTypes.Select(ParseType).ToArray();
-        return BatchedTriggerCondition.On<Majik.Core.Events.CardMovedEvent>((e, _) =>
-        {
-            if (e.FromZone != ZoneType.Graveyard) return false;
-            // "Your" graveyard — the controller of this trigger's source card.
-            var triggerController = card.Controller;
-            if (triggerController is null || !ReferenceEquals(e.Card.Owner, triggerController))
-            {
-                return false;
-            }
-            return types.Length == 0 || types.Any(t => CurrentTypes.HasType(e.Card, t));
-        });
+        return new BatchedTriggerCondition(Triggers.OnLeavesGraveyard((e, a) =>
+            ReferenceEquals(e.DepartedCard.Owner, a.Controller)
+            && (types.Length == 0 || types.Any(e.LkiHasType))));
     }
 
     internal static ICost BuildJsonCost(CostDefinition definition, ICard card) =>
@@ -2567,7 +2559,7 @@ public static class CardDefRuntime
         // posture as the hand-rolled siblings). Attached now so BindCard
         // auto-registers it when the source enters the battlefield.
         // ----------------------------------------------------------------
-        var ltbCondition = new EventTriggerCondition<Majik.Core.Events.CardMovedEvent>(
+        var ltbCondition = Triggers.OnLeavesBattlefield(
             (e, _) => ReferenceEquals(e.Card, card)
                       && e.FromZone == ZoneType.Battlefield);
 

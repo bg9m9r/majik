@@ -173,9 +173,7 @@ public static class DisturbingMirthFactory
         // sacrificing player is always this card's controller, CR 701.16a).
         // Disturbing Mirth has no sacrifice ability of its own, so this fires
         // only when some OTHER effect sacrifices it (an edict, an aristocrat
-        // outlet, etc.). The trigger stays active in the Graveyard zone too:
-        // by the time PermanentSacrificedEvent publishes the card is already
-        // in its owner's graveyard (CR 701.16a).
+        // outlet, etc.). Match the sacrifice before the permanent leaves (CR 603.10a).
         // ----------------------------------------------------------------
         var capturedZones = zones;
         var manifestDreadEffect = Effect.WithContext(
@@ -184,7 +182,7 @@ public static class DisturbingMirthFactory
                 rc.You(abilitySource), // CR 109.5, 603.3a: not the graveyard card's own controller
                 capturedZones));
 
-        var selfSacCondition = new EventTriggerCondition<PermanentSacrificedEvent>(
+        var selfSacCondition = Triggers.OnSacrifice(
             (e, _) => ReferenceEquals(e.SacrificedCard, abilitySource));
 
         var selfSacTrigger = new TriggeredAbility(
@@ -192,7 +190,7 @@ public static class DisturbingMirthFactory
             controller: owner,
             condition: selfSacCondition,
             effects: new IEffect[] { manifestDreadEffect },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
 
         card.AddAbility(selfSacTrigger);
         triggers?.RegisterTriggeredAbility(selfSacTrigger);

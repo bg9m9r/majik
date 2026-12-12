@@ -58,9 +58,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>LTB draw trigger</b> — <see cref="TriggeredAbility"/> over
 ///   <see cref="Triggers.OnDies"/> (CR 700.4 / 603.6 — Battlefield →
 ///   Graveyard self-move; <c>OnDies</c> is permanent-agnostic despite the
-///   creature-flavoured name). <c>activeZones = {Battlefield, Graveyard}</c>
-///   so the trigger still matches whether the engine evaluates the zone gate
-///   just-before or just-after the move. Resolves to
+///   creature-flavoured name). The ability triggers from the battlefield immediately before the move (CR 603.10a). Resolves to
 ///   <see cref="Fx.DrawCards"/>(controller, 1). Mirrors Chromatic Star.
 ///
 /// ## Deferred (v1 gaps)
@@ -175,9 +173,7 @@ public static class TerrarionFactory
         // a card. CR 700.4 / 603.6 — battlefield → graveyard self-move.
         // Triggers.OnDies despite the name is shape-generic over
         // CardMovedEvent (FromZone=Battlefield → ToZone=Graveyard for the
-        // source card). activeZones={Battlefield, Graveyard} so the gate
-        // matches whether the engine evaluates pre- or post-move (mirrors
-        // Chromatic Star / Wurmcoil Engine).
+        // source card). The ability triggers from the battlefield immediately before the move (CR 603.10a).
         // ----------------------------------------------------------------
         // CR 109.5, 603.3a, 603.10a — "you" is the controller the card had as it died.
         var drawEffect = Effect.WithContext(
@@ -189,7 +185,7 @@ public static class TerrarionFactory
             controller: owner,
             condition: Triggers.OnDies(card),
             effects: new IEffect[] { drawEffect },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
 
         card.AddAbility(ltbTrigger);
         triggers?.RegisterTriggeredAbility(ltbTrigger);

@@ -21,12 +21,7 @@ namespace Majik.Core.Keywords;
 ///   engine does not clear counters from the <see cref="Permanent.Counters"/>
 ///   bag when a card leaves the battlefield, the bag's value at the time the
 ///   trigger resolves accurately reflects what the creature had when it died.
-/// - <c>activeZones</c> is set to {Battlefield, Graveyard} so that:
-///   (a) SyncCardRegistration keeps the trigger registered after the creature
-///       moves to graveyard (necessary because ZoneService sets card.Zone
-///       before publishing the CardMovedEvent), and
-///   (b) IsTriggered's zone-guard passes when evaluated with the creature in
-///       the graveyard.
+/// - The ability triggers from the battlefield immediately before the move (CR 603.10a).
 /// - On return: all counters are cleared (CR 121.2 — counters leave when a
 ///   permanent leaves the battlefield), then the single +1/+1 counter is
 ///   added. This ensures the second death after an Undying return correctly
@@ -49,7 +44,7 @@ public static class UndyingFactory
     {
         if (source == null) throw new ArgumentNullException(nameof(source));
 
-        var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var condition = Triggers.OnLeavesBattlefield((e, _) =>
             ReferenceEquals(e.DepartedCard, source)
             && e.FromZone == ZoneType.Battlefield
             && e.ToZone == ZoneType.Graveyard);
@@ -96,6 +91,6 @@ public static class UndyingFactory
             condition,
             effects: new[] { effect },
             interveningIfFor: firing => firing.SourceView(source).Status.Counters.Count(CounterType.PlusOnePlusOne) == 0,
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard }) { KeywordName = "Undying" };
+            activeZones: [ZoneType.Battlefield]) { KeywordName = "Undying" };
     }
 }

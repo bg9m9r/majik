@@ -35,12 +35,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Majik.Core.Events.CardMovedEvent"/> fires when the token
 ///   enters the battlefield (mirrors Aven Fisher / Voice of Resurgence).
 ///
-/// ## Active zones
-/// The dies trigger includes <see cref="ZoneType.Graveyard"/> in its active
-/// zones because <see cref="ZoneService"/> stamps <c>card.Zone = Graveyard</c>
-/// before publishing the <see cref="Majik.Core.Domain.DomainEvents.CardMovedEvent"/>
-/// — the trigger must still be observable at evaluation time (same posture
-/// as Aven Fisher, Wurmcoil Engine, Voice of Resurgence, Young Wolf).
+/// The ability triggers from the battlefield immediately before the move (CR 603.10a).
 ///
 /// ## Rules reference
 /// - CR 603.6c — when a triggered ability's condition is met, it triggers.
@@ -95,9 +90,7 @@ public static class DoomedTravelerFactory
 
         // CR 603.6c / 700.4 — "When this creature dies, create a 1/1 white
         // Spirit creature token with flying."
-        // "Dies" = Battlefield → Graveyard (CR 700.4). Active zones include
-        // Graveyard so the trigger is still observable after ZoneService
-        // stamps card.Zone = Graveyard before publishing the CardMovedEvent.
+        // "Dies" = Battlefield → Graveyard (CR 700.4). The ability triggers from the battlefield immediately before the move (CR 603.10a).
         var diesEffect = Effect.WithContext(
             $"{CardName} dies: create a 1/1 white Spirit creature token with flying",
             rc =>
@@ -120,11 +113,8 @@ public static class DoomedTravelerFactory
             controller: owner,
             condition: Triggers.OnDies(card),
             effects: new IEffect[] { diesEffect },
-            // Battlefield + Graveyard: ZoneService stamps zone BEFORE the
-            // CardMovedEvent fires, so the trigger must be active in both
-            // zones to evaluate correctly (mirrors Aven Fisher / Wurmcoil
-            // Engine / Voice of Resurgence / Young Wolf pattern).
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            // The ability triggers from the battlefield immediately before the move (CR 603.10a).
+            activeZones: [ZoneType.Battlefield]);
 
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);

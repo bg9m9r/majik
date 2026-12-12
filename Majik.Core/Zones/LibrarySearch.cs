@@ -100,6 +100,9 @@ public static class LibrarySearch
     {
         ArgumentNullException.ThrowIfNull(searcher);
         if (revealReason is null || found is null) return;
+        // A tutor's caller makes the move after this method returns. Keep its found
+        // object public until that move or the end of the resolving stack entry.
+        HiddenZoneReveals.DuringInstruction(found, ZoneType.Library, searcher);
         var bus = EventBusRegistry.Get(searcher);
         bus?.Publish(new CardRevealedEvent(found, searcher, ZoneType.Library, revealReason));
     }

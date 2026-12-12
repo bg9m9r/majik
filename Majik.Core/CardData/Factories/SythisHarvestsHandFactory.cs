@@ -100,7 +100,7 @@ public static class SythisHarvestsHandFactory
         // your control, you gain 1 life and draw a card." (CR 702.144 /
         // 603.1)
         // ----------------------------------------------------------------
-        var constellationCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var constellationCondition = Triggers.AfterZoneChange((e, _) =>
             e.ToZone == ZoneType.Battlefield
             && e.Card.HasType(CardType.Enchantment)
             && ReferenceEquals(e.Card.Controller, owner));

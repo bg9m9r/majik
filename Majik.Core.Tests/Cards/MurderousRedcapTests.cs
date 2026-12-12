@@ -57,7 +57,7 @@ public class MurderousRedcapTests
         // Persist trigger has Graveyard in ActiveZones (Undying-shape).
         var persist = redcap.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.TargetRequests.Count == 0);
-        persist.ActiveZones.Should().Contain(ZoneType.Graveyard);
+        persist.ActiveZones.Should().NotContain(ZoneType.Graveyard);
     }
 
     [Fact]

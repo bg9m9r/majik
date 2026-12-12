@@ -208,7 +208,7 @@ public static class EmrakulTheWorldAnewFactory
     private static TriggeredAbility BuildLeavesBattlefieldTrigger(
         Permanent card, Player owner, TriggerManager? triggers)
     {
-        var condition = new EventTriggerCondition<CardMovedEvent>(
+        var condition = Triggers.OnLeavesBattlefield(
             (e, _) => ReferenceEquals(e.Card, card)
                 && e.FromZone == ZoneType.Battlefield
                 && e.ToZone != ZoneType.Battlefield);

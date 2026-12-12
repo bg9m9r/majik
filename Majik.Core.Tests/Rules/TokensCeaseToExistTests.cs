@@ -154,7 +154,7 @@ public class TokensCeaseToExistTests
         var watcher = new TriggeredAbility(
             source: observer,
             controller: _alice,
-            condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
+            condition: Triggers.OnLeavesBattlefield((e, _) =>
             {
                 var dies = e.FromZone == ZoneType.Battlefield
                     && e.ToZone == ZoneType.Graveyard

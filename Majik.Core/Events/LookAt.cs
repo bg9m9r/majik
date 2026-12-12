@@ -47,9 +47,11 @@ public static class LookAt
     public static void Publish(
         IEventBus? bus, Player looker, Player owner, ZoneType from, IEnumerable<ICard> cards, string reason)
     {
-        if (bus is null) return;
         var viewers = new[] { looker };
         foreach (var card in cards)
-            bus.Publish(new CardRevealedEvent(card, owner, from, reason, viewers));
+        {
+            if (from is ZoneType.Library or ZoneType.Hand) HiddenZoneReveals.DuringInstruction(card, from, owner, viewers);
+            bus?.Publish(new CardRevealedEvent(card, owner, from, reason, viewers));
+        }
     }
 }

@@ -85,7 +85,7 @@ public static class GriefFactory
         // and moves it to the target's graveyard (discard, CR 701.8).
         // ----------------------------------------------------------------
         TriggeredAbility? discardTrigger = null;
-        var discardCondition = new EventTriggerCondition<CardMovedEvent>(
+        var discardCondition = Triggers.AfterZoneChange(
             (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var discardEffect = new Effect(

@@ -166,7 +166,7 @@ public static class PeltCollectorFactory
         // creature off its event so the intervening-if re-reads the SAME
         // creature's power at resolution time.
         // ----------------------------------------------------------------
-        var condition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
+        var condition = Triggers.OnEntersOrLeavesBattlefield((e, ability) =>
         {
             // "another creature" — must be a different creature object.
             if ((e.ToZone == ZoneType.Battlefield ? e.ArrivedCard : e.DepartedCard) is not Permanent other) return false;

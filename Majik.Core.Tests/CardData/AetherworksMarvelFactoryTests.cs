@@ -166,7 +166,7 @@ public class AetherworksMarvelFactoryTests
     }
 
     [Fact]
-    public void AetherworksMarvel_DeathTrigger_ActiveZones_IncludeGraveyard()
+    public void AetherworksMarvel_DeathTrigger_FunctionsOnTheBattlefield()
     {
         // The trigger must remain live after Marvel itself moves to the
         // graveyard so the self-death case fires (mirrors Nihil
@@ -175,6 +175,6 @@ public class AetherworksMarvelFactoryTests
         var trigger = marvel.Abilities.OfType<TriggeredAbility>().Single();
 
         trigger.ActiveZones.Should().Contain(ZoneType.Battlefield);
-        trigger.ActiveZones.Should().Contain(ZoneType.Graveyard);
+        trigger.ActiveZones.Should().NotContain(ZoneType.Graveyard);
     }
 }

@@ -72,11 +72,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="EventTriggerCondition{CardMovedEvent}"/> matching any
 ///   <see cref="CardMovedEvent"/> whose <see cref="CardMovedEvent.FromZone"/>
 ///   is the battlefield (every exit path — death, sacrifice, bounce,
-///   exile — counts as "leaves the battlefield", CR 603.6d). Active zones
-///   include the graveyard / exile / hand so the trigger still matches
-///   after <see cref="ZoneService"/> has stamped the card's new zone before
-///   publishing the event (same look-back posture as Matter Reshaper's
-///   dies trigger).
+///   exile — counts as "leaves the battlefield", CR 603.6d). The ability triggers from the battlefield immediately before the move (CR 603.10a).
 /// - Both damage halves surface every live <see cref="Player"/> plus every
 ///   <see cref="Planeswalker"/> on any battlefield as candidates
 ///   (CR 115.1 — creatures excluded) and route 1 damage through
@@ -170,23 +166,14 @@ public static class KeldonMaraudersFactory
         //   "When this creature ... leaves the battlefield, it deals 1
         //    damage to target player or planeswalker."
         // Matches every exit from the battlefield (death, sacrifice,
-        // bounce, exile). Active zones include the destination zones so the
-        // trigger still matches after ZoneService stamps the card's new
-        // zone before publishing the CardMovedEvent (Matter Reshaper
-        // look-back posture).
+        // bounce, exile). The ability triggers from the battlefield immediately before the move (CR 603.10a).
         // ----------------------------------------------------------------
         var leavesTrigger = BuildDamageTrigger(
             card, owner,
-            new EventTriggerCondition<CardMovedEvent>(
+            Triggers.OnLeavesBattlefield(
                 (e, _) => ReferenceEquals(e.Card, abilitySource)
                           && e.FromZone == ZoneType.Battlefield),
-            activeZones: new[]
-            {
-                ZoneType.Battlefield,
-                ZoneType.Graveyard,
-                ZoneType.Exile,
-                ZoneType.Hand,
-            });
+            activeZones: [ZoneType.Battlefield]);
 
         card.AddAbility(leavesTrigger);
 

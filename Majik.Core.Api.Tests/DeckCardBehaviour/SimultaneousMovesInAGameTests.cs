@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Majik.Core.Api.Commands;
 using Majik.Core.Api.Dtos;
+using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
@@ -23,6 +24,22 @@ public sealed class SimultaneousMovesInAGameTests
 {
     private static readonly string[] FourIslands = ["Island", "Island", "Island", "Island"];
     private static readonly string[] FourPlains = ["Plains", "Plains", "Plains", "Plains"];
+
+    [Fact]
+    public async Task RestInPeaceExilesEveryPlayersGraveyardInOneEvent()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Rest in Peace"], Battlefield: ["Plains", "Plains"], Graveyard: ["Lightning Bolt"]),
+            new Seat(Graveyard: ["Young Wolf", "Fatal Push"]),
+            new Seat(Graveyard: ["Island"]));
+        var moves = Moves(t);
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Rest in Peace"))));
+
+        t.Problems.Should().BeEmpty();
+        var exiled = moves.Where(m => m.FromZone == ZoneType.Graveyard && m.ToZone == ZoneType.Exile).ToList();
+        exiled.Select(m => m.Card.Name).Should().BeEquivalentTo(["Lightning Bolt", "Young Wolf", "Fatal Push", "Island"]);
+        exiled.Select(m => m.Simultaneous).Distinct().Should().ContainSingle().Which.Should().NotBeNull();
+    }
 
     private static bool HasPriority(PromptDto p) => p.ExpectedKinds.Contains(nameof(PassPriorityCommand));
 
@@ -157,6 +174,40 @@ public sealed class SimultaneousMovesInAGameTests
     /// River Boa has a regeneration shield, which replaces its destruction (CR
     /// 701.15b): it stays, and his Cruel Celebrant, dying in the same event,
     /// sees the others and not the Boa.</summary>
+    [Fact]
+    public async Task MassReanimation_PutsPrizedAmalgamOntoTheBattlefieldWithoutTriggeringIt()
+    {
+        const string spell = "Mass Reanimation";
+        var pool = new EmbeddedCardRepository(() =>
+        [
+            .. EmbeddedCardRepository.Shared.GetByNames(["Swamp", "Wastes", "Prized Amalgam", "Gravecrawler"]),
+            new CardEntity
+            {
+                Name = spell,
+                TypeLine = "Sorcery",
+                ManaCost = "{3}{B}{B}",
+                OracleText = "Return all creature cards from your graveyard to the battlefield.",
+            },
+        ]);
+        // Let the facade bind the fixture's printed text through the production reanimation template.
+        var t = LiveTable.Create(
+            pool, new Seat(Hand: [spell], Battlefield: Enumerable.Repeat("Swamp", 5).ToArray(),
+                Graveyard: ["Prized Amalgam", "Gravecrawler"]), new Seat());
+        var amalgam = t.In(t.Alice, ZoneType.Graveyard, "Prized Amalgam");
+        var crawler = t.In(t.Alice, ZoneType.Graveyard, "Gravecrawler");
+        var cast = t.In(t.Alice, ZoneType.Hand, spell);
+        var firings = Firings(t, amalgam);
+        var moves = Moves(t);
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(cast)));
+
+        t.Problems.Should().BeEmpty();
+        var returned = moves.Where(m => m.FromZone == ZoneType.Graveyard && m.ToZone == ZoneType.Battlefield).ToArray();
+        returned.Select(m => m.ArrivedCard).Should().BeEquivalentTo([amalgam, crawler]);
+        returned[0].Simultaneous.Should().NotBeNull().And.BeSameAs(returned[1].Simultaneous);
+        firings.Should().BeEmpty("Prized Amalgam is on the battlefield when the enters trigger is checked (CR 603.6a)");
+    }
+
     [Fact]
     public async Task ADestroyAll_WithARegenerationShieldOnOne_MovesTheRestTogether()
     {

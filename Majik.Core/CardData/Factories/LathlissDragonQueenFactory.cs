@@ -165,7 +165,7 @@ public static class LathlissDragonQueenFactory
     private static TriggeredAbility BuildDragonEntersTrigger(
         Permanent card, Player controller, ZoneService? zones)
     {
-        var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var condition = Triggers.AfterZoneChange((e, _) =>
         {
             // CR 603.6e — must be an entry onto the battlefield.
             if (e.ToZone != ZoneType.Battlefield) return false;

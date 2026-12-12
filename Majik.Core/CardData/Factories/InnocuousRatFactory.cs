@@ -32,11 +32,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="CardDefinitionLoader.FromEmbeddedResource(string)"/> +
 ///   <see cref="CardDefinitionFactory"/>.
 /// - <b>Dies trigger (CR 603.6c)</b>: fires on the Battlefield → Graveyard
-///   transition via <see cref="Triggers.OnDies"/>. <c>activeZones</c> includes
-///   <see cref="ZoneType.Battlefield"/> + <see cref="ZoneType.Graveyard"/> so
-///   the trigger still matches after ZoneService stamps Zone = Graveyard
-///   before publishing (mirrors <see cref="NecropedeFactory"/> /
-///   <see cref="PersistFactory"/>). No targets, no "you may" — manifest dread
+///   transition via <see cref="Triggers.OnDies"/>. The ability triggers from the battlefield immediately before the move (CR 603.10a). No targets, no "you may" — manifest dread
 ///   is mandatory.
 /// - <b>Manifest dread (CR 701.59)</b>: the trigger resolves real manifest
 ///   dread for the Rat's controller via
@@ -115,8 +111,7 @@ public static class InnocuousRatFactory
         // Mandatory (no "you may"), no targets. The body runs real manifest
         // dread (CR 701.59) for the Rat's controller, read at resolve time so
         // control changes between death + resolution manifest for the right
-        // player. activeZones includes Graveyard because ZoneService stamps
-        // Zone = Graveyard before publishing the death move (mirrors Necropede).
+        // player. The ability triggers from the battlefield immediately before the move (CR 603.10a).
         // ----------------------------------------------------------------
         var capturedCard = card;
         Permanent abilitySource = capturedCard;
@@ -133,7 +128,7 @@ public static class InnocuousRatFactory
             condition: Triggers.OnDies(card),
             effects: new IEffect[] { manifestDreadEffect },
             interveningIf: null,
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
 
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);

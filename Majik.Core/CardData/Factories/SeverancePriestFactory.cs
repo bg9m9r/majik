@@ -182,7 +182,7 @@ public static class SeverancePriestFactory
         // destination — dies + bounce + flicker + exile, same posture as
         // Tidehollow Sculler / Brain Maggot / Skyclave Apparition).
         // ----------------------------------------------------------------
-        var ltbCondition = new EventTriggerCondition<CardMovedEvent>(
+        var ltbCondition = Triggers.OnLeavesBattlefield(
             (e, _) => ReferenceEquals(e.Card, abilitySource)
                       && e.FromZone == ZoneType.Battlefield);
 

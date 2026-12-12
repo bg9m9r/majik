@@ -229,7 +229,7 @@ public static class KappaCannoneerFactory
         // Active only while Kappa is on the battlefield (activeZones
         // gate).
         // ----------------------------------------------------------------
-        var etbCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var etbCondition = Triggers.AfterZoneChange((e, _) =>
             e.ToZone == ZoneType.Battlefield
             && e.Card.HasType(CardType.Artifact)
             && ReferenceEquals(e.Card.Controller, abilitySource.Controller ?? owner));

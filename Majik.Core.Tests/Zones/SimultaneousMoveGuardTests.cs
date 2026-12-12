@@ -1,5 +1,8 @@
 using Majik.TestSupport;
 using System.Text.RegularExpressions;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using FluentAssertions;
 using Xunit;
 
@@ -29,7 +32,7 @@ namespace Majik.Core.Tests.Zones;
 public sealed class SimultaneousMoveGuardTests
 {
     // Not a loop over the printed lines of a text: each builds an ability of its own.
-    private static readonly Regex LoopHeader = new(@"^\s*(?:await\s+)?(?:foreach\s*\((?!Match\s)|for\s*\()");
+    private static readonly Regex LoopHeader = new(@"^\s*(?:await\s+)?(?:foreach\s*\((?!Match\s)|(?:for|while)\s*\()");
 
     private static readonly Regex Move = new(
         @"\b(?:MoveCard|MoveCardTo|MoveToGraveyard|MoveToExile|MoveToLibrary|BounceToHand|ReturnToOwnersHand|ExileFaceDown"
@@ -99,6 +102,22 @@ public sealed class SimultaneousMoveGuardTests
         CountIn([.. outside.Select(line => line.Replace("OracleSpellBinder.MoveToGraveyard(c, reason)", "await Fx.SacrificeAsync(c, rc)"))])
             .Should().Be(1, "the awaited form moves one card too (#5516)");
         CountIn(inside).Should().Be(0);
+        string[] direct =
+        [
+            "foreach (var card in cards) {",
+            "    player.Zones.Graveyard.RemoveCard(card);",
+            "    player.Zones.Exile.AddCard(card);",
+            "}",
+        ];
+        CountIn(direct).Should().Be(1);
+        CountIn(["if (ok) foreach (var c in selected) { GetZone(ZoneType.Graveyard)", "    .RemoveCard(c);",
+            "    GetZone(ZoneType.Exile).AddCard(c); }"]).Should().Be(1);
+        CountIn(["zones.MoveCardsTo(otherCards);", .. direct]).Should().Be(1,
+            "a different instruction cannot group the direct writes");
+        CountIn([.. direct.Select(line => line.Replace("Exile", "Graveyard"))]).Should().Be(0);
+        CountIn(["for (int i = 0; i < n; i++) { source.RemoveCard(cards[i]); target.InsertCardAt(0, cards[i]); }"])
+            .Should().Be(1);
+
     }
 
     private static Dictionary<string, int> Scan(string root)
@@ -117,14 +136,15 @@ public sealed class SimultaneousMoveGuardTests
     /// simultaneous move opened up to <see cref="LinesBefore"/> lines before.</summary>
     private static int CountIn(string[] lines)
     {
-        var count = 0;
+        var direct = DirectTransfers(lines);
+        var count = direct.Count;
         for (var i = 0; i < lines.Length; i++)
         {
             if (IsComment(lines[i]) || !LoopHeader.IsMatch(lines[i])) continue;
             var end = BodyEnd(lines, i);
             var moves = false;
             for (var j = i; j <= end && !moves; j++) moves = !IsComment(lines[j]) && Move.IsMatch(lines[j]);
-            if (moves)
+            if (moves && !direct.Any(line => line >= i && line <= end))
             {
                 var together = false;
                 for (var j = Math.Max(0, i - LinesBefore); j < i && !together; j++)
@@ -135,6 +155,31 @@ public sealed class SimultaneousMoveGuardTests
             i = Math.Max(i, end);
         }
         return count;
+    }
+
+    // Inspect the actual receiver, including aliased zones, GetZone(...) and multiline calls.
+    // A transfer belongs to its own loop. A callback built inside a loop runs later.
+    private static HashSet<int> DirectTransfers(string[] lines)
+    {
+        if (!lines.Any(line => line.Contains("RemoveCard", StringComparison.Ordinal))
+            || !lines.Any(line => line.Contains("AddCard", StringComparison.Ordinal) || line.Contains("InsertCardAt", StringComparison.Ordinal)))
+            return [];
+        var tree = CSharpSyntaxTree.ParseText(string.Join("\n", lines));
+        var receivers = new Dictionary<StatementSyntax, (List<ExpressionSyntax> From, List<ExpressionSyntax> To)>();
+        foreach (var call in tree.GetRoot().DescendantNodes().OfType<InvocationExpressionSyntax>())
+        {
+            if (call.Expression is not MemberAccessExpressionSyntax member) continue;
+            var method = member.Name.Identifier.ValueText;
+            if (method is not ("RemoveCard" or "AddCard" or "InsertCardAt")) continue;
+            var loop = call.Ancestors().FirstOrDefault(node => node is CommonForEachStatementSyntax or ForStatementSyntax
+                or WhileStatementSyntax or DoStatementSyntax or AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax);
+            if (loop is not StatementSyntax statement || statement is LocalFunctionStatementSyntax) continue;
+            if (!receivers.TryGetValue(statement, out var pair)) receivers.Add(statement, pair = ([], []));
+            (method == "RemoveCard" ? pair.From : pair.To).Add(member.Expression);
+        }
+        return receivers.Where(entry => entry.Value.From.Any(source =>
+                entry.Value.To.Any(destination => !source.IsEquivalentTo(destination))))
+            .Select(entry => tree.GetLineSpan(entry.Key.Span).StartLinePosition.Line).ToHashSet();
     }
 
     private static bool IsComment(string line)

@@ -26,8 +26,7 @@ namespace Majik.Core.CardData.Factories;
 ///   creature).
 /// - <b>Dies trigger (CR 603.6c / CR 700.4)</b>: a <c>dies_self</c> trigger
 ///   builds a <see cref="TriggeredAbility"/> over the Battlefield → Graveyard
-///   move (active zones {Battlefield, Graveyard} so it survives the death
-///   zone change — supplied by the trigger def). On resolution it
+///   move (CR 603.10a). On resolution it
 ///     * deals 1 damage to a chosen <c>any</c> target (player / creature /
 ///       planeswalker — CR 115.3 / 306.7), declared via the
 ///       <c>deal_damage</c> verb's any-target slot and read off

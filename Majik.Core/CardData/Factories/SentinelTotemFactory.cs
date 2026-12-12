@@ -102,16 +102,9 @@ public static class SentinelTotemFactory
                 var players = ctx.Game?.AllPlayers
                     ?? (IReadOnlyList<Player>)new[] { owner };
 
-                foreach (var p in ApnapOrdering.PlayersThisTurn(players))
-                {
-                    var graveyardCards = p.Zones.Graveyard.GetCards().ToList();
-                    foreach (var card in graveyardCards)
-                    {
-                        p.Zones.Graveyard.RemoveCard(card);
-                        p.Zones.Exile.AddCard(card);
-                        card.SetZone(ZoneType.Exile);
-                    }
-                }
+                var cards = ApnapOrdering.PlayersThisTurn(players)
+                    .SelectMany(player => player.Zones.Graveyard.GetCards());
+                Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(cards, ZoneType.Exile);
             });
 
         var sweepAbility = new ActivatedAbility(

@@ -155,7 +155,7 @@ public static class GingerbreadCabinFactory
             // CR 603.6e — "enters untapped" trigger. The land has already had
             // the enters-tapped intent applied by the time CardMovedEvent
             // publishes, so IsTapped distinguishes the untapped entry.
-            condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
+            condition: Triggers.AfterZoneChange((e, _) =>
                 ReferenceEquals(e.Card, abilitySource)
                 && e.ToZone == ZoneType.Battlefield
                 && abilitySource is Permanent p && !p.IsTapped),

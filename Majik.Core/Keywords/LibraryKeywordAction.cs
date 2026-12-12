@@ -91,11 +91,7 @@ internal static class LibraryKeywordAction
                 prepared: () => ScryAction.Arrange(player, partition.Kept, [])).ConfigureAwait(false);
             return;
         }
-        foreach (var card in partition.Rest)
-        {
-            player.Zones.Library.RemoveCard(card);
-            player.Zones.Graveyard.AddCard(card);
-        }
+        Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(partition.Rest, Majik.Core.Zones.ZoneType.Graveyard);
         ScryAction.Arrange(player, partition.Kept, []);
     }
 }
