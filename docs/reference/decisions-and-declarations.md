@@ -12,6 +12,14 @@ Every answer a seat gives is judged by the game's `DecisionChannel` against its 
 
 "Defending player" is about one attacking creature (CR 508.5, 802.2a; #4781). Card behaviour reads `ResolutionContext.DefendingPlayer` as it resolves, or `TriggeredAbility.DefendingPlayer` for per-firing targets and intervening ifs (`DefendingPlayerTargets`): the firing keeps the attack it triggered on (`TriggeringAttack`). Never keep an attack's defender in a variable or field; `DefendingPlayerGuardTests` fails on it, and on a member that names a defending player without an attacker.
 
+## Flanking and combat damage (CR 702.25, 510.1, 702.19)
+
+Flanking sees each new attacker and blocker pair from a declaration or an entering blocker (CR 509.3d). The trigger manager puts each effective instance on the stack with the blocker from that firing.
+
+Lethal includes marked damage and damage assigned by any creature in the same step, including deathtouch. The per-source prompts can propose divisions that rely on later assignments. Suggested amounts use guaranteed damage. The shared judge checks the completed assignment and reopens the assigning player's divisions when an assignment falls short (CR 510.1e). The prompt carries the choosing seat, each recipient's minimum and suggested amount, the total, and the reason for a reopened division.
+
+Trample over planeswalkers also offers the attacked planeswalker's defending player. Damage to that player requires both lethal for all blockers and damage equal to the planeswalker's loyalty from across the step (CR 702.19c). If the planeswalker has left combat, the defending player is still an eligible recipient after blocker lethal (CR 702.19e).
+
 ## APNAP order (CR 101.4, 603.3b)
 
 `Majik.Core/Services/ApnapOrdering.cs` is the one place players, and what belongs to them, are put in APNAP order (the active player, then each other player in turn order), at any number of seats: `Players`, `Opponents`, `By` (anything that has a player) and `Triggers` (CR 603.3b: each player's pending triggers in APNAP order, then, in a second pass, the abilities whose condition is another ability triggering, `IAbilityTriggeredCondition`). Do not sort or group by the active player, and do not find a seat by arithmetic on the number of players, anywhere else.
