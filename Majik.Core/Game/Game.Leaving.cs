@@ -210,10 +210,10 @@ public sealed partial class Game
         // abilities that see it leave trigger (the player's own are dropped in
         // step 3), and what lasted "until it leaves the battlefield" ends
         // (CR 610.3). Their cards' abilities are bound until then.
+        Services.Zones.RemoveFromGame(owned);
+        foreach (var card in owned) Services.Triggers.UnbindCard(card);
         using (Services.Effects.ChangeTogether())
         {
-            Services.Zones.RemoveFromGame(owned);
-            foreach (var card in owned) Services.Triggers.UnbindCard(card);
             foreach (var emblem in player.RemoveEmblems())
             {
                 foreach (var ability in emblem.Abilities.OfType<ITriggeredAbility>())

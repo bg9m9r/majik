@@ -8,8 +8,8 @@ namespace Majik.Codemod;
 internal static class GroupWrites
 {
     public static bool MayWrite(string source) =>
-        (source.Contains("for") || source.Contains("while")) &&
-        new[] { "Register(", "Unregister(", "Tap(", "Untap(", "DealDamage", "DamageFunnel.",
+        source.Contains("Deal") || (source.Contains("for") || source.Contains("while")) &&
+        new[] { "Register(", "Unregister(", "Tap(", "Untap(", "DamageFunnel.",
             "CountersService.", ".Counters.", "AddCounters(", "SetUntapped(", "ClearMarkedDamage(", "LoseLife(", "GainLife(", "ChangeController(", "RemoveCounter(" }.Any(source.Contains);
 
     public static IEnumerable<StatementSyntax> OutsideCheckpoint(SyntaxNode root, string file = "")
@@ -38,6 +38,32 @@ internal static class GroupWrites
                 && loop.ToString().Contains("if (!insectMilled) return;")) continue;
             if (file.EndsWith("Game/TurnDriver.cs") && loop.ToString().Contains("ctx.CastWhileResolving!(")) continue;
             yield return loop;
+        }
+    }
+
+    // Split amounts in one resolution can be consecutive statements, with
+    // an independent legality check for each target. A later effect or lambda
+    // is a separate instruction (CR 608.2c).
+    public static IEnumerable<StatementSyntax> SplitDamageOutsideCheckpoint(SyntaxNode root)
+    {
+        foreach (var block in root.DescendantNodes().OfType<BlockSyntax>())
+        {
+            var seen = false;
+            foreach (var statement in block.Statements)
+            {
+                if (statement is LocalDeclarationStatementSyntax declaration
+                    && declaration.UsingKeyword.IsKind(SyntaxKind.UsingKeyword) && Checkpoint(declaration)) break;
+                var member = statement is IfStatementSyntax { Else: null } conditional ? conditional.Statement : statement;
+                if (member is not ExpressionStatementSyntax { Expression: InvocationExpressionSyntax call }) continue;
+                var name = call.Expression.GetLastToken().ValueText;
+                if (!name.StartsWith("Deal", StringComparison.Ordinal)) continue;
+                if (seen)
+                {
+                    if (block.Parent is not UsingStatementSyntax scope || !Checkpoint(scope.Expression)) yield return statement;
+                    break;
+                }
+                seen = true;
+            }
         }
     }
 

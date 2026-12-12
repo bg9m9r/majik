@@ -316,6 +316,50 @@ public sealed class ConditionalDurationsInAGameTests
             "the Warden checks for the entrant after the keeper leaves (CR 603.10)");
     }
 
+    [Fact]
+    public async Task DeathAndEntryInOneAwaitedMoveUseOppositeSidesOfTheControlExpiry()
+    {
+        using var game = new TestGame(carol: new TestSeat());
+        var keeper = (Permanent)game.Place(game.Alice, "Grizzly Bears");
+        var celebrant = (Permanent)game.Place(game.Bob, "Cruel Celebrant");
+        var warden = (Permanent)game.Place(game.Carol, "Soul Warden");
+        var entrant = game.Place(game.Bob, "Ornithopter", ZoneType.Hand);
+        foreach (var watcher in new[] { celebrant, warden })
+            game.Services.Effects.Register(ControlEffects.GainWhileOnBattlefield(watcher, game.Alice, keeper));
+
+        await game.Services.Zones.MoveCardsToAsync([
+            new(entrant, ZoneType.Battlefield, game.Bob),
+            new(keeper, ZoneType.Graveyard),
+        ], ResolutionContext.For(game.Alice, null, null, chosenTargets: null));
+        celebrant.Controller.Should().BeSameAs(game.Bob);
+        warden.Controller.Should().BeSameAs(game.Carol);
+        await game.ResolveAsync();
+
+        (game.Alice.LifeTotal, game.Bob.LifeTotal, game.Carol.LifeTotal).Should().Be((21, 19, 20),
+            "Alice controls the death trigger (CR 603.10a) and Carol controls the entry trigger (CR 603.3a)");
+    }
+
+    [Fact]
+    public async Task BothWitherCountersApplyBeforeTheFightCanEndTheToughnessBonus()
+    {
+        using var game = new TestGame();
+        var first = game.Place(game.Alice, new Creature("First", "{2}", 2, 4));
+        var second = game.Place(game.Bob, new Creature("Second", "{2}", 2, 4));
+        first.AddAbility(new KeywordAbility("Wither", first, game.Alice));
+        second.AddAbility(new KeywordAbility("Wither", second, game.Bob));
+        game.Services.Effects.Register(PtEffects.Pump(first, 0, 1, WhileNoStronger, second, game.Alice));
+
+        var card = new CardEntity { OracleText = "Choose target creature you control and target creature you don't control. Then those creatures fight each other." };
+        var spell = new CardData.SpellTemplates.Templates.Damage.ChooseAndFightTemplate().TryBind(
+            new CardData.SpellTemplates.SpellBindContext(card, game.Alice, value => value, game.Services.Effects, game.Services.Stack))!;
+        var chosen = new Game.ChosenSpellParams(null, null, [[first], [second]], Payments.PaymentPlan.Empty);
+        game.PushSpell(game.Alice, new Sorcery("Fight", "{G}"), spell.EffectFactory(chosen).Single());
+        await game.ResolveAsync();
+
+        (first.GetEffectivePower(), second.GetEffectivePower()).Should().Be((0, 0));
+        first.GetEffectiveToughness().Should().Be(3, "both creatures dealt their damage together (CR 702.90b)");
+    }
+
     [Theory]
     [InlineData("Char", 8, 7)]
     [InlineData("Arc Trail", 9, 5)]

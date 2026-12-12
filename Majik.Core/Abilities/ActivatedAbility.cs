@@ -100,6 +100,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     public ObjectRef? SourceObject { get; internal set; }
 
     internal Layers.DurationHistory? SourceHistory { get; set; }
+
     /// <summary>Objects this activation paid with before they moved.</summary>
     internal ImmutableArray<Majik.Core.Costs.PaidObjectCost> PaidObjects { get; set; } = [];
 

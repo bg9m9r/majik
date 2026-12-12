@@ -144,6 +144,7 @@ public static class DrakusethMawOfFlamesFactory
             {
                 if (ability == null) return;
 
+                using var damage = Effects.DamageFunnel.Simultaneously();
                 // CR 601.2c — first clause: 4 damage to the "any target".
                 DealClause(ability, requestIndex: 0, amount: MajorDamage, card);
 

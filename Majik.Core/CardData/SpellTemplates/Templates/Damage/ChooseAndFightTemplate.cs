@@ -57,11 +57,7 @@ public sealed class ChooseAndFightTemplate : ISpellTemplate
                 return new IEffect[] { new Effect("choose-and-fight", () =>
                 {
                     if (a is not Creature ca || b is not Creature cb) return;
-                    // Read both powers before applying any damage (CR 701.13a).
-                    var aPower = ca.Power;
-                    var bPower = cb.Power;
-                    if (aPower > 0) Majik.Core.Primitives.Fx.DealDamageFrom(ca, cb, aPower);
-                    if (bPower > 0) Majik.Core.Primitives.Fx.DealDamageFrom(cb, ca, bPower);
+                    Majik.Core.Primitives.Fx.Fight(ca, cb);
                 }) };
             });
     }

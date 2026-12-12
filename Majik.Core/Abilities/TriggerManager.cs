@@ -440,19 +440,41 @@ public class TriggerManager
     /// Evaluate triggers for a game event. Matching abilities are added to the
     /// pending queue; nothing is pushed onto the stack here (Rule 603.3).
     /// </summary>
-    public void EvaluateTriggers(GameEvent gameEvent)
+    public void EvaluateTriggers(GameEvent gameEvent) => EvaluateTriggers(gameEvent, null);
+
+    private List<GameEvent>? _afterDurations;
+
+    // As for zone arrivals, retain each match on the settled board before
+    // publishing any firing. In particular, a stun replacement contributes
+    // a counter removal to the same event as the other untaps (CR 614.6).
+    internal void MatchAfterDurations()
+    {
+        if (_afterDurations is not { } occurrences) return;
+        _afterDurations = null;
+        List<TriggerMatch> matches = [];
+        foreach (var occurrence in occurrences) EvaluateTriggers(occurrence, matches);
+        foreach (var match in matches) PublishMatch(match);
+    }
+
+    private void EvaluateTriggers(GameEvent gameEvent, List<TriggerMatch>? matchesAfterChange)
     {
         if (gameEvent == null)
         {
             return;
         }
 
+        // A move already carries its before/after matches from ZoneService.
         var move = gameEvent is PermanentSacrificedEvent sacrifice ? sacrifice.Move : gameEvent as CardMovedEvent;
         if (move is not null && ReferenceEquals(move.MatchedBy, this))
         {
             if (move.Matches is { } matches)
                 foreach (var match in matches)
                     if (ReferenceEquals(match.Event, gameEvent)) PublishMatch(match, zoneMatch: true);
+            return;
+        }
+        if (matchesAfterChange is null && Layers?.WaitForDurations(this) == true)
+        {
+            (_afterDurations ??= []).Add(gameEvent);
             return;
         }
         var snapshot = AbilitiesSnapshot();
@@ -471,7 +493,7 @@ public class TriggerManager
         }
         try
         {
-            EvaluateTriggers(gameEvent, snapshot, anotherTriggering);
+            EvaluateTriggers(gameEvent, snapshot, anotherTriggering, matchesAfterChange);
         }
         finally
         {
@@ -590,7 +612,8 @@ public class TriggerManager
     private const int MaxTriggeringDepth = 64;
 
     private void EvaluateTriggers(
-        GameEvent gameEvent, ITriggeredAbility[] snapshot, TriggeredAbilityTriggeredEvent? anotherTriggering)
+        GameEvent gameEvent, ITriggeredAbility[] snapshot, TriggeredAbilityTriggeredEvent? anotherTriggering,
+        List<TriggerMatch>? matchesAfterChange)
     {
         foreach (var ability in snapshot)
         {
@@ -608,7 +631,13 @@ public class TriggerManager
                 }
             }
 
-            if (Match(ability, gameEvent, null) is { } match) PublishMatch(match);
+            if (Match(ability, gameEvent, null) is not { } match) continue;
+            if (matchesAfterChange is null) PublishMatch(match);
+            else
+            {
+                matchesAfterChange.Add(match);
+                if (ability is DelayedTriggeredAbility and not RepeatingDelayedTriggeredAbility) RemoveAbility(ability);
+            }
         }
     }
 

@@ -205,18 +205,9 @@ public sealed partial class ContinuousEffectsService
             _currentTurnNumber = ts.TurnNumber;
         }
 
-        // CR 611.2b — a "for as long as <condition>" continuous effect ends the
-        // moment its condition lapses. The most common lapse is the source
-        // leaving the battlefield ("for as long as you control this" / "for as
-        // long as this remains on the battlefield" — Sower of Temptation). That
-        // departure rides a CardMovedEvent off the battlefield; pruning here
-        // drops any now-inactive effect and fires its OnExpired teardown (e.g. a
-        // ControlEffects restoring the prior controller) as soon as
-        // the game next processes events — the SBA-style condition check the
-        // persistent-steal duration needs, without a separate sweep boundary.
-        // #5293 — of a simultaneous move, once, after every move of it has
-        // been looked at (CR 603.10a): control that lasts while a Sower of
-        // Temptation stays ends after the creatures dying with it were seen.
+        // ZoneService has already settled conditional durations between
+        // departure and arrival matching. Prune other expired registrations
+        // once per departure event, including a simultaneous batch (CR 400.7).
         var leftTheBattlefield = e switch
         {
             CardMovedEvent { Simultaneous: not null } => false,
@@ -233,8 +224,8 @@ public sealed partial class ContinuousEffectsService
             finally { _pruning = false; }
         }
 
-        // A simultaneous move is one change to the battlefield (CR 603.10a).
-        if ((_powerDurations != 0 || leftTheBattlefield) && e is not CardMovedEvent { Simultaneous: not null }) EndFailedDurations();
+        // Other events (for example life changes) can affect layered power.
+        if (_powerDurations != 0 && e is not (CardMovedEvent or CardsMovedTogetherEvent)) EndFailedDurations();
     }
 
     private bool _pruning;
@@ -368,7 +359,7 @@ public sealed partial class ContinuousEffectsService
         {
             if (--service._simultaneousDepth != 0) return;
             if (service._startingTogether != null) service.StartGroup();
-            if (service._conditionalEffects != 0) service.EndFailedDurations();
+            if (service._conditionalEffects != 0 || service._waitingTriggers != null) service.EndFailedDurations();
         }
     }
 
@@ -376,6 +367,17 @@ public sealed partial class ContinuousEffectsService
     // Power conditions cannot be judged until the whole board is installed.
     internal bool RestoringSimulationEffects { private get; set; }
     private bool _endingConditionalEffects;
+    private TriggerManager? _waitingTriggers;
+
+    // CR 603.10. Only recognition waits. Replacements, registrations and the
+    // event bus continue to run while the instruction writes its members.
+    internal bool WaitForDurations(TriggerManager triggers)
+    {
+        if (RestoringSimulationEffects || (_simultaneousDepth == 0 && !_endingConditionalEffects)) return false;
+        if (_conditionalEffects == 0 && _waitingTriggers is null && !_endingConditionalEffects) return false;
+        _waitingTriggers = triggers;
+        return true;
+    }
 
     internal bool PreventsUntapDuringStep(Permanent target) =>
         _conditionalEffects != 0 && _effects.Any(e =>
@@ -385,7 +387,8 @@ public sealed partial class ContinuousEffectsService
     /// A control teardown can make more durations fail.</summary>
     internal void EndFailedDurations()
     {
-        if (_conditionalEffects == 0 || _simultaneousDepth != 0 || _endingConditionalEffects || RestoringSimulationEffects) return;
+        if (_simultaneousDepth != 0 || _endingConditionalEffects || RestoringSimulationEffects) return;
+        if (_conditionalEffects == 0 && _waitingTriggers == null) return;
         _endingConditionalEffects = true;
         try
         {
@@ -405,6 +408,11 @@ public sealed partial class ContinuousEffectsService
             }
         }
         finally { _endingConditionalEffects = false; }
+        if (_waitingTriggers is { } waiting)
+        {
+            _waitingTriggers = null;
+            waiting.MatchAfterDurations();
+        }
     }
 
     private List<(DefinedEffect Effect, ResolutionContext? Resolution)>? _startingTogether;

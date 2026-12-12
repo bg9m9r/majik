@@ -1099,7 +1099,7 @@ rule	status	mechanism	owner
 603.7h	not started		
 603.8	implemented	CounterType; StateWhenCountersGeTriggerDef; CardDefRuntime; ...	#5329
 603.9	implemented	Game; PlayerLostEvent	
-603.10	proved in a game	CardMovedEvent; ZoneService; Scenario	
+603.10	proved in a game	ZoneService; CardMovedEvent; ContinuousEffectsService; ...	
 603.10a	proved in a game	ZoneService; CardMovedEvent; Triggers; ...	
 603.10b	tested only		
 603.10c	cited elsewhere		
@@ -1423,7 +1423,7 @@ rule	status	mechanism	owner
 701.12g	not started		
 701.12h	not started		
 701.13	proved in a game	OracleActivatedAbilityBinder; CardDefRuntime; GrappleWithThePastPatternTemplate; ...	
-701.13a	proved in a game	ChooseAndFightTemplate; FightTemplate; MillAction; ...	
+701.13a	proved in a game	FightTemplate; MillAction; OracleSpellBinder	
 701.14	proved in a game	KeywordActionFamilies	
 701.14a	tested only		
 701.14b	proved in a game	Fx	

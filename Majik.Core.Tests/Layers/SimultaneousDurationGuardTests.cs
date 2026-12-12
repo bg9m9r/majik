@@ -19,10 +19,22 @@ public sealed class SimultaneousDurationGuardTests
             if (file.StartsWith("obj/") || file.StartsWith("bin/")) continue;
             var source = File.ReadAllText(path);
             if (!GroupWrites.MayWrite(source)) continue;
-            foreach (var loop in GroupWrites.OutsideCheckpoint(CSharpSyntaxTree.ParseText(source).GetRoot(), file))
-                failures.Add($"{file}:{loop.GetLocation().GetLineSpan().StartLinePosition.Line + 1}");
+            var root = CSharpSyntaxTree.ParseText(source).GetRoot();
+            foreach (var write in GroupWrites.OutsideCheckpoint(root, file).Concat(GroupWrites.SplitDamageOutsideCheckpoint(root)))
+                failures.Add($"{file}:{write.GetLocation().GetLineSpan().StartLinePosition.Line + 1}");
         }
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    [Theory]
+    [InlineData("Fx.DealDamageAny(a, 4); Fx.DealDamage(b, 2);", true)]
+    [InlineData("if (x) Fx.DealDamageAny(a, 4); if (y) Fx.DealDamageAny(b, 2);", true)]
+    [InlineData("using var group = DamageFunnel.Simultaneously(); Fx.DealDamageAny(a, 4); Fx.DealDamage(b, 2);", false)]
+    [InlineData("Fx.DealDamageAny(a, 4); Later(() => Fx.DealDamage(b, 2));", false)]
+    public void SeparateDamageAmountsNeedOneGroup(string body, bool uncovered)
+    {
+        var tree = CSharpSyntaxTree.ParseText("class C { void F() { " + body + " } }");
+        Assert.Equal(uncovered, GroupWrites.SplitDamageOutsideCheckpoint(tree.GetRoot()).Any());
     }
 
     [Theory]

@@ -143,6 +143,7 @@ public static class IzzetStaticasterFactory
                     return ValueTask.CompletedTask;
                 }
 
+                using var damage = Effects.DamageFunnel.Simultaneously();
                 // Deal 1 damage to the primary target.
                 Majik.Core.Primitives.Fx.DealDamage(targetCreature, 1);
 
@@ -155,14 +156,11 @@ public static class IzzetStaticasterFactory
                 // the target (copy effect overwrites the Layer-1 name slot) is
                 // counted, not just printed-name twins.
                 var allCreatures = allCreaturesResolver();
-                using (Majik.Core.Primitives.Fx.ChangeTogether(ctx))
+                foreach (var other in allCreatures)
                 {
-                    foreach (var other in allCreatures)
-                    {
-                        if (ReferenceEquals(other, targetCreature)) continue;
-                        if (!CardNames.Shared(targetCreature, other)) continue;
-                        Majik.Core.Primitives.Fx.DealDamage(other, 1);
-                    }
+                    if (ReferenceEquals(other, targetCreature)) continue;
+                    if (!CardNames.Shared(targetCreature, other)) continue;
+                    Majik.Core.Primitives.Fx.DealDamage(other, 1);
                 }
 
                 return ValueTask.CompletedTask;

@@ -124,6 +124,7 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
         if (copies.Length == 0) return null;
         return () =>
         {
+            using var change = service.ChangeTogether();
             foreach (var effect in copies)
                 if (!service.RegisteredEffects.Contains(effect)) service.Register(effect);
         };
