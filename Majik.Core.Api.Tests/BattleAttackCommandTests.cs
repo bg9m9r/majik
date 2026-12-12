@@ -25,15 +25,17 @@ public sealed class BattleAttackCommandTests
     private const string BattleName = "Invasion of Gobakhan";
     private const int Seed = 5603;
 
-    [Fact]
-    public async Task AnOfferedBattleCanBeAttackedWithoutPayingItsProtectorsPropaganda()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnOfferedBattleCanBeAttackedWithoutPayingItsProtectorsPropaganda(bool castBack)
     {
         // CR 310.8, 508.1b, 508.1d. The controller can attack her Siege for free.
         var table = LiveTable.Create(new Seat(Battlefield: ["Juggernaut", "Wastes", "Wastes", Invasion]),
             new Seat(Battlefield: ["Propaganda"]));
         await using var game = new CombatPrompts(table.Facade);
-        var attacker = table.In(table.Alice, ZoneType.Battlefield, "Juggernaut");
-        var battle = table.In(table.Alice, ZoneType.Battlefield, BattleName);
+        var attacker = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Juggernaut");
+        var battle = (Permanent)table.In(table.Alice, ZoneType.Battlefield, BattleName);
 
         var prompt = await game.Attackers();
         Defenders(prompt, attacker).Should().Contain(battle.InstanceId);
@@ -47,38 +49,54 @@ public sealed class BattleAttackCommandTests
         attack.DefendingPlayer.Should().BeSameAs(table.Bob);
         game.Seen.Should().NotContain(p => p.ExpectedKinds.Contains(nameof(ChooseYesNoCommand)));
 
-        // Let the attack defeat the Siege and decline to cast the back face (CR 310.11b).
+        // CR 310.11b, 400.7, 506.4c. Even if cast, the back face isn't attacked.
+        var incarnation = battle.Ref;
         await game.Submit(afterAttack, new PassPriorityCommand());
         var defeat = await game.Next(p => p.ExpectedKinds.Contains(nameof(ChooseYesNoCommand)));
         defeat.PlayerId.Should().Be(table.Alice.Id);
-        await game.Submit(defeat, new ChooseYesNoCommand(false));
-        await game.Next(p => p.ExpectedKinds.Contains(nameof(PassPriorityCommand)));
-        battle.Zone.Should().Be(ZoneType.Exile);
+        await game.Submit(defeat, new ChooseYesNoCommand(castBack));
+        await game.Next(p => p.ExpectedKinds.Contains(nameof(PassPriorityCommand)) &&
+            (!castBack || battle.Zone == ZoneType.Battlefield));
+        battle.Zone.Should().Be(castBack ? ZoneType.Battlefield : ZoneType.Exile);
+        if (castBack) battle.Name.Should().Be("Lightshield Array");
+        battle.Ref.Should().NotBe(incarnation);
+        var combat = CombatStatus.Of(attacker)!;
+        combat.IsAttacking(attacker).Should().BeTrue();
+        combat.DefenderOf(attacker).Should().BeNull();
         table.Bob.LifeTotal.Should().Be(20);
     }
 
-    [Fact]
-    public async Task OnlyTheProtectingSeatDefendsACopyAndTheAttackerCannotAttackTheOriginal()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EachProtectorDefendsOnlyTheirOwnBattle(bool carolProtectsOriginal)
     {
-        // CR 310.8b–d, 707, 802.4. Bob's original is protected by Alice;
-        // Carol's copy is protected by Bob. Carol is also attacked directly.
+        // CR 310.8b–d, 707, 802.4. Bob protects Carol's copy. Attack the original
+        // if Carol protects it, or attack Carol directly if Alice protects it.
         var table = LiveTable.Create(new Seat(Battlefield: ["Grizzly Bears", "Savannah Lions"]),
             new Seat(Hand: [Invasion], Battlefield: ["Hill Giant"]), new Seat(Battlefield: ["Hill Giant"]));
         await using var game = new CombatPrompts(table.Facade);
         var original = (Permanent)table.In(table.Bob, ZoneType.Hand, BattleName);
-        var copy = await EnterOriginalAndCopy(table, original, table.Alice, table.Bob);
+        var copy = await EnterOriginalAndCopy(table, original,
+            carolProtectsOriginal ? table.Carol : table.Alice, table.Bob);
         var bears = table.In(table.Alice, ZoneType.Battlefield, "Grizzly Bears");
         var lions = table.In(table.Alice, ZoneType.Battlefield, "Savannah Lions");
 
         var prompt = await game.Attackers();
-        Defenders(prompt, bears).Should().Contain(copy.InstanceId).And.NotContain(original.InstanceId);
-        var refusal = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => game.Submit(prompt, Attack(bears, original.InstanceId)));
-        refusal.Message.Should().Contain("Illegal attack").And.Contain("508.1b");
-        game.Declared.Should().BeEmpty();
+        Defenders(prompt, bears).Should().Contain(copy.InstanceId);
+        if (!carolProtectsOriginal)
+        {
+            Defenders(prompt, bears).Should().NotContain(original.InstanceId);
+            var refusal = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => game.Submit(prompt, Attack(bears, original.InstanceId)));
+            refusal.Message.Should().Contain("Illegal attack").And.Contain("508.1b");
+            game.Declared.Should().BeEmpty();
+        }
 
+        var second = carolProtectsOriginal ? original.InstanceId : table.Carol.Id;
+        Defenders(prompt, lions).Should().Contain(second);
         await game.Submit(prompt, new DeclareAttackersCommand(
-            [new(bears.InstanceId, copy.InstanceId), new(lions.InstanceId, table.Carol.Id)]));
+            [new(bears.InstanceId, copy.InstanceId), new(lions.InstanceId, second)]));
         var bobBlocks = await game.Next(p => p.ExpectedKinds.Contains(nameof(DeclareBlockersCommand)));
         bobBlocks.PlayerId.Should().Be(table.Bob.Id);
         bobBlocks.AttackerIds.Should().Equal(bears.InstanceId);
@@ -90,12 +108,16 @@ public sealed class BattleAttackCommandTests
         var attack = game.Declared.Single(a => ReferenceEquals(a.Attacker, bears));
         attack.DefendingPlayerOrPlaneswalker.Should().BeSameAs(copy);
         attack.DefendingPlayer.Should().BeSameAs(table.Bob);
+        var other = game.Declared.Single(a => ReferenceEquals(a.Attacker, lions));
+        other.DefendingPlayerOrPlaneswalker.Should().BeSameAs(carolProtectsOriginal ? original : table.Carol);
+        other.DefendingPlayer.Should().BeSameAs(table.Carol);
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task AnOfferedBattleIsRecheckedWhenItOrItsProtectorLeaves(bool concession)
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(true, false, Skip = "Blocked by Majik-Gaming/majik#5009")]
+    public async Task AnOfferedBattleIsRecheckedWhenItOrItsProtectorLeaves(bool concession, bool processDeparture)
     {
         // CR 310.8b, 508.1b, 800.4a. Change the board at the suspended prompt
         // to exercise the judge against a stale offer. No spell gets priority here.
@@ -114,9 +136,13 @@ public sealed class BattleAttackCommandTests
             if (concession)
             {
                 var left = table.Facade.ConcedeAsync(table.Carol.Id);
-                await engine.TakeUpConcessionsAsync();
-                await left.WaitAsync(HangGuard.Bound);
-                table.Carol.HasLost.Should().BeTrue();
+                if (processDeparture)
+                {
+                    // Also check the live judge independently of concession scheduling (#5009).
+                    await engine.TakeUpConcessionsAsync();
+                    await left.WaitAsync(HangGuard.Bound);
+                    table.Carol.HasLost.Should().BeTrue();
+                }
             }
             else
             {
