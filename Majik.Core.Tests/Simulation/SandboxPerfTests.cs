@@ -1,5 +1,9 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
 using FluentAssertions;
 using Majik.Core.Counters;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Random;
@@ -11,6 +15,9 @@ using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Simulation;
 
+[CollectionDefinition(nameof(SandboxMeasurements), DisableParallelization = true)]
+public sealed class SandboxMeasurements;
+
 /// <summary>
 /// Phase-0 performance gate: measures clone cost (µs) and rollout cost (ms)
 /// for a representative mid-game board, then reports implied rollouts/3-second
@@ -21,11 +28,87 @@ namespace Majik.Core.Tests.Simulation;
 /// damage/counters), 5 lands, 3 hand cards, and a 20-card basic-land library
 /// so the draw step doesn't immediately deck them out.
 /// </summary>
+[Collection(nameof(SandboxMeasurements))]
 public sealed class SandboxPerfTests
 {
     private readonly TestGame _game = new();
     private readonly ITestOutputHelper _out;
     public SandboxPerfTests(ITestOutputHelper o) => _out = o;
+
+    [Fact]
+    [Trait("Category", "Measurement")]
+    public async Task SeededForks_ReportProcessCpuAndAllocations()
+    {
+        if (Environment.GetEnvironmentVariable("MAJIK_FORK_MEASURE") != "1") return;
+        using var process = Process.GetCurrentProcess();
+        foreach (var (seats, entries) in new[] { (2, 0), (3, 0), (3, 1), (3, 5), (3, 32) })
+        foreach (int seed in new[] { 103, 271 })
+        {
+            using var ids = DeterministicIdScope.Push(new DeterministicIdSource(seed));
+            var deck = Enumerable.Repeat("Forest", 20).ToArray();
+            using var game = new TestGame(alice: new(Deck: deck), bob: new(Deck: deck),
+                carol: seats == 3 ? new(Deck: deck) : null, seed: seed);
+            for (int i = 0; i < entries; i++)
+            {
+                var shock = game.Place(game.Alice, "Shock", ZoneType.Hand);
+                game.AddMana(game.Alice, "R");
+                (await game.CastAsync(game.Alice, shock, game.Bob)).Should().BeTrue();
+            }
+            game.Services.Stack.Count.Should().Be(entries);
+
+            SandboxGame Fork() => SandboxGame.From(game.Players, new GameRandom(seed), _ => new DeterministicBotAgent(),
+                game.Services.Stack, game.Services.TurnState, game.Services.Cards);
+
+            for (int depth = 1; depth <= 2; depth++)
+            {
+                SandboxGame Construct()
+                {
+                    var copy = Fork();
+                    return depth == 1 ? copy : SandboxGame.From(copy.Game.Players, new GameRandom(seed),
+                        _ => new DeterministicBotAgent(), copy.State.Stack, copy.Game.Services.TurnState, copy.Game.Services.Cards);
+                }
+
+                for (int i = 0; i < 20; i++) _ = Construct();
+                var sample = Construct();
+                var boundary = Digest(sample, sample.State.Stack);
+                const int forks = 150;
+                var allocations = GC.GetTotalAllocatedBytes(precise: true);
+                var cpu = process.TotalProcessorTime;
+                for (int i = 0; i < forks; i++) _ = Construct();
+                Report("construction", depth, forks * depth, allocations, cpu, boundary);
+            }
+
+            // Play only the matched empty-stack workloads. Report occupied positions separately.
+            if (entries != 0) continue;
+            for (int i = 0; i < 4; i++) await Play(Fork());
+            const int games = 40;
+            var beforeBytes = GC.GetTotalAllocatedBytes(precise: true);
+            var beforeCpu = process.TotalProcessorTime;
+            SandboxGame? final = null;
+            for (int i = 0; i < games; i++)
+            {
+                final = Fork();
+                await Play(final);
+            }
+            Report("six-turn-game", 1, games, beforeBytes, beforeCpu, fingerprint: null);
+            _out.WriteLine($"[FORK-GAME] seats={seats} seed={seed} fingerprint={Digest(final!, final!.Game.Services.Stack)}");
+
+            void Report(string workload, int depth, int count, long before, TimeSpan start, string? fingerprint)
+            {
+                double cpuMs = (process.TotalProcessorTime - start).TotalMilliseconds / count;
+                long bytes = (GC.GetTotalAllocatedBytes(precise: true) - before) / count;
+                _out.WriteLine(FormattableString.Invariant(
+                    $"[FORK-PERF] {workload} seats={seats} entries={entries} seed={seed} depth={depth} n={count} cpuMs={cpuMs:F4} bytes={bytes} fingerprint={fingerprint}"));
+            }
+        }
+
+        static async Task Play(SandboxGame sandbox) =>
+            await sandbox.Driver.RunGameAsync(maxTurns: 6, startingPlayerIndex: 0);
+
+        static string Digest(SandboxGame sandbox, Majik.Core.Stack.Stack? stack) =>
+            Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(StateFingerprint.Of(
+                sandbox.Game.Players, stack, sandbox.Game.Services.Triggers.PendingCount, includeStackIdentity: true))))[..16];
+    }
 
     [Fact]
     public void Bench_CloneAndRollout_ReportsCost()
