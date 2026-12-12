@@ -1570,6 +1570,15 @@ public sealed partial class ContinuousEffectsService
         return capacity;
     }
 
+    internal int BlockEachAttackerRequirements(Permanent blocker)
+    {
+        var count = 0;
+        foreach (var effect in _effects)
+            if (effect.Layer == Layer.Rules && DefinedEffects.RuleOf(effect) is RuleChange.MustBlockEachAttacker
+                && effect.IsLive() && effect.AppliesTo(blocker)) count++;
+        return count;
+    }
+
     /// <summary>
     /// CR 509.1b — return true iff every active
     /// <see cref="RuleEffects.BlockableOnlyBy"/> effect of

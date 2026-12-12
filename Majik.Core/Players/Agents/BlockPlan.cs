@@ -3,8 +3,8 @@ using Majik.Core.Cards;
 namespace Majik.Core.Players.Agents;
 
 /// <summary>
-/// Blockers declared this combat: each blocker assigned to one attacker
-/// (in damage-ordering order, blocker first declared takes damage first).
+/// Distinct blocker–attacker pairs in declaration order. A blocker may appear
+/// up to its capacity. Pair order does not constrain damage assignment (CR 510.1).
 /// </summary>
 public sealed record BlockPlan(IReadOnlyList<BlockerDeclaration> Blockers)
 {

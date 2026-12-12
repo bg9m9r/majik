@@ -112,5 +112,5 @@ public sealed record DeclareBlockers(Player For, DecisionContext Context, BlockR
         refused?.Blockers is null ? Fallback : Request.Repair(refused);
 
     /// <summary>Only what must block; usually no block (CR 509.1c).</summary>
-    public override BlockPlan Fallback => Request.Repair(BlockPlan.None);
+    public override BlockPlan Fallback => Request.Default;
 }

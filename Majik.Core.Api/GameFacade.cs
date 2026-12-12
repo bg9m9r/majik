@@ -1738,7 +1738,8 @@ public sealed partial class GameFacade : IDisposable
             RequirementsToObey: payload?.RequirementsToObey,
             TargetsView: payload?.TargetsView,
             CardNameView: payload?.CardNameView,
-            SearchedLibraryOf: payload?.SearchedLibraryOf);
+            SearchedLibraryOf: payload?.SearchedLibraryOf,
+            DefaultBlocks: payload?.DefaultBlocks);
     }
 
     /// <summary>
