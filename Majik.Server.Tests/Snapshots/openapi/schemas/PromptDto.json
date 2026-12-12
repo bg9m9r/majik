@@ -94,6 +94,15 @@
         }
       ]
     },
+    "defaultBlocks": {
+      "items": {
+        "$ref": "#/components/schemas/BlockerDeclarationDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
     "eligibleAttackerIds": {
       "items": {
         "format": "uuid",

@@ -1771,19 +1771,23 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         }
         var request = ctx?.BlockDeclaration
             ?? new Majik.Core.Combat.BlockRequest(_player, attackers, eligibleBlockers, Layers);
-        var legal = Majik.Core.Combat.CombatDeclarationRules.LegalBlocks(attackers, eligibleBlockers, Layers);
+        var board = request.Board;
+        var options = board.Options.Select(o =>
+        {
+            var weights = o.EachAttackerRequirements > 0 ? o.Attackers.Select(a => board.Weight(o.Blocker, a)).ToArray() : null;
+            var taxed = o.Attackers.Where(a => board.Taxed(o.Blocker, a)).Select(Known).ToArray();
+            return new BlockOptionDto(Known(o.Blocker), o.Attackers.Select(Known).ToArray(), o.CantBlockAlone,
+                o.Capacity, weights, taxed.Length > 0 ? taxed : null);
+        }).ToArray();
         _pendingPayload = new PromptPayload(
-            AttackerIds: attackers.Select(Known).ToList(),
-            EligibleBlockerIds: eligibleBlockers.Select(Known).ToList(),
-            BlockOptions: eligibleBlockers.Where(legal.ContainsKey).Select(b => new BlockOptionDto(
-                Known(b),
-                legal[b].Select(Known).ToList(),
-                Majik.Core.Combat.CombatDeclarationRules.HasMarker(b, Majik.Core.Combat.CombatDeclarationRules.CantBlockAloneKeyword))).ToList(),
-            AttackerBlockRules: attackers.Select(a => new AttackerBlockRuleDto(
-                Known(a),
-                Majik.Core.Combat.CombatDeclarationRules.MinBlockers(a),
-                Majik.Core.Combat.CombatAbilities.MustBeBlockedByAllAble(a))).ToList(),
-            RequirementsToObey: request.RequirementsToObey);
+            AttackerIds: request.Attackers.Select(Known).ToList(),
+            EligibleBlockerIds: request.Eligible.Select(Known).ToList(),
+            BlockOptions: options,
+            AttackerBlockRules: request.Attackers.Select(a => new AttackerBlockRuleDto(
+                Known(a), CombatDeclarationRules.MinBlockers(a), CombatAbilities.MustBeBlockedByAllAble(a))).ToList(),
+            RequirementsToObey: board.Maximum,
+            DefaultBlocks: board.Default.Blockers.Count == 0 ? null : board.Default.Blockers
+                .Select(d => new BlockerDeclarationDto(Known(d.Blocker), Known(d.Attacker))).ToArray());
         _pendingBlock = request;
         try
         {
@@ -1845,12 +1849,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
 
     private static bool IsEffectivelyCreature(ICard card) => card is Permanent p && p.IsEffectivelyCreature();
 
-    // CR 509.1 — translate the wire DeclareBlockersCommand. Each blocker
-    // must be a Creature this agent controls; each attacker (referenced
-    // by InstanceId) must be a Creature on the battlefield. Multiple
-    // blockers may target the same attacker — declaration order in the
-    // wire list determines damage-assignment order downstream
-    // (CR 509.2 — the defending player orders blockers when declaring).
+    // CR 509.1 — resolve the ordered pairs, then let the pending request judge them.
     private BlockPlan BuildBlockPlan(DeclareBlockersCommand cmd)
     {
         if (cmd.Blockers.Count == 0)
@@ -1858,30 +1857,14 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
             return Checked(BlockPlan.None);
         }
 
-        // CR 509.1a — same agreement as attackers: a blocker must be one the
-        // engine offered, and the creature it blocks one of the attackers the
-        // engine listed (both layer-aware, CR 613.1c); without offered lists,
-        // fall back to "effectively a creature".
-        var eligibleBlockers = _pendingPayload?.EligibleBlockerIds;
-        var attackers = _pendingPayload?.AttackerIds;
         var decls = new List<BlockerDeclaration>(cmd.Blockers.Count);
         foreach (var dto in cmd.Blockers)
         {
-            var blockerCard = ResolveCard(dto.BlockerInstanceId);
-            if (eligibleBlockers != null ? !eligibleBlockers.Contains(dto.BlockerInstanceId) : !IsEffectivelyCreature(blockerCard))
-            {
-                throw new InvalidOperationException(
-                    $"Blocker {dto.BlockerInstanceId} is not an eligible blocker (CR 509.1a).");
-            }
-
-            var attackerCard = ResolveCard(dto.AttackerInstanceId);
-            if (attackers != null ? !attackers.Contains(dto.AttackerInstanceId) : !IsEffectivelyCreature(attackerCard))
-            {
-                throw new InvalidOperationException(
-                    $"Attacker {dto.AttackerInstanceId} is not an attacking creature (CR 509.1a).");
-            }
-
-            decls.Add(new BlockerDeclaration((Permanent)blockerCard, (Permanent)attackerCard));
+            if (ResolveCard(dto.BlockerInstanceId) is not Permanent blocker)
+                throw new InvalidOperationException($"Blocker {dto.BlockerInstanceId} is not an eligible blocker (CR 509.1a).");
+            if (ResolveCard(dto.AttackerInstanceId) is not Permanent attacker)
+                throw new InvalidOperationException($"Attacker {dto.AttackerInstanceId} is not an attacking creature (CR 509.1a).");
+            decls.Add(new BlockerDeclaration(blocker, attacker));
         }
         return Checked(new BlockPlan(decls));
     }
@@ -2857,4 +2840,5 @@ public sealed record PromptPayload(
     /// <summary>#3983, CR 201.3 — forwarded onto <see cref="PromptDto.CardNameView"/>.</summary>
     CardNameViewDto? CardNameView = null,
     /// <summary>CR 701.23a — forwarded onto <see cref="PromptDto.SearchedLibraryOf"/>.</summary>
-    Guid? SearchedLibraryOf = null);
+    Guid? SearchedLibraryOf = null,
+    IReadOnlyList<BlockerDeclarationDto>? DefaultBlocks = null);
