@@ -123,6 +123,7 @@ public sealed class CardBuildContextGuardTests
         var owner = game.Alice;
         var s = game.Services;
         var card = game.Place(owner, name, ZoneType.Library);
+        PlaceAuraBearers(game, card);
         var before = Counts(s, card);
 
         s.Zones.MoveCard(card, ZoneType.Library, ZoneType.Battlefield, owner);
@@ -192,8 +193,16 @@ public sealed class CardBuildContextGuardTests
         var owner = game.Alice;
         var services = game.Services;
         var card = game.Game.CreateCard(owner, name);
+        PlaceAuraBearers(game, card);
         game.Place(owner, card, ZoneType.Library);
         return (card, services, owner);
+    }
+
+    private static void PlaceAuraBearers(TestGame game, ICard card)
+    {
+        if (card is not Enchantment { IsAura: true }) return;
+        game.Place(game.Alice, "Grizzly Bears");
+        game.Place(game.Alice, "Forest");
     }
 
     private static object Counts(GameServices s, ICard card) => new

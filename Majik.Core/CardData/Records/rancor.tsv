@@ -1,6 +1,6 @@
 card	line	proved by	text
 Rancor	hash	96bdc34629b3675c	
-Rancor	0	-	{G} Enchantment — Aura
-Rancor	1	-	Enchant creature
-Rancor	2	-	Enchanted creature gets +2/+0 and has trample.
-Rancor	3	-	When this Aura is put into a graveyard from the battlefield, return it to its owner's hand.
+Rancor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Enchantment — Aura
+Rancor	1	AuraLifecycleInAGameTests.Rancor_DeathtouchAndTrampleAssignOneAndThree	Enchant creature
+Rancor	2	AuraLifecycleInAGameTests.Rancor_DeathtouchAndTrampleAssignOneAndThree	Enchanted creature gets +2/+0 and has trample.
+Rancor	3	AuraLifecycleInAGameTests.Rancor_DeathtouchAndTrampleAssignOneAndThree	When this Aura is put into a graveyard from the battlefield, return it to its owner's hand.

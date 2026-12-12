@@ -188,7 +188,7 @@ BorosLandDestruction	main	Ghost Quarter	2	works
 BorosLandDestruction	main	Goblin Dark-Dwellers	2	works	
 BorosLandDestruction	main	Inspiring Vantage	4	works	
 BorosLandDestruction	main	Lightning Bolt	4	works	
-BorosLandDestruction	main	Magus of the Moon	2	cannot be cast	not playable: Magus of the Moon is not implemented in full: a game builds it without part of what its factory gives, a restriction it prints is not enforced, a continuous effect it prints is not applied, text that applies while it is on the battlefield is not applied (#4789).
+BorosLandDestruction	main	Magus of the Moon	2	cannot be cast	not playable: Magus of the Moon is not implemented in full: a game builds it without part of what its factory gives, a continuous effect it prints is not applied, text that applies while it is on the battlefield is not applied (#4789).
 BorosLandDestruction	main	Molten Rain	4	cannot be cast	not playable: Molten Rain is not implemented in full: bound by a template that drops "If that land was nonbasic, ~ deals 2 damage to the land's controller." (#4237).
 BorosLandDestruction	main	Mountain	4	works	
 BorosLandDestruction	main	Nahiri, the Harbinger	2	works	
@@ -205,7 +205,7 @@ BorosLandDestruction	main	Wrenn and Six	2	works
 BorosLandDestruction	sideboard	Blood Moon	1	works	
 BorosLandDestruction	sideboard	Brotherhood's End	2	works	
 BorosLandDestruction	sideboard	Deflecting Palm	2	works	
-BorosLandDestruction	sideboard	Magus of the Moon	2	cannot be cast	not playable: Magus of the Moon is not implemented in full: a game builds it without part of what its factory gives, a restriction it prints is not enforced, a continuous effect it prints is not applied, text that applies while it is on the battlefield is not applied (#4789).
+BorosLandDestruction	sideboard	Magus of the Moon	2	cannot be cast	not playable: Magus of the Moon is not implemented in full: a game builds it without part of what its factory gives, a continuous effect it prints is not applied, text that applies while it is on the battlefield is not applied (#4789).
 BorosLandDestruction	sideboard	Path to Exile	2	works	
 BorosLandDestruction	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would be put into a graveyard from any...
 BorosLandDestruction	sideboard	Smash to Smithereens	2	works	
@@ -326,7 +326,7 @@ EldraziRamp	main	Stomping Ground	1	works
 EldraziRamp	main	Talisman of Impulse	4	works	
 EldraziRamp	main	Ugin's Labyrinth	4	missing ability	line 3 {T}: Return the exiled card to its owner's hand.
 EldraziRamp	main	Ugin, Eye of the Storms	1	works	
-EldraziRamp	main	Utopia Sprawl	4	cannot be cast	not playable: Utopia Sprawl is not implemented in full: its text as an Aura is not proved in a real game (#4895).
+EldraziRamp	main	Utopia Sprawl	4	cannot tell	line 1 Enchant; line 2 As this Aura enters, choose a color.
 EldraziRamp	main	Verdant Catacombs	2	works	
 EldraziRamp	main	Wooded Foothills	3	works	
 EldraziRamp	main	World Breaker	2	cannot be cast	not playable: World Breaker is not implemented in full: "{2}{C}, Sacrifice a land: Return this card from your graveyard to your hand." is not run (#4021).

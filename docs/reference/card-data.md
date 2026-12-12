@@ -34,6 +34,8 @@ How a deck of a format is built is data too: `GameFormat.DeckRules()` (`DeckRule
 - **Named factory:** create a class under `Majik.Core/CardData/Factories/` with `[CardName("Card Name")]`. `Majik.Core.SourceGen.NamedCardFactoryGenerator` wires it into the dispatch table at build time — no manual registration.
 - **Spell template:** for plain-vanilla spells the binders under `Majik.Core/CardData/SpellTemplates/` may already cover the oracle text via regex; check there first before writing a named factory.
 
+Pacifism and Rancor install their attached effects through `CardBuildContext.ContinuousEffectWhileOnBattlefield` (CR 611.3a). Pacifism's combat rules and Rancor's boost follow the current attachment. Rancor's departure trigger and Utopia Sprawl's mana trigger are bound by zone. Sprawl also binds its as-enters color choice to the game's replacement bus (CR 614.12).
+
 ## Keyword parsing (data side, not gameplay)
 
 `Majik.Core/CardData/Parsing/`:

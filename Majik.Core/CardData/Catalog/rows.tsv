@@ -834,7 +834,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 06317aa920c7	Rejuvenation — When this creature dies, exile it. If you do, exile the top card of your library. Until the end of your next turn, you may play N of those cards.	unique	triggered		1	1	0	0	Flameskull	not started		
 0631b98eaa06	Delirium — If a source you control would deal noncombat damage to a permanent or player while there are N or more card types among cards in your graveyard, it deals double that damage instead.	unique	replacement		1	1	0	0	The Rollercrusher Ride	not started	#4890	
 06342eae4048	When this creature enters, it deals N damage to each other creature.	candidate:06342eae4048	triggered		3	3	0	0	Chaos Maw | Crater Hellion | Raging Swordtooth	not started	unowned	
-06353021b1a5	As this Aura enters, choose a color.	candidate:06353021b1a5	replacement		10	10	1	0	Benevolent Blessing | Cho-Manno's Blessing | Chromatic Armor	implemented	unowned	
+06353021b1a5	As this Aura enters, choose a color.	candidate:06353021b1a5	replacement		10	10	1	1	Benevolent Blessing | Cho-Manno's Blessing | Chromatic Armor	proved (own test)	unowned	
 06355efbc1df	When this creature enters, if you control N or more nonland, nontoken permanents with the same name as N another, create a N/N colorless Construct artifact creature token.	unique	triggered		1	1	0	0	Chrome Replicator	not started		
 063ea46e4bed	The first activated ability of an artifact you activate each turn costs {M} less to activate.	unique	static		1	1	0	0	Tezzeret, Betrayer of Flesh	not started		
 063f6be66641	Whenever you attack with N or more Spiders, put a +N/+N counter on ~.	unique	triggered		1	1	0	0	Spinneret and Spiderling	not started		
@@ -7539,7 +7539,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 3ad1b4950e6b	Exile the top X cards of your library. You may cast an instant or sorcery spell with mana value X or less from among them without paying its mana cost. Then put the exiled instant and sorcery cards that weren't cast this way into your hand and the rest on the bottom of your library in a random order.	unique	spell		1	1	0	0	Muse Vortex	not started		
 3ad1c7950970	Whenever a creature attacks N of your opponents or a planeswalker an opponent controls, that creature gets +N/+N until end of turn.	unique	triggered		1	1	0	0	Gahiji, Honored One	not started		
 3ad2f385af87	When Acererak enters, if you haven't completed Tomb of Annihilation, return Acererak to its owner's hand and venture into the dungeon.	unique	triggered		1	1	0	0	Acererak the Archlich	not started		
-3ad433572536	Enchanted creature can't attack or block.	candidate:3ad433572536	static		20	20	1	0	Bound in Silence | Cage of Hands | Captured by Lagacs	implemented	unowned	
+3ad433572536	Enchanted creature can't attack or block.	candidate:3ad433572536	static		20	20	1	1	Bound in Silence | Cage of Hands | Captured by Lagacs	proved (own test)	unowned	
 3ad8e1fd02a9	When this creature enters, if you cast it, destroy all nonartifact creatures.	unique	triggered		1	1	0	0	Crystalline Entity	not started		
 3adc6c542bf1	Enchanted creature gets +N/+N and has protection from black.	unique	static		1	1	0	0	Strength of Isolation	not started		
 3adca5e826bb	This creature has flying as long as you control a stickered permanent.	unique	static		1	1	0	0	Croakid Amphibonaut	not started		
@@ -10918,7 +10918,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 54ca8650b0e2	−N: Search your library and/or graveyard for a card named Sunlit Hoplite and put it onto the battlefield. If you search your library this way, shuffle.	unique	activated		1	1	0	0	Elspeth, Undaunted Hero	not started		
 54cf7303f884	[mode] Counter target creature or legendary spell unless its controller pays {M}.	unique	spell		1	1	0	0	Icy Reception	not started		
 54cf7aa6815d	As long as your devotion to white and black is less than N, Athreos isn't a creature.	candidate:54cf7aa6815d	static		2	2	0	0	Athreos, God of Passage | Athreos, Shroud-Veiled	not started	unowned	
-54d01750ec8d	Whenever enchanted Forest is tapped for mana, its controller adds an additional N mana of the chosen color.	unique	triggered		1	1	1	0	Utopia Sprawl	implemented		
+54d01750ec8d	Whenever enchanted Forest is tapped for mana, its controller adds an additional N mana of the chosen color.	unique	triggered		1	1	1	1	Utopia Sprawl	proved (own test)		
 54d17ebd8d81	Target creature gets +N/+N and gains horsemanship.	unique	spell		1	1	0	0	Riding the Dilu Horse	not started		
 54d192457c7c	{M}, {T}: Exile target creature that has a fate counter on it, then return it to the battlefield under its owner's control.	unique	activated		1	1	0	0	Triad of Fates	not started		
 54d1d1888918	{M}, {T}, Discard a card: Jaya Ballard deals N damage to each creature and each player.	unique	activated		1	1	0	0	Jaya Ballard, Task Mage	not started		
@@ -12986,7 +12986,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 64b38808ddbe	You may cast artifact spells from the top of your library.	unique	static		1	1	0	0	Mm'menon, the Right Hand	not started		
 64b7169fd960	Target creature you control gets +N/+N and gains hexproof until end of turn.	candidate:64b7169fd960	spell		8	8	1	0	Beaming Defiance | Blossoming Defense | Chase Inspiration	implemented	unowned	
 64ba1e17c7bf	{M}: Elf creatures you control get +N/+N and gain trample until end of turn.	unique	activated		1	1	1	0	Ezuri, Renegade Leader	implemented		
-64bbb3629726	Enchant creature	candidate:64bbb3629726	keyword		894	894	18	5	Abduction | Aboshan's Desire | Abzan Runemark	proved (own test)	unowned	
+64bbb3629726	Enchant creature	candidate:64bbb3629726	keyword		894	894	18	7	Abduction | Aboshan's Desire | Abzan Runemark	proved (own test)	unowned	
 64bc592e6302	Whenever Lightning deals combat damage to a player, exile the top card of your library. You may play that card for as long as you control Lightning.	unique	triggered		1	1	0	0	Lightning, Security Sergeant	not started		
 64bde987a3fa	I, II, III, IV — Stampede! — Other creatures you control get +N/+N until end of turn.	unique	triggered		1	1	0	0	Summon: Choco/Mog	not started		
 64c06e18c518	This land enters tapped unless you control N or more basic lands.	enters-tapped-unless-basic-lands	replacement		10	10	5	5	Canopy Vista | Cinder Glade | Eclipsed Steppe	per-card games	unowned	
@@ -15752,7 +15752,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 7ab479e8720c	Whenever another creature you control enters or dies, you gain N life.	unique	triggered		1	1	0	0	Daxos, Blessed by the Sun	not started		
 7ab4d9fa88d5	{M}: Target creature you control gains haste until end of turn and can't be blocked this turn.	unique	activated		1	1	0	0	Marchesa's Smuggler	not started		
 7ab758da494d	[mode] Of the Obsidian Order — Return target creature card from your graveyard to your hand.	unique	spell		1	1	0	0	Test of Loyalty	not started		
-7ab85672cb18	Enchant Forest	candidate:7ab85672cb18	keyword		2	2	1	0	Genju of the Cedars | Utopia Sprawl	implemented	unowned	
+7ab85672cb18	Enchant Forest	candidate:7ab85672cb18	keyword		2	2	1	1	Genju of the Cedars | Utopia Sprawl	proved (own test)	unowned	
 7ab8fadad117	Whenever Sauron attacks, exile target creature card from your graveyard. Create a tapped and attacking token that's a copy of that card, except it's a N/N black Wraith with menace. At the beginning of the next end step, exile that token unless Sauron is your Ring-bearer.	unique	triggered		1	1	0	0	Sauron, the Necromancer	not started		
 7abad02f79f4	~ deals N damage to any target and N damage to any other target. Add {R}{R}{R}.	unique	spell		1	1	0	0	Explosive Welcome	not started		
 7abb2d3c1ee6	{M}: This creature gets -N/-N and gains your choice of banding, flying, first strike, or trample until end of turn.	unique	activated		1	1	0	0	Urza's Avenger	not started		
@@ -26857,7 +26857,7 @@ cfc277a7e470	Whenever you sacrifice a Blood token, you gain N life.	unique	trigg
 cfc2b63fb5da	At the beginning of each opponent's upkeep, this enchantment deals damage to that player equal to the number of cards in that player's hand.	unique	triggered		1	1	0	0	Price of Knowledge	not started		
 cfc2e057d6ae	Put target land on top of its owner's library.	candidate:cfc2e057d6ae	spell		2	2	0	0	Fallow Earth | Uproot	not started	unowned	
 cfc3c2550cd1	{M}, {T}: Return another target creature you control to its owner's hand. Activate only during your turn.	unique	activated		1	1	0	0	Prehistoric Pet	not started		
-cfc3d973001e	When this Aura is put into a graveyard from the battlefield, return it to its owner's hand.	candidate:cfc3d973001e	triggered		18	18	1	0	Aspect of Mongoose | Brilliant Halo | Cessation	implemented	unowned	
+cfc3d973001e	When this Aura is put into a graveyard from the battlefield, return it to its owner's hand.	candidate:cfc3d973001e	triggered		18	18	1	1	Aspect of Mongoose | Brilliant Halo | Cessation	proved (own test)	unowned	
 cfc4bee90e7f	Create an X/X blue and black Zombie creature token with menace, where X is the total power of the sacrificed creatures.	unique	spell		1	1	0	0	Corpse Cobble	not started		
 cfc8551fc5fe	Equipped creature gets +N/+N and has "Whenever this creature attacks alone, you draw a card and lose N life."	unique	static		1	1	0	0	Voltaic Whip	not started		
 cfc9f177c8f1	At the beginning of your end step, if N or more creatures died this turn, this creature becomes prepared.	unique	triggered		1	1	0	0	Emeritus of Woe // Demonic Tutor	not started		
@@ -31586,7 +31586,7 @@ f46e8e29ef81	Whenever you scry, you may pay {M}. If you do, this enchantment dea
 f46ecd5cd2e7	At the beginning of combat on your turn, you may discard a card. If you do, this creature gets +N/+N until end of turn.	unique	triggered		1	1	0	0	Furyblade Vampire	not started		
 f470c74613dd	[mode] Destroy all creatures with mana value N or greater.	unique	spell		1	1	0	0	Austere Command	not started		
 f470c9f2275c	Whenever a spell or ability causes a player to shuffle their library, this artifact deals N damage to that player.	unique	triggered		1	1	0	0	Psychogenic Probe	not started		
-f470d3478323	Enchanted creature gets +N/+N and has trample.	candidate:f470d3478323	static		20	20	2	0	Armadillo Cloak | Audacity | Call of the Full Moon	implemented	unowned	
+f470d3478323	Enchanted creature gets +N/+N and has trample.	candidate:f470d3478323	static		20	20	2	1	Armadillo Cloak | Audacity | Call of the Full Moon	proved (own test)	unowned	
 f47142c68910	Equipped creature gets +N/+N and can't be blocked.	unique	static		1	1	1	0	Cryptic Coat	implemented		
 f4736c283906	When this creature enters, if you cast it from your hand, create a N/N white Bird creature token with flying, then populate.	unique	triggered		1	1	0	0	Scion of Vitu-Ghazi	not started		
 f47386494a28	Green creatures can't attack unless their controller sacrifices a land of their choice for each green creature they control that's attacking.	unique	static		1	1	0	0	Flooded Woodlands	not started		

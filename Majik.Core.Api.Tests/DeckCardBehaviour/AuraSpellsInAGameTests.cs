@@ -34,30 +34,30 @@ public sealed class AuraSpellsInAGameTests
         (Permanent)p.Zones.Battlefield.GetCards().Single(c => c.Name == name);
 
     /// <summary>An Aura that is not proved line by line stays refused (owner
-    /// decision, 2026-12-07; #4895): Pacifism is not offered, and a cast sent
+    /// decision, 2026-12-07; #4895): Bound in Gold is not offered, and a cast sent
     /// anyway is rejected and leaves it in hand.</summary>
     [Fact]
     public async Task AnUnprovedAura_IsNotOffered_AndACastSentAnywayIsRejected()
     {
         var t = LiveTable.Create(
-            new Seat(Hand: new[] { "Pacifism" }, Battlefield: new[] { "Plains", "Plains" }),
+            new Seat(Hand: new[] { "Bound in Gold" }, Battlefield: new[] { "Plains", "Plains", "Plains" }),
             new Seat(Battlefield: new[] { "Grizzly Bears" }));
-        var pacifism = t.In(t.Alice, ZoneType.Hand, "Pacifism");
+        var aura = t.In(t.Alice, ZoneType.Hand, "Bound in Gold");
         t.PreferTargets.Add(t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears").InstanceId);
         bool? offered = null;
         var sent = false;
         GameCommand? Alice(PromptDto p)
         {
             if (sent || !t.AliceTurn || !t.IsMain || t.StackCount != 0 || p.LegalActions is null) return null;
-            offered = p.LegalActions.CastableCardIds?.Contains(pacifism.InstanceId) ?? false;
+            offered = p.LegalActions.CastableCardIds?.Contains(aura.InstanceId) ?? false;
             sent = true;
-            return LiveTable.Cast(pacifism);
+            return LiveTable.Cast(aura);
         }
         await t.RunAsync(Alice, _ => null, maxTurns: 1);
 
         offered.Should().BeFalse();
-        t.Problems.Should().ContainSingle().Which.Should().Contain("Pacifism is not implemented in full");
-        t.Alice.Zones.Hand.GetCards().Should().Contain(pacifism);
+        t.Problems.Should().ContainSingle().Which.Should().Contain("Bound in Gold is not implemented in full");
+        t.Alice.Zones.Hand.GetCards().Should().Contain(aura);
     }
 
     private static IReadOnlyCollection<string> KeywordsOf(Permanent p) =>
