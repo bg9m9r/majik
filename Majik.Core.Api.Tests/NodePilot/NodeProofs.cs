@@ -159,7 +159,7 @@ public sealed class TargetPhraseProof : TreeProof<TargetSpec>
     ];
 
     public override ActivatedAbilityDef Wrap(TargetSpec node) =>
-        Ability([Pay], [node], PumpOf(new Affected.Target(0), new QuantityDef.Fixed(1), new QuantityDef.Fixed(1)));
+        Ability([Pay], [node], PumpOf(new Affected.Target(0, node.Max > 1), new QuantityDef.Fixed(1), new QuantityDef.Fixed(1)));
 
     protected override void ArrangeMain(TargetSpec node, Majik.Core.Api.Tests.Families.Scene scene)
     {
@@ -175,10 +175,11 @@ public sealed class TargetPhraseProof : TreeProof<TargetSpec>
     {
         var player = TargetSpec.Target("target player");
         var filter = ((ZoneSelector)node.Filter).Filter;
-        yield return node with { Min = 0 };
+        yield return node with { Min = node.Min == 0 ? node.Max : 0 };
         // CR 506.5 allows only one creature to be attacking alone. The
         // printed maximum is checked by the round trip for this shape.
-        if (!HasTerm(filter, f => f is ObjectFilter.IsAttackingAlone)) yield return node with { Max = 2 };
+        if (!HasTerm(filter, f => f is ObjectFilter.IsAttackingAlone))
+            yield return node with { Max = node.Max == 1 ? 2 : node.Max - 1, Min = Math.Min(node.Min, node.Max == 1 ? 2 : node.Max - 1) };
         yield return node with { Filter = Selector.Permanents(ObjectFilter.Is(CardType.Land)) };
         foreach (var mutant in WithoutAWord(filter)) yield return node with { Filter = Selector.Permanents(mutant) };
         // CR 509.1g: a creature cannot block its own attack. In this shape,
@@ -213,9 +214,27 @@ public sealed class AffectedTargetProof : TreeProof<Affected.Target>
 {
     public override string FamilyId => "affected.target";
 
-    public override ActivatedAbilityDef Wrap(Affected.Target node) => Around(PumpOf(node, new QuantityDef.Fixed(1), new QuantityDef.Fixed(1)));
+    public override ActivatedAbilityDef Wrap(Affected.Target node) =>
+        Ability([Pay], [TargetSpec.Target("another target creature").Exactly(node.Distributive ? 2 : 1)],
+            PumpOf(node, new QuantityDef.Fixed(1), new QuantityDef.Fixed(1)));
 
-    public override IEnumerable<Affected.Target> Mutations(Affected.Target node) => [new(node.Slot + 1)];
+    public override IEnumerable<Affected.Target> Mutations(Affected.Target node)
+    {
+        yield return node with { Slot = node.Slot + 1 };
+        if (node.Distributive) yield return node with { Distributive = false };
+        if (node.JoinedSource is not null) yield return node with { JoinedSource = null };
+    }
+}
+
+public sealed class AffectedLinkedProof : TreeProof<Affected.Linked>
+{
+    public override string FamilyId => "affected.linked";
+
+    public override ActivatedAbilityDef Wrap(Affected.Linked node) =>
+        Ability([new CostDef.SacrificeSelf()], [], PumpOf(node, new QuantityDef.Fixed(1), new QuantityDef.Fixed(1)));
+
+    public override IEnumerable<Affected.Linked> Mutations(Affected.Linked node) =>
+        [new(new LinkDef.Chosen(ChoiceSlot.Player))];
 }
 
 public sealed class AffectedGroupProof : TreeProof<Affected.Each>

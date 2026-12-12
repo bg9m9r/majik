@@ -66,10 +66,8 @@ public class TargetAnswerGuardTests
             .ToList();
 
         sites.Select(s => s.File).Should().BeEquivalentTo(
-            "Majik.Core/Services/SpellCopier.cs", "Majik.Core/Targeting/TargetCollection.cs",
-            // A card's or spell template's own prompt, as it resolves.
-            "Majik.Core/CardData/Factories/BloodthirstyAdversaryFactory.cs",
-            "Majik.Core/CardData/SpellTemplates/Templates/Bespoke/RedirectTemplate.cs");
+            "Majik.Core/Targeting/TargetChange.cs", "Majik.Core/Targeting/TargetCollection.cs",
+            "Majik.Core/CardData/Factories/BloodthirstyAdversaryFactory.cs");
         sites.Where(s => Regex.IsMatch(s.Text,
                 $@"\b{s.Answer}\??\.(Where|All|Any|Distinct|Contains|First|Except|Intersect)\b|\.(Contains|SequenceEqual)\({s.Answer}\b|\b{s.Answer}\.Count\s*[<!=]="))
             .Select(s => s.File)

@@ -554,10 +554,24 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// </summary>
     public void SetChosenTargets(IReadOnlyList<IReadOnlyList<object>> chosen) => _held = HeldTargets.Take(chosen);
 
+    // A retained target that has left does not become a target again when a
+    // copy is announced (CR 400.7, 707.10c). Legality of the remaining objects
+    // is a separate check made at resolution.
+    internal IReadOnlyList<object> CurrentHeldTargets() =>
+        _held.Slots.SelectMany(slot => slot.Select(target => target.Current)).OfType<object>().ToArray();
+
     /// <summary>CR 602.2b / 400.7 — the object an activation puts on the stack
     /// has the targets chosen for it, each as the object it was when chosen
     /// (before the costs were paid).</summary>
     internal void KeepTargetsOf(ActivatedAbility activated) => _held = activated._held;
+
+    internal HeldTargets HeldTargetsForChange => _held;
+
+    internal void CommitTargetChange(HeldTargets targets, IReadOnlyList<Game.DamageAllocation>? division)
+    {
+        _held = targets;
+        _chosenDamageDivision = division;
+    }
 
     /// <summary>CR 732.1 — an action that puts back the targets, X and division
     /// this ability holds now, for an activation that is reversed.</summary>

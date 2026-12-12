@@ -7,27 +7,14 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 using Spell = Majik.Core.Spells.Spell;
 
 namespace Majik.Core.Tests.CardData;
 
 /// <summary>
-/// Tests for <see cref="SpellskiteFactory"/> — Artifact Creature — Horror
-/// {2} 0/4 with two parallel <see cref="ActivatedAbility"/> instances
-/// modeling the printed {U/P} pip:
-///   "{U}: Change the target of target spell or ability with a single
-///         target to Spellskite."
-///   "Pay 2 life: same effect."
-///
-/// Covers:
-/// - Card identity (Artifact + Creature, Horror, {2}, 0/4).
-/// - <see cref="NamedCardFactory"/> dispatch.
-/// - Pay-{U} variant redirects a single-target spell's chosen target
-///   (e.g. Lightning Bolt) to Spellskite.
-/// - Pay-2-life variant performs the same redirect.
-/// - Multi-target spell (ChosenTargets.Count > 1) is ineligible — no-op
-///   at resolution (CR 608.2b).
+/// Card shape, payment and redirection of one position under CR 115.7b.
 /// </summary>
 public class SpellskiteTests
 {
@@ -121,52 +108,28 @@ public class SpellskiteTests
     }
 
     // -----------------------------------------------------------------------
-    // Multi-target spell: ineligible
+    // Multi-target spell
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void Activate_MultiTargetSpell_IsIneligible_NoRedirect()
+    public async Task Activate_ChangesOnePositionOfAMultiTargetSpell()
     {
-        // CR 608.2b — Spellskite's effect requires the targeted spell to
-        // have exactly one target. A two-target spell (e.g. Electrolyze
-        // splitting 2 damage across two creatures) is an illegal target;
-        // the ability does nothing at resolution.
-        var skite = SpellskiteFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(skite);
-        skite.SetZone(ZoneType.Battlefield);
+        using var game = new TestGame();
+        var skite = (Creature)game.Place(game.Bob, "Spellskite");
+        var bear = (Creature)game.Place(game.Bob, "Grizzly Bears");
+        var arc = game.Place(game.Alice, "Arc Trail", ZoneType.Hand);
+        game.AddMana(game.Alice, "1R");
+        game.AddMana(game.Bob, "U");
+        (await game.CastAsync(game.Alice, arc, bear, game.Bob)).Should().BeTrue();
+        var spell = (Spell)game.Services.Stack.Top!;
 
-        var creatureA = new Creature("Bear A", "{1}{G}", 1, 1);
-        creatureA.SetOwner(_alice);
-        creatureA.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(creatureA);
-        creatureA.SetZone(ZoneType.Battlefield);
+        game.Script(game.Bob).QueueMode(0);
+        var redirect = skite.Abilities.OfType<ActivatedAbility>().Single();
+        (await game.ActivateAsync(game.Bob, redirect, spell)).Should().BeTrue();
+        await game.ResolveAsync();
 
-        var creatureB = new Creature("Bear B", "{1}{G}", 1, 1);
-        creatureB.SetOwner(_alice);
-        creatureB.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(creatureB);
-        creatureB.SetZone(ZoneType.Battlefield);
-
-        var electrolyze = new Instant("Electrolyze", "{1}{U}{R}");
-        electrolyze.SetOwner(_bob);
-        electrolyze.SetZone(ZoneType.Stack);
-        var spell = new Spell(electrolyze, _bob, effects: Array.Empty<IEffect>());
-        spell.ChosenTargets.Add(creatureA);
-        spell.ChosenTargets.Add(creatureB);
-
-        var manaAbility = skite.Abilities.OfType<ActivatedAbility>()
-            .Single();
-
-        manaAbility.SetChosenTargets(new IReadOnlyList<object>[]
-        {
-            new object[] { spell },
-        });
-        manaAbility.Resolve();
-
-        // Both original targets untouched; the multi-target spell is not
-        // a legal target for Spellskite's redirect.
-        spell.ChosenTargets.Should().HaveCount(2);
-        spell.ChosenTargets[0].Should().BeSameAs(creatureA);
-        spell.ChosenTargets[1].Should().BeSameAs(creatureB);
+        spell.ChosenTargets.Should().Equal(skite, game.Bob);
+        skite.Damage.Should().Be(2);
+        bear.Damage.Should().Be(0);
     }
 }

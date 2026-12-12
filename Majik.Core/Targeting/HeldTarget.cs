@@ -77,6 +77,11 @@ public sealed class HeldTarget
         }
     }
 
+    internal bool Names(object candidate) =>
+        Object is { } held && candidate is ICard card
+            ? TrackedObject.Of(card)?.Ref == held
+            : StackEntry.SameTarget(candidate, Chosen) || StackEntry.SameTarget(Chosen, candidate);
+
     /// <summary>This target in a simulated copy of the game: the copy's object
     /// for what was chosen, the same object there (<see cref="ObjectRef"/>
     /// survives the copy).</summary>
@@ -102,6 +107,12 @@ public sealed class HeldTargets
         Chosen = chosen;
         _slots = chosen.Select(slot =>
             (IReadOnlyList<HeldTarget>)(slot ?? []).Where(t => t is not null).Select(HeldTarget.Take).ToArray()).ToArray();
+    }
+
+    internal HeldTargets(IReadOnlyList<IReadOnlyList<HeldTarget>> slots)
+    {
+        _slots = slots;
+        Chosen = slots.Select(slot => (IReadOnlyList<object>)slot.Select(t => t.Chosen).ToArray()).ToArray();
     }
 
     /// <summary>No target chosen.</summary>

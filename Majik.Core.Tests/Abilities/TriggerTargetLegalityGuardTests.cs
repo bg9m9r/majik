@@ -33,7 +33,7 @@ public sealed class TriggerTargetLegalityGuardTests
     };
 
     private static readonly Regex StackPush = new(@"\b_?[sS]tack\.Push\(", RegexOptions.Compiled);
-    private static readonly Regex StackPut = new(@"\bOntoTheStack\.Put\(", RegexOptions.Compiled);
+    private static readonly Regex StackPut = new(@"\bOntoTheStack\.(?:Put(?:SpellCopy)?|CopyActivation(?:Async)?)\(", RegexOptions.Compiled);
 
     [Fact]
     public void EveryStackPush_IsAKnownSite()

@@ -434,7 +434,7 @@ public sealed class AnnouncedXInAGameTests
         var original = (StackSpell)stack.Top!;
         original.ChosenX.Should().Be(3);
         SpellCopier.PushCopyOfTopSpell(stack, original);
-        ((StackSpell)stack.Top!).SetCopyTargetSlots([[second]], [0]);
+        new Majik.Core.Targeting.TargetChange((StackSpell)stack.Top!, game.Context()).TryApply([second]).Should().BeTrue();
         await game.ResolveAsync();
         game.Services.Effects.EffectiveController((Permanent)second).Should().BeSameAs(game.Alice);
         game.Services.Effects.EffectiveController((Permanent)first).Should().BeSameAs(game.Alice);
