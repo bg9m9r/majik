@@ -358,8 +358,6 @@ non-static card lambda	CardData/Factories/BoromirWardenOfTheTowerFactory.cs	3
 AbilityEffects.GrantUntilEndOfTurn(Permanent, string, ObjectTracking)	CardData/Factories/BorosCharmFactory.cs	2
 class test: Creature	CardData/Factories/BorosCharmFactory.cs	1
 non-static card lambda	CardData/Factories/BorosCharmFactory.cs	5
-class test: Creature	CardData/Factories/BorosReckonerFactory.cs	1
-non-static card lambda	CardData/Factories/BorosReckonerFactory.cs	2
 class test: Enchantment	CardData/Factories/BorrowedTimeFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/BoseijuWhoSheltersAllFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/BoseijuWhoSheltersAllFactory.cs	2
@@ -2251,8 +2249,7 @@ non-static card lambda	CardData/Factories/PhoenixChickFactory.cs	2
 CardDef.Creature(string, string, int, int)	CardData/Factories/PhoenixOfAshFactory.cs	1
 non-static card lambda	CardData/Factories/PhyrexianAltarFactory.cs	1
 non-static card lambda	CardData/Factories/PhyrexianArenaFactory.cs	1
-class test: Creature	CardData/Factories/PhyrexianObliteratorFactory.cs	1
-non-static card lambda	CardData/Factories/PhyrexianObliteratorFactory.cs	2
+non-static card lambda	CardData/Factories/PhyrexianObliteratorFactory.cs	1
 non-static card lambda	CardData/Factories/PhyrexianRevokerFactory.cs	4
 non-static card lambda	CardData/Factories/PhyrexianTowerFactory.cs	1
 non-static card lambda	CardData/Factories/PhyrexiasCoreFactory.cs	1
@@ -2594,8 +2591,6 @@ non-static card lambda	CardData/Factories/ScourgeOfTheSkyclavesFactory.cs	4
 ICard.HasType(CardType)	CardData/Factories/ScrapheapScroungerFactory.cs	1
 non-static card lambda	CardData/Factories/ScrapheapScroungerFactory.cs	2
 non-static card lambda	CardData/Factories/ScrapworkMuttFactory.cs	1
-class test: Creature	CardData/Factories/ScreamingNemesisFactory.cs	1
-non-static card lambda	CardData/Factories/ScreamingNemesisFactory.cs	2
 non-static card lambda	CardData/Factories/ScryingSheetsFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/ScuteSwarmFactory.cs	1
 non-static card lambda	CardData/Factories/ScuteSwarmFactory.cs	1

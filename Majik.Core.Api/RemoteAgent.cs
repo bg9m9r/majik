@@ -2290,6 +2290,9 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
 
     Task<TAnswer> ICorrectionDecider.Correct<TAnswer>(DecisionCorrection<TAnswer> correction, CancellationToken ct)
     {
+        // CR 104.3a, 800.4a. Closing a required prompt can start correction
+        // with its decline answer. Report closure even for kinds with no editor.
+        if (IsClosed) throw new CorrectionSeatClosedException();
         if ((Decision)correction.Decision is not Distribute split
             || (split.Combat?.Source ?? split.Context.Source) is not { } source)
             throw new UnsupportedCorrectionException(correction.Decision);

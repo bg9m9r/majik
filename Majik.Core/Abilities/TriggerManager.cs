@@ -832,6 +832,8 @@ public class TriggerManager
 
         foreach (var group in groups)
         {
+            // A previous controller's choice may have allowed another seat to leave (CR 800.4d).
+            if (group.Controller.HasLost) continue;
             // In the order they triggered, unless their controller orders
             // them; with nobody to answer for the controller, by timestamp.
             agents.TryGetValue(group.Controller, out var agent);
@@ -947,6 +949,12 @@ public class TriggerManager
                             legalCounts: legalCounts,
                             thatPlayer: ta.TriggeringPlayer, announcedX: ta.Firing.CastX ?? 0, sourceObject: ta.SourceObject);
                     }
+                    // CR 104.3a, 800.4a, 800.4d. Closing a conceding seat releases its
+                    // prompt. Apply the departure before announcing any targets or
+                    // asking the next seat, including for groups already ordered above.
+                    if (group.Controller.Game is { HasPendingConcession: true } game)
+                        await game.TakeUpConcessionsAsync(ct).ConfigureAwait(false);
+                    if (group.Controller.HasLost) break;
                     ta.SetChosenTargets(collected);
 
                     // CR 603.3d — a triggered ability that needs a target and
