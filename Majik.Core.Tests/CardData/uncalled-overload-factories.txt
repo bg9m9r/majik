@@ -651,7 +651,6 @@ OverlordOfTheBoilerbilgesFactory
 OverlordOfTheFloodpitsFactory
 OverlordOfTheHauntwoodsFactory
 OverlordOfTheMistmoorsFactory
-PacifismFactory
 PainfulQuandaryFactory
 PaleRecluseFactory
 PashalikMonsFactory
@@ -697,7 +696,6 @@ RagavanNimblePilfererFactory
 RagingRavineFactory
 RakdosGuildgateFactory
 RampagingBalothsFactory
-RancorFactory
 RangerCaptainOfEosFactory
 RangerOfEosFactory
 RatchetBombFactory
@@ -1021,7 +1019,6 @@ UroTitanFactory
 UrzaLordHighArtificerFactory
 UrzasBaubleFactory
 UrzasSagaFactory
-UtopiaSprawlFactory
 ValakutStoneforgeFactory
 ValakutTheMoltenPinnacleFactory
 ValleyFloodcallerFactory

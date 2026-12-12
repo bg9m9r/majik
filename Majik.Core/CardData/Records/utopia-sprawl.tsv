@@ -1,6 +1,6 @@
 card	line	proved by	text
 Utopia Sprawl	hash	158d29abff72a22d	
-Utopia Sprawl	0	-	{G} Enchantment — Aura
-Utopia Sprawl	1	-	Enchant Forest
-Utopia Sprawl	2	-	As this Aura enters, choose a color.
-Utopia Sprawl	3	-	Whenever enchanted Forest is tapped for mana, its controller adds an additional one mana of the chosen color.
+Utopia Sprawl	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Enchantment — Aura
+Utopia Sprawl	1	AuraLifecycleInAGameTests.UtopiaSprawl_ChoosesBlueOnEntryAndAddsItForTheLandsController	Enchant Forest
+Utopia Sprawl	2	AuraLifecycleInAGameTests.UtopiaSprawl_ChoosesBlueOnEntryAndAddsItForTheLandsController	As this Aura enters, choose a color.
+Utopia Sprawl	3	AuraLifecycleInAGameTests.UtopiaSprawl_ChoosesBlueOnEntryAndAddsItForTheLandsController	Whenever enchanted Forest is tapped for mana, its controller adds an additional one mana of the chosen color.

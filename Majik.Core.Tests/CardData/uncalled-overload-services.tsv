@@ -737,9 +737,6 @@ Ragavan, Nimble Pilferer	TriggerManager	Factory:owner/name/args	BorosEnergy | Do
 Ragavan, Nimble Pilferer	ZoneService	Factory:owner/name/args	BorosEnergy | DomainZoo	-
 Rampaging Baloths	TriggerManager	Factory:owner/name/args	-	-
 Rampaging Baloths	ZoneService	Factory:owner/name/args	-	-
-Rancor	ContinuousEffectsService	Factory:owner/name/args	-	effect:DefinedStaticEffect
-Rancor	TriggerManager	Factory:owner/name/args	-	effect:DefinedStaticEffect
-Rancor	ZoneService	Factory:owner/name/args	-	effect:DefinedStaticEffect
 Ranger of Eos	TriggerManager	Factory:owner/name/args	-	-
 Ranger-Captain of Eos	TriggerManager	Factory:owner/name/args	BorosEnergy	-
 Rattlechains	ContinuousEffectsService	Factory:owner/name/args	-	handler:CardMovedEvent
@@ -1091,7 +1088,6 @@ Urza's Bauble	TriggerManager	Factory:effects	-	-
 Urza, Lord High Artificer	ContinuousEffectsService	Factory:owner/name/args	-	-
 Urza, Lord High Artificer	TriggerManager	Factory:owner/name/args	-	-
 Urza, Lord High Artificer	ZoneService	Factory:owner/name/args	-	-
-Utopia Sprawl	TriggerManager	Factory:owner/name/args	EldraziRamp	-
 Valley Floodcaller	TriggerManager	Factory:owner/name/args	-	handler:CardMovedEvent
 Valley Mightcaller	TriggerManager	Factory:owner/name/args	-	-
 Vaultborn Tyrant	TriggerManager	Factory:owner/name/args	-	-

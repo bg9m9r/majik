@@ -153,7 +153,7 @@ public class TriggerWiringAuditTests
                 "v1 defer: 'becomes tapped' trigger folded into ManaAbility.additionalCostPayer. " +
                 "No tapped-event on the EventBus (CR 605.3). See CityOfBrassFactory deferred section.",
 
-            // ── Mana-triggered auras (Overgrowth / Fertile Ground / Utopia Sprawl) ──
+            // ── Mana-triggered auras (Overgrowth / Fertile Ground) ──
             // "Whenever enchanted land is tapped for mana, its controller adds …"
             // These are triggered MANA abilities (CR 605.1b). They ARE wired as
             // ITriggeredAbility — but ONLY in the Create(Player, TriggerManager?)
@@ -171,9 +171,6 @@ public class TriggerWiringAuditTests
                 "the bare card shape from NamedCardFactory.Create is intentionally trigger-free. " +
                 "TriggerManager is plumbed by the game at a higher layer.",
             ["Fertile Ground"] =
-                "Mana trigger (CR 605.1b) wired in Create(Player, TriggerManager?) overload; " +
-                "same pattern as Overgrowth.",
-            ["Utopia Sprawl"] =
                 "Mana trigger (CR 605.1b) wired in Create(Player, TriggerManager?) overload; " +
                 "same pattern as Overgrowth.",
 

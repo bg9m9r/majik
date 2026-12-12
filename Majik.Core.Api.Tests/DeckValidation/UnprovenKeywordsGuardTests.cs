@@ -204,13 +204,13 @@ public class UnprovenKeywordsGuardTests(ITestOutputHelper output)
     /// <summary>
     /// Keywords the reviewer found listed as enforced although a real game
     /// does not act on them (#4020 review): each is listed as unproven.
-    /// Stormscale Scion's Storm makes no copy, Utopia Sprawl attaches to nothing, Batterskull
+    /// Stormscale Scion's Storm makes no copy, Fertile Ground is an unproved Aura, Batterskull
     /// makes no Germ, Ephemerate is never cast again from exile, and Amalia's
     /// ward does not trigger (#3967).
     /// </summary>
     [Theory]
     [InlineData("Stormscale Scion", "Storm")]
-    [InlineData("Utopia Sprawl", "Enchant")]
+    [InlineData("Fertile Ground", "Enchant")]
     [InlineData("Batterskull", "Living weapon")]
     [InlineData("Ephemerate", "Rebound")]
     [InlineData("Amalia Benavides Aguirre", "Ward")]

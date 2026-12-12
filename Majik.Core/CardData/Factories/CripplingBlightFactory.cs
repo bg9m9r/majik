@@ -134,9 +134,6 @@ public static class CripplingBlightFactory
 /// end-of-turn effect. When the aura LTBs or detaches, the restriction is
 /// unregistered immediately.
 ///
-/// Lifecycle mirrors <see cref="PacifismLifecycle"/> structurally, minus
-/// the CannotAttack restriction (Crippling Blight's oracle text is
-/// can't-block only).
 /// </summary>
 public sealed class CripplingBlightLifecycle
 {
@@ -200,7 +197,7 @@ public sealed class CripplingBlightLifecycle
         var bearer = _source.AttachedTo;
         // v1 scope: the per-permanent ContinuousEffectsService only
         // exists on Creature in the engine. Non-creature bearers silently
-        // no-op (same posture as PacifismLifecycle / BoundInGoldLifecycle).
+        // no-op.
         // Crippling Blight's enchant clause is "Enchant creature" so a
         // non-creature bearer is illegal at cast time, but the guard is defensive.
         var creatureBearer = bearer as Creature;

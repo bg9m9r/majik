@@ -57,7 +57,7 @@ public class BotDeckValidatorTests
         await sut.RunOnce(CancellationToken.None);
 
         logger.Entries.Should().Contain(e => e.Level == LogLevel.Warning
-            && e.Message.Contains("Utopia Sprawl (Utopia Sprawl is not implemented in full", StringComparison.Ordinal));
+            && e.Message.Contains("Pinnacle Monk (Pinnacle Monk is not implemented in full", StringComparison.Ordinal));
     }
 
     [Fact]
