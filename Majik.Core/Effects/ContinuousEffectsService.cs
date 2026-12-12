@@ -359,7 +359,7 @@ public sealed partial class ContinuousEffectsService
         {
             if (--service._simultaneousDepth != 0) return;
             if (service._startingTogether != null) service.StartGroup();
-            if (service._conditionalEffects != 0 || service._waitingTriggers != null) service.EndFailedDurations();
+            if (service._conditionalEffects != 0 || service._matchAfterDurations != null) service.EndFailedDurations();
         }
     }
 
@@ -367,15 +367,15 @@ public sealed partial class ContinuousEffectsService
     // Power conditions cannot be judged until the whole board is installed.
     internal bool RestoringSimulationEffects { private get; set; }
     private bool _endingConditionalEffects;
-    private TriggerManager? _waitingTriggers;
+    private Action? _matchAfterDurations;
 
     // CR 603.10. Only recognition waits. Replacements, registrations and the
     // event bus continue to run while the instruction writes its members.
     internal bool WaitForDurations(TriggerManager triggers)
     {
         if (RestoringSimulationEffects || (_simultaneousDepth == 0 && !_endingConditionalEffects)) return false;
-        if (_conditionalEffects == 0 && _waitingTriggers is null && !_endingConditionalEffects) return false;
-        _waitingTriggers = triggers;
+        if (_conditionalEffects == 0 && _matchAfterDurations is null && !_endingConditionalEffects) return false;
+        _matchAfterDurations ??= triggers.MatchAfterDurations;
         return true;
     }
 
@@ -388,7 +388,7 @@ public sealed partial class ContinuousEffectsService
     internal void EndFailedDurations()
     {
         if (_simultaneousDepth != 0 || _endingConditionalEffects || RestoringSimulationEffects) return;
-        if (_conditionalEffects == 0 && _waitingTriggers == null) return;
+        if (_conditionalEffects == 0 && _matchAfterDurations == null) return;
         _endingConditionalEffects = true;
         try
         {
@@ -408,10 +408,10 @@ public sealed partial class ContinuousEffectsService
             }
         }
         finally { _endingConditionalEffects = false; }
-        if (_waitingTriggers is { } waiting)
+        if (_matchAfterDurations is { } match)
         {
-            _waitingTriggers = null;
-            waiting.MatchAfterDurations();
+            _matchAfterDurations = null;
+            match();
         }
     }
 
