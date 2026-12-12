@@ -73,7 +73,7 @@ public abstract record ObjectFilter
     /// <summary>"Tapped".</summary>
     public static ObjectFilter Tapped { get; } = new IsTappedNow();
 
-    /// <summary>"Monstrous" (CR 701.31).</summary>
+    /// <summary>"Monstrous" (CR 701.37b).</summary>
     public static ObjectFilter Monstrous { get; } = new IsMonstrous();
 
     /// <summary>"Attacking" (CR 508.1k).</summary>

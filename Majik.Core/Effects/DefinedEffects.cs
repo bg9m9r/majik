@@ -366,8 +366,12 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
     internal override ContinuousEffect? CloneForSim(
         Permanent clonedSource, Func<IReadOnlyList<Player>>? clonedPlayers) =>
         // Copy data-only rules. Other bindings may close over the live game.
-        DefinedEffects.RuleOf(this) is null or RuleChange.Saddled or RuleChange.CantUntapDuringStep or RuleChange.BlockCapacity
-            ? ForCopy(clonedSource, _you) : null;
+        DefinedEffects.RuleOf(this) switch
+        {
+            null or RuleChange.Saddled or RuleChange.CantUntapDuringStep => ForCopy(clonedSource, _you),
+            RuleChange.BlockCapacity when IsLive() => ForCopy(clonedSource, _you),
+            _ => null,
+        };
 }
 
 /// <summary>CR 611.3 — the effect of a static ability of a permanent, as data.</summary>

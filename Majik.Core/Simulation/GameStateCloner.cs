@@ -124,12 +124,17 @@ public static class GameStateCloner
         // Pass 2c: re-link reference fields (Owner, Controller, AttachedTo,
         // _attachments) through the remap tables — so every reference on a
         // cloned object points at the CLONE, never the original.
+        List<(Card Target, Cards.BattlefieldRegistrations.Entry Entry)>? registrations = null;
         foreach (var (instanceId, clonedCard) in cardMap)
         {
             var src = originalById[instanceId];
             ((Card)clonedCard).RelinkReferences(src, cardMap, playerMap);
             // #4441 — its casting restrictions, rebound by Pass 2d.
             ((Card)clonedCard).CarryCastingRestrictionsFrom(src);
+            var entries = src.BattlefieldRegistrationsMade;
+            for (var i = 0; i < entries.Count; i++)
+                if (entries[i].RebindAfterEffects)
+                    (registrations ??= []).Add(((Card)clonedCard, entries[i]));
         }
 
         // Pass 2d (#4148): every copied card and player gets its own
@@ -308,6 +313,12 @@ public static class GameStateCloner
 
             freshCes.RestoringSimulationEffects = false;
         }
+
+        // CR 400.7, 611.3. Preserve dormant faces and future re-entry. For an active
+        // registration the rebinder now knows the cloned effect its undo must remove.
+        if (registrations is not null)
+            foreach (var (target, entry) in registrations)
+                target.InstallBattlefieldRegistration((Cards.BattlefieldRegistrations.Entry)rebinder.Rebind(entry)!);
 
         return new ClonedGame
         {

@@ -2,6 +2,7 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Combat;
 using Majik.Core.Counters;
 using Majik.Core.Definitions;
 using Majik.Core.Effects;
@@ -145,6 +146,14 @@ public sealed class BlockingCapacityTests : IDisposable
         var source = Put(_game.Alice, new CardDefinition("Fixture Front // Fixture Back", Layout.Transform, Seq.Of(front, back)));
         Effects.BlockingCapacity(source).Should().Be(2L);
 
+        var fork = GameStateCloner.Clone(_game.Players);
+        using (fork.Players[0].Game!.EnterScope())
+        {
+            var other = (Permanent)fork.CardMap[source.InstanceId];
+            Transforming.Transform(ResolutionContext.For(fork.Players[0], null, null, chosenTargets: null), other).Should().BeTrue();
+            fork.Effects!.BlockingCapacity(other).Should().Be(3L);
+        }
+        Effects.BlockingCapacity(source).Should().Be(2L);
         Transforming.Transform(ResolutionContext.For(_game.Alice, null, null, chosenTargets: null), source).Should().BeTrue();
         Effects.BlockingCapacity(source).Should().Be(3L);
         source.RemoveAbility(source.Abilities.Single()).Should().BeTrue();
@@ -183,6 +192,141 @@ public sealed class BlockingCapacityTests : IDisposable
 
         Effects.BlockingCapacity(alice).Should().Be(8L);
         Effects.BlockingCapacity(bob).Should().Be(1L);
+    }
+
+    [Fact]
+    public void FiniteAdditionsDoNotOverflowOrTurnIntoRestrictions()
+    {
+        var guard = Bear(_game.Bob);
+        Effects.Register(RuleEffects.AdditionalBlocksThisTurn(guard, -1));
+        Effects.BlockingCapacity(guard).Should().Be(1L);
+        Effects.Register(RuleEffects.AdditionalBlocksThisTurn(guard, int.MaxValue));
+        Effects.Register(RuleEffects.AdditionalBlocksThisTurn(guard, int.MaxValue));
+        Effects.BlockingCapacity(guard).Should().Be(1L + 2L * int.MaxValue);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OrdinaryQueriesAllocateNothing(bool unrelatedEffects)
+    {
+        var guard = Bear(_game.Bob);
+        var effects = Effects;
+        if (unrelatedEffects)
+        {
+            effects.Register(RuleEffects.Cant(CombatRestriction.CannotBlock, guard));
+            effects.Register(AbilityEffects.LoseAll(guard));
+        }
+        effects.BlockingCapacity(guard).Should().Be(1L);
+        long? sum = 0;
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 1000; ++i) sum += effects.BlockingCapacity(guard);
+        var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        sum.Should().Be(1000L);
+        bytes.Should().Be(0);
+    }
+
+    [Fact]
+    public void UnlimitedCapacityDoesNotLiftARestriction()
+    {
+        var guard = Bear(_game.Bob);
+        var effects = Effects;
+        effects.Register(RuleEffects.Cant(CombatRestriction.CannotBlock, guard));
+        effects.Register(RuleEffects.UnlimitedBlocksThisTurn(guard));
+        effects.Register(RuleEffects.AdditionalBlocksThisTurn(guard, 1));
+        effects.BlockingCapacity(guard).Should().BeNull();
+        effects.HasRestriction(guard, CombatRestriction.CannotBlock).Should().BeTrue();
+        BlockLegality.CanBlock(guard, Bear(_game.Alice), out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public void UnlimitedCapacityDoesNotCreateOrWaiveARequirement()
+    {
+        var guard = Bear(_game.Bob);
+        var creature = Bear(_game.Alice);
+        var request = new BlockRequest(_game.Bob, [creature], [guard], Effects);
+        Effects.Register(RuleEffects.UnlimitedBlocksThisTurn(guard));
+        request.RequirementsToObey.Should().Be(0);
+        creature.AddAbility(new KeywordAbility("MustBeBlockedByAllAble", creature, _game.Alice));
+        request.RequirementsToObey.Should().Be(1);
+        Effects.Register(RuleEffects.Cant(CombatRestriction.CannotBlock, guard));
+        request.RequirementsToObey.Should().Be(0);
+    }
+
+    [Fact]
+    public void CopyGetsOnlyThePrintedPermissionAndLosesItWhenTheCopyEnds()
+    {
+        var knight = Put(_game.Alice, CardDefinition.Creature("Fixture Knight", "{1}", 2, 2)
+            .WithAbility(RuleEffects.AdditionalBlocks(Selector.Source, 1)));
+        var copy = Put(_game.Bob, CardDefinition.Creature("Fixture Spider", "{1}", 1, 3)
+            .WithAbility(RuleEffects.AdditionalBlocks(Selector.Source, 7)));
+        Effects.BlockingCapacity(copy).Should().Be(8L);
+        Effects.Register(RuleEffects.UnlimitedBlocksThisTurn(knight));
+        CopyEffects.RegisterCopy(Effects, copy, knight, expiresAtEndOfTurn: true);
+        Effects.BlockingCapacity(knight).Should().BeNull();
+        Effects.BlockingCapacity(copy).Should().Be(2L, "CR 707.2");
+        _game.Leave(knight, ZoneType.Exile);
+
+        var fork = GameStateCloner.Clone(_game.Players);
+        using (fork.Players[0].Game!.EnterScope())
+        {
+            var other = (Permanent)fork.CardMap[copy.InstanceId];
+            fork.Effects!.BlockingCapacity(other).Should().Be(2L);
+            fork.Effects.ExpireEndOfTurn();
+            fork.Effects.BlockingCapacity(other).Should().Be(8L);
+        }
+        Effects.BlockingCapacity(copy).Should().Be(2L);
+        Effects.ExpireEndOfTurn();
+        Effects.BlockingCapacity(copy).Should().Be(8L);
+    }
+
+    [Fact]
+    public async Task ConcessionInCombatRemovesTheDepartingOwnersStaticGrantOnly()
+    {
+        var guard = Bear(_game.Bob);
+        var source = Put(_game.Carol, CardDefinition.Enchantment("Fixture Grant", "{1}")
+            .WithAbility(RuleEffects.AdditionalBlocks(YourCreatures, 1)));
+        Effects.Register(ControlEffects.Gain(source, _game.Bob));
+        Effects.Register(RuleEffects.AdditionalBlocksThisTurn(guard, 2));
+        LiveAttack.Declare(_game.Alice, _game.Bob, Bear(_game.Alice));
+        LiveAttack.Declare(_game.Alice, _game.Carol, Bear(_game.Alice));
+        Effects.BlockingCapacity(guard).Should().Be(4L);
+
+        var conceded = _game.Game.ConcedeWhenNextChecked(_game.Carol);
+        await _game.ResolveAsync();
+        conceded.IsCompletedSuccessfully.Should().BeTrue();
+        source.HasLeftTheGame.Should().BeTrue("CR 800.4a");
+        Effects.BlockingCapacity(guard).Should().Be(3L);
+    }
+
+    [Fact]
+    public async Task ReturnedSourceRegistersOnceAndAForkDoesNotReviveTheOldGrant()
+    {
+        var guard = Put(_game.Alice, CardDefinition.Creature("Fixture Guard", "{1}", 2, 2)
+            .WithAbility(RuleEffects.AdditionalBlocks(YourCreatures, 1)));
+        var other = Bear(_game.Alice);
+        Effects.Register(RuleEffects.AdditionalBlocksThisTurn(guard, 7));
+        Effects.BlockingCapacity(guard).Should().Be(9L);
+        _game.Leave(guard, ZoneType.Exile);
+        Effects.BlockingCapacity(other).Should().Be(1L);
+        await _game.Services.Zones.MoveCardAsync(guard, ZoneType.Exile, ZoneType.Battlefield,
+            ResolutionContext.For(_game.Alice, null, null, chosenTargets: null), _game.Alice);
+        Effects.BlockingCapacity(other).Should().Be(2L);
+        Effects.BlockingCapacity(guard).Should().Be(2L);
+        var fork = GameStateCloner.Clone(_game.Players);
+        var game = fork.Players[0].Game!;
+        using (game.EnterScope())
+        {
+            var source = (Permanent)fork.CardMap[guard.InstanceId];
+            var recipient = (Permanent)fork.CardMap[other.InstanceId];
+            fork.Effects!.BlockingCapacity(source).Should().Be(2L, "CR 400.7");
+            game.Services.Zones.MoveCard(source, ZoneType.Battlefield, ZoneType.Exile);
+            fork.Effects.BlockingCapacity(recipient).Should().Be(1L);
+            fork.Effects.Prune();
+            game.Services.Zones.MoveCard(source, ZoneType.Exile, ZoneType.Battlefield);
+            fork.Effects.BlockingCapacity(recipient).Should().Be(2L);
+        }
+        Effects.BlockingCapacity(other).Should().Be(2L);
     }
 
     private Creature Bear(Player player) => _game.Place(player, new Creature("Fixture Bear", "{1}", 2, 2));

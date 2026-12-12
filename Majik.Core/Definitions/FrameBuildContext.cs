@@ -127,7 +127,7 @@ public sealed class FrameBuildContext
     }
 
     private sealed class ReplacementAbility : IAbility;
-    private sealed class StaticAbility : IAbility;
+    internal sealed class StaticAbility : IAbility;
 
     internal void WhileOnBattlefield(
         FrameDef frame, Func<Permanent, IReadOnlyList<ContinuousEffect>> build, bool requireAbility = false)
@@ -148,15 +148,15 @@ public sealed class FrameBuildContext
                 using var removal = Build.Services.Effects.ChangeTogether();
                 foreach (var effect in effects) Build.Services.Effects.Unregister(effect);
             };
-        }, maxSpeed ? new MaxSpeedDef(frame) { SourceParagraph = SourceParagraph } : frame);
+        }, maxSpeed ? new MaxSpeedDef(frame) { SourceParagraph = SourceParagraph } : frame, rebindAfterEffects: requireAbility);
     }
 
     // CR 611.3a. Static effects and permissions follow the same face as abilities on the card.
-    internal void WhileOnBattlefield(Func<Action> register, FrameDef? frame = null)
+    internal void WhileOnBattlefield(Func<Action> register, FrameDef? frame = null, bool rebindAfterEffects = false)
     {
         RefuseInASection();
         if (_host is null) _card.InstallBattlefieldRegistration(new Cards.BattlefieldRegistrations.Entry(register, false, FaceOrdinal)
-        { PrintedFrame = frame });
+        { PrintedFrame = frame, RebindAfterEffects = rebindAfterEffects });
         else _host.WhileOnBattlefield(register);
     }
 }

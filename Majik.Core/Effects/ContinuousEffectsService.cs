@@ -1560,7 +1560,8 @@ public sealed partial class ContinuousEffectsService
         foreach (var effect in _effects)
         {
             if (effect.Layer != Layer.Rules
-                || effect is not IDefinedEffect { Def.Parts: [LayerPart.Rule { Change: RuleChange.BlockCapacity rule }, ..] } data
+                || DefinedEffects.RuleOf(effect) is not RuleChange.BlockCapacity rule
+                || effect is not IDefinedEffect data
                 || !effect.IsLive() || !effect.AppliesTo(blocker)) continue;
             if (rule.Additional is not { } additional) return null;
             // CR 107.1b — a negative quantity cannot reduce the number of additional blocks.
