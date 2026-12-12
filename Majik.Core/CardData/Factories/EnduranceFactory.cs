@@ -102,13 +102,7 @@ public static class EnduranceFactory
                 // player's graveyard goes on the bottom of their library in a
                 // random order (CR 401.4); the rest of the library is not
                 // shuffled. Snapshot the list before mutating the zone.
-                var graveyardCards = targetPlayer.Zones.Graveyard.GetCards().ToList();
-                Majik.Core.Random.GameRandomRegistry.Get(targetPlayer).Shuffle(graveyardCards);
-                foreach (var c in graveyardCards)
-                {
-                    targetPlayer.Zones.Graveyard.RemoveCard(c);
-                    targetPlayer.Zones.Library.AddCard(c); // AddCard appends to the bottom.
-                }
+                LibraryShuffle.PutGraveyardOnBottomInRandomOrder(targetPlayer);
             });
 
         shuffleTrigger = new TriggeredAbility(

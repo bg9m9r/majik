@@ -206,11 +206,7 @@ public static class KozilekButcherOfTruthFactory
                 // iterating its backing collection invalidates the
                 // enumerator (same guard as EnduranceFactory).
                 var graveyardCards = owner.Zones.Graveyard.GetCards().ToList();
-                foreach (var c in graveyardCards)
-                {
-                    owner.Zones.Graveyard.RemoveCard(c);
-                    owner.Zones.Library.AddCard(c);
-                }
+                Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(graveyardCards, Majik.Core.Zones.ZoneType.Library);
 
                 // Shared shuffle hook — Fisher-Yates with the registered
                 // GameRandom + a LibraryShuffledEvent publish (CR 701.20).

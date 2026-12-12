@@ -211,21 +211,8 @@ public static class WailOfWarFactory
                 if (p.Targets.Count <= ModeReturn) return;
                 var slot = p.Targets[ModeReturn];
 
-                foreach (var token in slot)
-                {
-                    var resolved = resolver(token);
-                    if (resolved is not ICard card) continue;
-
-                    // CR 608.2b — target must still be a creature card in the
-                    // caster's graveyard at resolution; otherwise skip (the
-                    // other chosen target, if legal, still resolves).
-                    if (!card.HasType(CardType.Creature)) continue;
-                    if (card.Zone != ZoneType.Graveyard) continue;
-                    if (!caster.Zones.Graveyard.GetCards().Contains(card)) continue;
-
-                    caster.Zones.Graveyard.RemoveCard(card);
-                    caster.Zones.Hand.AddCard(card);
-                    card.SetZone(ZoneType.Hand);
-                }
+                var legal = slot.Select(resolver).OfType<ICard>().Where(card => card.HasType(CardType.Creature)
+                    && caster.Zones.Graveyard.ContainsCard(card));
+                Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(legal, ZoneType.Hand);
             });
 }

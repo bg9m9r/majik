@@ -66,12 +66,9 @@ public sealed class ExileCardsFromGraveyardAdditionalCost : IAdditionalCost, ICh
 
         // CR 601.2h — exactly the cards the player chose; never a pick made
         // for them (ChosenCards.Resolve).
-        foreach (var pick in Majik.Core.Costs.ChosenCards.Resolve(this, caster).ToList())
-        {
-            caster.Zones.Graveyard.RemoveCard(pick);
-            caster.Zones.Exile.AddCard(pick); // Zone.AddCard sets the zone
-            _exiled.Add(pick);
-        }
+        var selected = Majik.Core.Costs.ChosenCards.Resolve(this, caster).ToArray();
+        Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(selected, ZoneType.Exile);
+        _exiled.AddRange(selected.Where(card => card.Zone == ZoneType.Exile));
 
         return true;
     }

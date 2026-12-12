@@ -110,12 +110,9 @@ public sealed class ExileGraveyardCardsAdditionalCost : IAdditionalCost, IChoose
     {
         if (!CanPay(caster)) return false;
         // CR 601.2h — exactly the cards the player chose (ChosenCards.Resolve).
-        foreach (var card in Majik.Core.Costs.ChosenCards.Resolve(this, caster).ToList())
-        {
-            caster.Zones.Graveyard.RemoveCard(card);
-            caster.Zones.Exile.AddCard(card); // the zone funnel sets the zone
-            _exiled.Add(card);
-        }
+        var selected = Majik.Core.Costs.ChosenCards.Resolve(this, caster).ToArray();
+        Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(selected, ZoneType.Exile);
+        _exiled.AddRange(selected.Where(card => card.Zone == ZoneType.Exile));
         return true;
     }
 }

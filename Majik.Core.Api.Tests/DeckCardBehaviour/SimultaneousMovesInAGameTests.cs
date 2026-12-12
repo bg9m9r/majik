@@ -25,6 +25,22 @@ public sealed class SimultaneousMovesInAGameTests
     private static readonly string[] FourIslands = ["Island", "Island", "Island", "Island"];
     private static readonly string[] FourPlains = ["Plains", "Plains", "Plains", "Plains"];
 
+    [Fact]
+    public async Task RestInPeaceExilesEveryPlayersGraveyardInOneEvent()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Rest in Peace"], Battlefield: ["Plains", "Plains"], Graveyard: ["Lightning Bolt"]),
+            new Seat(Graveyard: ["Young Wolf", "Fatal Push"]),
+            new Seat(Graveyard: ["Island"]));
+        var moves = Moves(t);
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Rest in Peace"))));
+
+        t.Problems.Should().BeEmpty();
+        var exiled = moves.Where(m => m.FromZone == ZoneType.Graveyard && m.ToZone == ZoneType.Exile).ToList();
+        exiled.Select(m => m.Card.Name).Should().BeEquivalentTo(["Lightning Bolt", "Young Wolf", "Fatal Push", "Island"]);
+        exiled.Select(m => m.Simultaneous).Distinct().Should().ContainSingle().Which.Should().NotBeNull();
+    }
+
     private static bool HasPriority(PromptDto p) => p.ExpectedKinds.Contains(nameof(PassPriorityCommand));
 
     /// <summary>Each firing of <paramref name="source"/>'s triggers: its

@@ -15,6 +15,69 @@ internal sealed class EntryBatch(EntryAnswers given)
 
     private EntryAnswers Given => given;
 
+    // CR 614.5, 616.1. A completed one-shot step has changed this event, even if an
+    // unrelated entry later loses its chooser. Resume from that step on a retry.
+    internal sealed record ReplacementResult(object? Event, IReadOnlyList<object> Applied, Action<EntryBatch>? Replay,
+        Action? RestoreCopy, bool Prohibited);
+
+    // A checkpoint includes the earlier steps of the same replacement chain. Their
+    // contributions and deferred payments must survive along with the modified intent.
+    internal void RejoinMoves() => Given.RejoinMoves?.Invoke();
+
+    internal sealed class ReplacementChain(EntryBatch batch, object intent, ReplacementResult? earlier) : IDisposable
+    {
+        private readonly ReplacementChain? _parent = batch.Recording;
+        private Action<EntryBatch>? _replay = earlier?.Replay;
+        private Action? _retain;
+
+        public void Record(Action<EntryBatch> replay)
+        {
+            _replay += replay;
+            _parent?.Record(replay);
+        }
+
+        // A completed replacement added this move to the event. It stands even if
+        // the original card belongs to a player who leaves before the retry.
+        public void RecordMove(Action rejoin, Action? retain = null)
+        {
+            bool saved = false;
+            void Keep()
+            {
+                if (saved) return;
+                saved = true;
+                retain?.Invoke();
+                batch.Given.RejoinMoves += rejoin;
+            }
+            for (var chain = this; chain is not null; chain = chain._parent)
+                chain._retain += Keep;
+        }
+
+        public void Save(object? result, IReadOnlyList<object> history, object tag, bool prohibited)
+        {
+            _retain?.Invoke();
+            _retain = null;
+            batch.Given.Replacements ??= [];
+            var restore = result is Effects.ZoneMoveIntent { ToZone: ZoneType.Battlefield, Card: Permanent entrant }
+                ? Effects.CopyGifts.RestoreEntryOnRetry(entrant) : null;
+            batch.Given.Replacements[intent] = new(result, [.. history, tag], _replay, restore, prohibited);
+        }
+
+        public void Dispose() => batch.Recording = _parent;
+    }
+
+    internal ReplacementChain? Recording { get; private set; }
+
+    internal ReplacementResult? Resume(object intent)
+    {
+        var saved = Given.Replacements?.GetValueOrDefault(intent);
+        saved?.RestoreCopy?.Invoke();
+        saved?.Replay?.Invoke(this);
+        return saved;
+    }
+
+    internal ReplacementChain StartChain(object intent, ReplacementResult? earlier) =>
+        Recording = new ReplacementChain(this, intent, earlier);
+
     public static IDecisions ForDecision(EntryBatch? batch, IDecisions decisions, ICard entrant) =>
         new DuringPreparation(batch, decisions, entrant);
 
@@ -24,10 +87,15 @@ internal sealed class EntryBatch(EntryAnswers given)
     public void ReserveLife(Player player, int amount)
     {
         _reservedLife[player] = _reservedLife.GetValueOrDefault(player) + amount;
-        Defer(player, () => Primitives.Fx.PayLife(player, amount));
+        _payments.Add((player, () => Primitives.Fx.PayLife(player, amount)));
+        Recording?.Record(batch => batch.ReserveLife(player, amount));
     }
 
-    public void Defer(Player player, Action commit) => _payments.Add((player, commit));
+    public void Defer(Player player, Action commit)
+    {
+        _payments.Add((player, commit));
+        Recording?.Record(batch => batch.Defer(player, commit));
+    }
 
     public async ValueTask ApplyPaymentsAsync(CancellationToken ct)
     {
@@ -71,7 +139,11 @@ internal sealed class EntryBatch(EntryAnswers given)
                 batch?.Given.Note(decision, entrant, response);
             }
             if (batch is not null && PublicAnswer(decision, response) is { } label)
-                batch._publicAnswers.Add((chooser, $"{chooser.Name} {label}"));
+            {
+                var answer = (chooser, $"{chooser.Name} {label}");
+                batch._publicAnswers.Add(answer);
+                batch.Recording?.Record(retry => retry._publicAnswers.Add(answer));
+            }
             return response;
         }
 
@@ -153,6 +225,9 @@ internal sealed class EntryAnswers
 {
     private sealed record Given(Player Chooser, ICard Entrant, Type Kind, DecisionReason Reason, string? Source,
         object? Answer, IReadOnlyList<string>? Options);
+
+    internal Action? RejoinMoves { get; set; }
+    internal Dictionary<object, EntryBatch.ReplacementResult>? Replacements { get; set; }
 
     private List<Given> _earlier = [];
     private List<Given> _given = [];

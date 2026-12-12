@@ -242,6 +242,13 @@ public partial class ZoneService
             ReleaseReplacedEntry(original, null);
             return null;
         }
+        catch (EntryBoardChanged) when (original.ToZone == ZoneType.Battlefield && card is Permanent entrant)
+        {
+            // The same token may enter on the next preparation. Its creation text
+            // survives while mutable as-enters choices are made again (CR 111.3).
+            CopyGifts.AbandonEntry(entrant, keepTokenBuild: true);
+            throw;
+        }
         catch
         {
             ReleaseReplacedEntry(original, null);
@@ -672,6 +679,12 @@ public partial class ZoneService
         AuraEntry? auraEntry = null, Action<Permanent>? onEntered = null)
     {
         if (NewObjectEntry(obj, controller, from, entersTapped, plusOneCounters, auraEntry) is not { } intent) return;
+        if (_simultaneous is { Batch: not null } preparing)
+        {
+            preparing.Include([new(intent, ((Zone)controller.Zones.Battlefield, null), onEntered)],
+                preparing.Context!, null);
+            return;
+        }
         if (_replacements != null)
         {
             var replaced = _replacements.Apply(intent);
@@ -1030,11 +1043,12 @@ public partial class ZoneService
             else ((finalToZone == ZoneType.Battlefield ? finalController ?? card.Owner : card.Owner)
                     ?.Zones.GetZone(finalToZone) as Zone)?.Place(card, index: null);
         }
-        else if (card.Owner != null)
+        else if ((card.Owner ?? ((card as Card)?.HeldBy as Zone)?.Player) is { } owner)
         {
+            // Cards placed in detached player zones can lack an assigned owner.
             // CR 110.2 — it enters the battlefield on its controller's side.
-            var side = finalToZone == ZoneType.Battlefield ? card.Controller ?? card.Owner : card.Owner;
-            card.Owner.Zones.MoveCard(card, fromZone, finalToZone, side.Zones);
+            var side = finalToZone == ZoneType.Battlefield ? card.Controller ?? owner : owner;
+            owner.Zones.MoveCard(card, fromZone, finalToZone, side.Zones);
         }
     }
 

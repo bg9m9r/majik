@@ -11,6 +11,7 @@ public static class Registry
         new PermanentSource(),
         new LibraryAction(),
         new SelectBuiltBackFace(),
+        new BulkZoneMoves(),
         new AwaitedDeparture(),
         new ZoneTriggerConditions(),
     ];

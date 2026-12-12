@@ -204,12 +204,7 @@ public static class ToothAndNailFactory
                 picks.Add(pick);
             }
 
-            foreach (var pick in picks)
-            {
-                caster.Zones.Library.RemoveCard(pick);
-                caster.Zones.Hand.AddCard(pick);
-                pick.SetZone(ZoneType.Hand);
-            }
+            Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(picks, Majik.Core.Zones.ZoneType.Hand);
 
             // CR 701.20a — shuffle once after the search effect resolves,
             // even when zero / one card was found.

@@ -141,12 +141,7 @@ public static class NihilSpellbombFactory
                 }
 
                 var graveyardCards = targetPlayer.Zones.Graveyard.GetCards().ToList();
-                foreach (var card in graveyardCards)
-                {
-                    targetPlayer.Zones.Graveyard.RemoveCard(card);
-                    targetPlayer.Zones.Exile.AddCard(card);
-                    card.SetZone(ZoneType.Exile);
-                }
+                Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(graveyardCards, Majik.Core.Zones.ZoneType.Exile);
             });
 
         exileAbility = new ActivatedAbility(

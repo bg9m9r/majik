@@ -272,12 +272,7 @@ public static partial class SagaBinder
     private static void DiscardFrontAndDraw(Player player, int count)
     {
         var hand = player.Zones.Hand.GetCards().Take(count).ToList();
-        foreach (var card in hand)
-        {
-            player.Zones.Hand.RemoveCard(card);
-            player.Zones.Graveyard.AddCard(card);
-            card.SetZone(ZoneType.Graveyard);
-        }
+        Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(hand, Majik.Core.Zones.ZoneType.Graveyard);
         DrawCards(player, hand.Count);
     }
 

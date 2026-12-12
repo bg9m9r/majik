@@ -156,12 +156,7 @@ public static class LilianaTheLastHopeFactory
                 .Where(c => c.HasType(CardType.Creature))
                 .Take(Minus2ReturnLimit)
                 .ToList();
-            foreach (var p in picks)
-            {
-                controller.Zones.Graveyard.RemoveCard(p);
-                controller.Zones.Hand.AddCard(p);
-                p.SetZone(ZoneType.Hand);
-            }
+            Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(picks, Majik.Core.Zones.ZoneType.Hand);
         }));
 
         // -- -7 ultimate: emblem with "At the beginning of your end step,

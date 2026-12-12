@@ -110,10 +110,24 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
         service.RegisteredEffects.OfType<DefinedEffect>()
             .Where(e => e.Layer == Layer.Copy && ReferenceEquals(e.Anchor, permanent));
 
-    internal static void AbandonEntry(Permanent permanent)
+    // An earlier enter-as-copy replacement may already have taken effect before a
+    // one-shot replacement. The copy is the snapshot chosen then (CR 707.2).
+    internal static Action? RestoreEntryOnRetry(Permanent entrant)
+    {
+        if (entrant.ActiveEffects is not { HasRegisteredCopyEffect: true } service) return null;
+        var copies = On(service, entrant).Where(effect => effect.Copy?.AwaitsEntry == true).ToArray();
+        if (copies.Length == 0) return null;
+        return () =>
+        {
+            foreach (var effect in copies)
+                if (!service.RegisteredEffects.Contains(effect)) service.Register(effect);
+        };
+    }
+
+    internal static void AbandonEntry(Permanent permanent, bool keepTokenBuild = false)
     {
         if (permanent.ActiveEffects is not { } service) return;
-        foreach (var effect in On(service, permanent).Where(e => e.Copy?.AwaitsEntry == true).ToArray())
+        foreach (var effect in On(service, permanent).Where(e => e.Copy is { AwaitsEntry: true } copy && !(keepTokenBuild && copy._ownsTokenBuild)).ToArray())
             service.Unregister(effect);
     }
 

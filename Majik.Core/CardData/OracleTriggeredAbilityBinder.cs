@@ -1100,23 +1100,15 @@ public static class OracleTriggeredAbilityBinder
 
         // "target player puts all the cards from their graveyard on the bottom
         // of their library in a random order" — Endurance (MH2).
-        // CR 701.19c: random order = shuffle. The player is the chosen target
-        // (PlayerTargets); none chosen ("up to one") means nothing happens.
+        // CR 401.4: randomize only the cards being put on the bottom.
+        // With no chosen player ("up to one"), nothing moves.
         if (EtbGraveyardToLibraryBottom.IsMatch(effectText))
         {
             yield return new Effect("graveyard to library bottom", ctx =>
             {
                 if (ChosenObject(ctx) is not Player target) return ValueTask.CompletedTask;
 
-                var gyCards = target.Zones.Graveyard.GetCards().ToList();
-                foreach (var c in gyCards)
-                {
-                    target.Zones.Graveyard.RemoveCard(c);
-                    // AddCard sets zone to Library automatically (Zone.AddCard).
-                    target.Zones.Library.AddCard(c);
-                }
-                // TODO: shuffle for true random order once ZoneService exposes
-                // a Shuffle method (CR 701.19c).
+                LibraryShuffle.PutGraveyardOnBottomInRandomOrder(target);
                 return ValueTask.CompletedTask;
             });
         }
@@ -1130,12 +1122,7 @@ public static class OracleTriggeredAbilityBinder
                 if (ChosenObject(ctx) is not Player target) return ValueTask.CompletedTask;
 
                 var gyCards = target.Zones.Graveyard.GetCards().ToList();
-                foreach (var c in gyCards)
-                {
-                    target.Zones.Graveyard.RemoveCard(c);
-                    target.Zones.Exile.AddCard(c);
-                    c.SetZone(ZoneType.Exile);
-                }
+                Majik.Core.Services.ZoneService.MoveNonbattlefieldCards(gyCards, Majik.Core.Zones.ZoneType.Exile);
                 return ValueTask.CompletedTask;
             });
         }

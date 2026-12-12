@@ -5,6 +5,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
+using Majik.Core.Random;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
@@ -287,6 +288,14 @@ public partial class FactorySpellsInAGameTests
         var bob = new Seat { Graveyard = ["Grizzly Bears", "Shock", "Opt"] };
         var t = Build(alice, bob);
         List<ICard>? before = null;
+        var expectedBottom = t.Bob.Zones.Graveyard.GetCards().ToList();
+        const int seed = 1;
+        new GameRandom(seed).Shuffle(expectedBottom);
+        t.Facade.EventBus.Subscribe<CardMovedEvent>(move =>
+        {
+            if (move.Card.Name == "Endurance" && move.ToZone == ZoneType.Battlefield)
+                GameRandomRegistry.Set(t.Bob, new GameRandom(seed));
+        });
 
         await Play(t, alice, bob, 1, 0, new Step(true, "Endurance", () =>
         {
@@ -297,8 +306,7 @@ public partial class FactorySpellsInAGameTests
         t.Bob.Zones.Graveyard.Count.Should().Be(0, "all of Bob's graveyard");
         var library = t.Bob.Zones.Library.GetCards().ToList();
         library.Take(before!.Count).Should().Equal(before, "the library above them is not shuffled");
-        library.Skip(before.Count).Select(c => c.Name).Should().BeEquivalentTo(["Grizzly Bears", "Shock", "Opt"],
-            "on the bottom, in a random order");
+        library.Skip(before.Count).Should().Equal(expectedBottom, "only the arriving cards use the seeded shuffle");
         t.Find(t.Alice, "Lightning Bolt", ZoneType.Graveyard).Should().NotBeNull("only the target player's graveyard");
     }
 
