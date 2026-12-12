@@ -353,23 +353,35 @@ public sealed partial class Game
     // Reserve these points even before the corresponding procedure owns
     // retries. Moving an existing drain into an unprepared procedure would
     // let it use an offer made against the old board.
-    internal DeparturePoint Checkpoint(DepartureBoundary boundary, int attempt = 0,
-        DeparturePhase phase = DeparturePhase.Drain)
+    // Caller holds InputGate. Count both points of an attempt under one
+    // lock and check the queue in the same critical section as its ordinal.
+    private DeparturePoint AdvanceCheckpoint(DepartureBoundary boundary, int attempt = 0,
+        DeparturePhase phase = DeparturePhase.Drain) =>
+        LastDeparturePoint = new(LastDeparturePoint.Ordinal + 1, boundary, attempt, phase);
+
+    internal DeparturePoint Checkpoint(DepartureBoundary boundary)
     {
-        lock (InputGate)
-            return LastDeparturePoint = new(LastDeparturePoint.Ordinal + 1, boundary, attempt, phase);
+        lock (InputGate) return AdvanceCheckpoint(boundary);
     }
 
     internal void BeginDecisionAttempt(int attempt, DeparturePhase phase)
     {
-        Checkpoint(DepartureBoundary.Decision, attempt, DeparturePhase.BeforeOffer);
-        Checkpoint(DepartureBoundary.Decision, attempt, phase);
+        lock (InputGate)
+        {
+            AdvanceCheckpoint(DepartureBoundary.Decision, attempt, DeparturePhase.BeforeOffer);
+            AdvanceCheckpoint(DepartureBoundary.Decision, attempt, phase);
+        }
     }
 
     internal ValueTask<bool> TakeUpConcessionsAsync(DepartureBoundary boundary, CancellationToken ct = default)
     {
-        var point = Checkpoint(boundary);
-        return HasPendingConcession ? DrainDeparturesAsync(point, ct) : new(false);
+        DeparturePoint point;
+        lock (InputGate)
+        {
+            point = AdvanceCheckpoint(boundary);
+            if (_concessions.Count == 0) return new(false);
+        }
+        return DrainDeparturesAsync(point, ct);
     }
 
     // CR 104.1, 104.2a, 800.4a. Once a winner exists, settle the remaining

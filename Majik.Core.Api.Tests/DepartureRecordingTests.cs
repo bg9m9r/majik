@@ -86,6 +86,27 @@ public sealed class DepartureRecordingTests
         }
     }
 
+    [Theory]
+    [InlineData("""{"Command":{"$departure":null}}""")]
+    [InlineData("""{"Command":{"$departure":{},"$type":"pass"}}""")]
+    public void ADepartureMustBeAnObjectAndTheOnlyTag(string json) =>
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<LoggedCommand>(json));
+
+    [Fact]
+    public async Task AHostMarkerCannotAnswerAnOpenPrompt()
+    {
+        using var table = GameFacade.Create(FacadeSeats.Table(2));
+        await table.StartAsync().WaitAsync(HangGuard.Bound);
+        var marker = new LoggedDeparture(new DepartureInput(0, LeaveReason.Conceded,
+            new DeparturePoint(1, DepartureBoundary.Decision), 0)) { PlayerId = table.Seats[0].Id };
+        await Assert.ThrowsAsync<InvalidOperationException>(() => table.SubmitAsync(marker).WaitAsync(HangGuard.Bound));
+        Assert.True(table.AliceAgent().HasPending);
+        Assert.Empty(table.Log.Actions);
+        foreach (var seat in table.Seats)
+            await table.SubmitAsync(new PassPriorityCommand { PlayerId = seat.Id }).WaitAsync(HangGuard.Bound);
+        Assert.True(table.IsRoundComplete);
+    }
+
     [Fact]
     public async Task AcceptFirst_RecoveryPublishesTheWholePrefixOnlyAtTheNextPrompt()
     {
