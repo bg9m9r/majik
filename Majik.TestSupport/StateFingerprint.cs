@@ -40,8 +40,11 @@ public static class StateFingerprint
         if (stack is not null)
         {
             var entries = stack.GetAll();
-            var descriptions = includeStackIdentity
-                ? entries.Zip(stack.GetEntryIds(), (entry, id) => $"{entry.GetType().Name}#{id:N} ({entry.Controller.Name})")
+            var ids = includeStackIdentity ? stack.GetEntryIds() : null;
+            if (ids is not null && ids.Count != entries.Count)
+                throw new InvalidOperationException("Stack objects and entry IDs must correspond one-to-one.");
+            var descriptions = ids is not null
+                ? entries.Select((entry, i) => $"{entry.GetType().Name}#{ids[i]:N} ({entry.Controller.Name})")
                 : entries.Select(entry => entry.GetType().Name);
             text.Append("stack: ").AppendLine(string.Join(", ", descriptions));
         }

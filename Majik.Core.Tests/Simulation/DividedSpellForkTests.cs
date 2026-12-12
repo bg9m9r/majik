@@ -14,6 +14,7 @@ namespace Majik.Core.Tests.Simulation;
 public class DividedSpellForkTests
 {
     [Fact]
+    [StackWitness(typeof(Spell))]
     public async Task ArcLightning_KeepsAnnouncedShares_ButForkPriorityOmitsTheSpell()
     {
         using var live = new TestGame(carol: new());

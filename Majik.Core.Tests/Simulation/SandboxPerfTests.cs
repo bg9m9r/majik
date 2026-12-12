@@ -59,21 +59,22 @@ public sealed class SandboxPerfTests
             SandboxGame Fork() => SandboxGame.From(game.Players, new GameRandom(seed), _ => new DeterministicBotAgent(),
                 game.Services.Stack, game.Services.TurnState, game.Services.Cards);
 
-            for (int i = 0; i < 20; i++) _ = Fork();
-            var sample = Fork();
-            string boundary = Digest(sample, sample.State.Stack);
             for (int depth = 1; depth <= 2; depth++)
             {
+                SandboxGame Construct()
+                {
+                    var copy = Fork();
+                    return depth == 1 ? copy : SandboxGame.From(copy.Game.Players, new GameRandom(seed),
+                        _ => new DeterministicBotAgent(), copy.State.Stack, copy.Game.Services.TurnState, copy.Game.Services.Cards);
+                }
+
+                for (int i = 0; i < 20; i++) _ = Construct();
+                var sample = Construct();
+                var boundary = Digest(sample, sample.State.Stack);
                 const int forks = 150;
                 var allocations = GC.GetTotalAllocatedBytes(precise: true);
                 var cpu = process.TotalProcessorTime;
-                for (int i = 0; i < forks; i++)
-                {
-                    var copy = Fork();
-                    if (depth == 2)
-                        _ = SandboxGame.From(copy.Game.Players, new GameRandom(seed), _ => new DeterministicBotAgent(),
-                            copy.State.Stack, copy.Game.Services.TurnState, copy.Game.Services.Cards);
-                }
+                for (int i = 0; i < forks; i++) _ = Construct();
                 Report("construction", depth, forks * depth, allocations, cpu, boundary);
             }
 

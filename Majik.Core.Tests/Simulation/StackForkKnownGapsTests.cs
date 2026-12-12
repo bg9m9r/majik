@@ -1,10 +1,10 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
+using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Combat;
 using Majik.Core.Definitions;
-using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Layers;
@@ -73,6 +73,7 @@ public sealed class StackForkKnownGapsTests
     }
 
     [Fact]
+    [StackWitness(typeof(DelayedTriggeredAbility))]
     public async Task OtherworldlyJourney_LosesItsWaitingReturn_KnownGap5533()
     {
         using var live = new TestGame();
@@ -101,6 +102,7 @@ public sealed class StackForkKnownGapsTests
     }
 
     [Fact]
+    [StackWitness(typeof(StackEntry), typeof(RepeatingDelayedTriggeredAbility))]
     public async Task BeckMakesTwoTargetableOccurrences_KnownGap5533()
     {
         using var live = new TestGame(alice: new(Deck: ["Mountain", "Forest"]), carol: new());
@@ -126,6 +128,7 @@ public sealed class StackForkKnownGapsTests
     }
 
     [Fact]
+    [StackWitness(typeof(TriggeredAbility))]
     public async Task StackedMaxSpeedFiringSurvivesGrantLossOnlyInLiveGame_KnownGap5533()
     {
         using var live = new TestGame();
@@ -133,12 +136,22 @@ public sealed class StackForkKnownGapsTests
         var context = new FrameBuildContext(source, new CardBuildContext(live.Alice, null, live.Services), 0);
         new MaxSpeedDef(new ControllerStepDef(StepStateType.Upkeep, new EffectDef.ModifyPt(new Affected.ThisObject(),
             new QuantityDef.Fixed(2), new QuantityDef.Fixed(0), DurationDef.UntilEndOfTurn))).Materialize(context);
+        async Task CastShock()
+        {
+            var shock = live.Place(live.Alice, "Shock", ZoneType.Hand);
+            live.AddMana(live.Alice, "R");
+            (await live.CastAsync(live.Alice, shock, live.Bob)).Should().BeTrue();
+        }
+
+        await CastShock();
         SpeedRules.Change(live.Alice, 4);
         live.Services.Triggers.EvaluateTriggers(new StepStartedEvent(StepStateType.Upkeep, live.Alice));
         live.Services.Triggers.PutPendingTriggersOnStack(live.Alice);
+        await CastShock();
         SpeedRules.Change(live.Alice, -1);
         source.Abilities.OfType<TriggeredAbility>().Should().BeEmpty();
-        live.Services.Stack.Top.Should().BeOfType<TriggeredAbility>().Which.SourceObject.Should().Be(source.Ref);
+        live.Services.Stack.Count.Should().Be(3);
+        live.Services.Stack.GetAll()[1].Should().BeOfType<TriggeredAbility>().Which.SourceObject.Should().Be(source.Ref);
 
         await ObserveForksAsync(live, game =>
         {
@@ -146,6 +159,7 @@ public sealed class StackForkKnownGapsTests
             Pump(game, source).Power.Should().Be(1);
         });
         await live.ResolveAsync();
+        live.Bob.LifeTotal.Should().Be(16);
         Pump(live.Game, source).Power.Should().Be(3); // CR 113.7a, 603.3
     }
 
@@ -154,19 +168,30 @@ public sealed class StackForkKnownGapsTests
     [InlineData("Screaming Nemesis", "Shock", 18)]
     [InlineData("Boros Reckoner", "Lightning Bolt", 17)]
     [InlineData("Screaming Nemesis", "Lightning Bolt", 17)]
+    [StackWitness(typeof(BorosReckonerTrigger), typeof(ScreamingNemesisFactory.ScreamingNemesisTrigger))]
     public async Task DamageTakenTrigger_DealsDamageToItsChosenTarget(string creature, string spell, int life)
     {
         using var live = new TestGame(carol: new());
         var source = live.Place(live.Bob, creature);
         var damage = live.Place(live.Alice, spell, ZoneType.Hand);
-        var entries = new List<IStackObject>();
-        live.Services.EventBus.Subscribe<StackObjectAddedEvent>(e => entries.Add(e.StackObject));
+        live.SetTurn(live.Alice);
+        var agent = live.Script(live.Alice);
+        agent.QueuePriorityAt(StepStateType.PreCombatMain, _ => PriorityAction.Pass);
+        bool observed = false;
+        agent.QueuePriorityAt(StepStateType.PreCombatMain, _ =>
+        {
+            var expected = creature == "Boros Reckoner" ? typeof(BorosReckonerTrigger)
+                : typeof(ScreamingNemesisFactory.ScreamingNemesisTrigger);
+            live.Services.Stack.Top.Should().BeOfType(expected);
+            Fork(live.Game).Game.Services.Stack.Count.Should().Be(0, "#5533 drops the damage firing");
+            observed = true;
+            return PriorityAction.Pass;
+        });
         live.AddMana(live.Alice, "R");
         live.Script(live.Bob).QueueTargets([live.Carol]);
         (await live.CastAsync(live.Alice, damage, source)).Should().BeTrue();
         await live.ResolveAsync();
-        entries.OfType<TriggeredAbility>().Should().ContainSingle().Which.GetType().Name
-            .Should().Be(creature.Replace(" ", "") + "Trigger");
+        observed.Should().BeTrue();
         (live.Script(live.Bob).TargetRequestsSeen.Count, live.Carol.LifeTotal)
             .Should().Be((1, life), "CR 603.3d, 608.2h");
     }

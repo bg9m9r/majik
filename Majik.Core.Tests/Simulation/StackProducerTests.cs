@@ -1,3 +1,4 @@
+using System.Reflection;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -6,7 +7,6 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Mana;
 using Majik.Core.Players.Agents;
-using Spell = Majik.Core.Spells.Spell;
 using Majik.Core.Stack;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -15,6 +15,12 @@ using Xunit;
 
 namespace Majik.Core.Tests.Simulation;
 
+[AttributeUsage(AttributeTargets.Method)]
+internal sealed class StackWitnessAttribute(params Type[] types) : Attribute
+{
+    public Type[] Types { get; } = types;
+}
+
 [Trait("Category", "Guard")]
 public sealed class StackProducerTests
 {
@@ -22,6 +28,8 @@ public sealed class StackProducerTests
     {
         { typeof(ActivatedAbility), "Kessig Wolf Run", "2RG" },
         { typeof(EquipActivatedAbility), "Bonesplitter", "1" },
+        // Current producer until #3914 replaces it with a special action.
+        { typeof(FaceDownActivatedAbility), "Grizzly Bears", "1G" },
         { typeof(BurrentonForgeTenderAbility), "Burrenton Forge-Tender", "" },
         { typeof(CarrionFeederAbility), "Carrion Feeder", "" },
         { typeof(ClawsOfGixAbility), "Claws of Gix", "1" },
@@ -38,31 +46,33 @@ public sealed class StackProducerTests
     [Fact]
     public void EveryConcreteStackObjectHasAnExactFixture()
     {
-        Type[] otherTypes =
-        [
-            // Executable witnesses in DividedSpellForkTests and StackForkKnownGapsTests.
-            typeof(Spell), typeof(StackActivation), typeof(TriggeredAbility), typeof(DelayedTriggeredAbility),
-            typeof(RepeatingDelayedTriggeredAbility), typeof(BorosReckonerTrigger),
-            typeof(ScreamingNemesisFactory.ScreamingNemesisTrigger),
-            // Checked roles in this class: target handle, payment probe, immediate mana.
-            typeof(StackEntry), typeof(ProspectiveSpell), typeof(TappedForManaAbility), typeof(ManaAddedAbility),
-            // Special action covered by TurningFaceUpDoesNotUseTheStack once #3914 is fixed.
-            typeof(FaceDownActivatedAbility),
-        ];
+        var witnesses = new[] { typeof(StackProducerTests), typeof(DividedSpellForkTests), typeof(StackForkKnownGapsTests) }
+            .SelectMany(t => t.GetMethods())
+            .Where(m => m.GetCustomAttribute<FactAttribute>() is { Skip: null })
+            .SelectMany(m => m.GetCustomAttribute<StackWitnessAttribute>()?.Types ?? []);
+        var covered = witnesses.Concat(PrintedActivations.Select(row => (Type)row[0]));
         typeof(IStackObject).Assembly.GetTypes()
             .Where(t => !t.IsAbstract && typeof(IStackObject).IsAssignableFrom(t))
-            .Should().BeEquivalentTo(otherTypes.Concat(PrintedActivations.Select(row => (Type)row[0])));
+            .Should().BeEquivalentTo(covered);
     }
 
     [Theory]
+    [StackWitness(typeof(StackActivation))]
     [MemberData(nameof(PrintedActivations))]
     public async Task PrintedActivationMakesAnOccurrence(Type type, string name, string mana)
     {
-        using var game = new TestGame();
+        using var game = new TestGame(alice: new(Deck: ["Grizzly Bears"]));
         var alice = game.Alice;
         var bear = (Permanent)game.Place(alice, "Grizzly Bears");
         var opposingBear = game.Place(game.Bob, "Grizzly Bears");
-        var source = (Permanent)game.Place(alice, name);
+        Permanent source;
+        if (type == typeof(FaceDownActivatedAbility))
+        {
+            await game.EnterAsync(alice, "Cryptic Coat");
+            await game.ResolveAsync();
+            source = alice.Zones.Battlefield.GetCards().OfType<ManifestedCreature>().Single();
+        }
+        else source = (Permanent)game.Place(alice, name);
         source.ClearSummoningSickness();
         var ability = source.Abilities.OfType<IActivatedAbility>().Single(a => a.GetType() == type);
         if (mana.Length > 0) game.AddMana(alice, mana);
@@ -90,6 +100,7 @@ public sealed class StackProducerTests
         var entry = game.Services.Stack.GetAll().Should().ContainSingle().Which.Should().BeOfType<StackActivation>().Which;
         entry.Source.Should().BeSameAs(source);
         entry.Controller.Should().BeSameAs(alice);
+        // #5533 drops the committed activation before priority.
         StackForkKnownGapsTests.Fork(game.Game).Game.Services.Stack.Count.Should().Be(0);
         await game.ResolveAsync();
         game.Services.Stack.Count.Should().Be(0);
@@ -110,6 +121,7 @@ public sealed class StackProducerTests
     }
 
     [Theory]
+    [StackWitness(typeof(TappedForManaAbility), typeof(ManaAddedAbility))]
     [InlineData(null, 1)]
     [InlineData("Overgrowth", 3)]
     [InlineData("Caged Sun", 2)]
@@ -117,8 +129,20 @@ public sealed class StackProducerTests
     {
         using var game = new TestGame();
         var forest = (Permanent)game.Place(game.Alice, "Forest");
-        if (support == "Overgrowth") ((Permanent)game.Place(game.Alice, support)).AttachTo(forest);
-        if (support == "Caged Sun") ColorChoice.Of(game.Place(game.Alice, support))!.Choose(ManaColor.Green);
+        if (support is not null)
+        {
+            var card = (Permanent)game.Place(game.Alice, support);
+            if (support == "Overgrowth")
+            {
+                card.Abilities.Should().ContainSingle(a => a.GetType() == typeof(TappedForManaAbility));
+                card.AttachTo(forest);
+            }
+            else
+            {
+                card.Abilities.Should().ContainSingle(a => a.GetType() == typeof(ManaAddedAbility));
+                ColorChoice.Of(card)!.Choose(ManaColor.Green);
+            }
+        }
 
         var mana = forest.Abilities.OfType<IManaAbility>().Single();
         (await game.ActAsync(game.Alice, new PriorityAction.ActivateManaAbility(forest, mana))).Should().BeTrue();
@@ -128,6 +152,7 @@ public sealed class StackProducerTests
     }
 
     [Fact]
+    [StackWitness(typeof(ProspectiveSpell))]
     public async Task ProspectiveSpellIsOnlyUsedToTestPayment()
     {
         using var game = new TestGame();
