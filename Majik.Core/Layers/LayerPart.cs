@@ -543,6 +543,9 @@ public abstract record RuleChange
     /// <summary>CR 101.1, 509.1a — adds to block capacity. A null amount permits any number.</summary>
     internal sealed record BlockCapacity(Quantity? Additional) : RuleChange;
 
+    // CR 509.1c — this object blocks each attacker this turn if able.
+    internal sealed record MustBlockEachAttacker : RuleChange;
+
     /// <summary>CR 509.1b.</summary>
     internal sealed record CantBeBlocked : RuleChange;
 

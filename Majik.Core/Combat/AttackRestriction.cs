@@ -154,9 +154,23 @@ public sealed class PayPerAttackerRestriction : AttackRestriction
 /// controller pays {cost} for each of those creatures".</summary>
 /// <param name="genericFor">The generic mana the blocker costs to block that
 /// attacker now; 0 when this asks nothing.</param>
-public sealed class BlockCost(Func<Permanent, Permanent, int> genericFor)
+public sealed class BlockCost
 {
-    public int CostToBlock(Permanent blocker, Permanent attacker) => genericFor(blocker, attacker);
+    private readonly Func<Permanent, Permanent, int>? _perPair;
+    private readonly Func<Permanent, int>? _perBlocker;
+
+    // Awesome Presence charges for blocking the enchanted attacker.
+    public BlockCost(Func<Permanent, Permanent, int> genericFor) => _perPair = genericFor;
+
+    private BlockCost(Func<Permanent, int> genericFor) => _perBlocker = genericFor;
+
+    // Archangel of Tithes and War Cadence charge once for each creature declared.
+    public static BlockCost PerBlocker(Func<Permanent, int> genericFor) => new(genericFor);
+
+    internal bool IsPerBlocker => _perBlocker is not null;
+
+    public int CostToBlock(Permanent blocker, Permanent attacker) =>
+        _perBlocker?.Invoke(blocker) ?? _perPair!(blocker, attacker);
 }
 
 /// <summary>The restrictions, requirements and costs on attacking, and the costs
@@ -171,8 +185,20 @@ public sealed class AttackRestrictionRegistry
     public void Unregister(AttackRestriction r) => _entries.Remove(r);
     public void Register(AttackRequirement r) => _requirements.Add(r);
     public void Unregister(AttackRequirement r) => _requirements.Remove(r);
-    public void Register(BlockCost cost) => _blockCosts.Add(cost);
-    public void Unregister(BlockCost cost) => _blockCosts.Remove(cost);
+    internal int BlockCostVersion { get; private set; }
+
+    internal bool HasBlockCosts => _blockCosts.Count > 0;
+
+    public void Register(BlockCost cost)
+    {
+        _blockCosts.Add(cost);
+        BlockCostVersion++;
+    }
+
+    public void Unregister(BlockCost cost)
+    {
+        if (_blockCosts.Remove(cost)) BlockCostVersion++;
+    }
 
     /// <summary>CR 508.1g — the generic mana <paramref name="attacker"/> costs
     /// to attack <paramref name="defender"/>, from every cost in force.</summary>
@@ -194,4 +220,19 @@ public sealed class AttackRestrictionRegistry
     /// to block <paramref name="attacker"/>, from every cost in force.</summary>
     public int CostToBlock(Permanent blocker, Permanent attacker) =>
         _blockCosts.Sum(c => c.CostToBlock(blocker, attacker));
+
+    internal int CostToBlock(IReadOnlyList<Players.Agents.BlockerDeclaration> blocks)
+    {
+        var total = 0;
+        foreach (var cost in _blockCosts)
+        {
+            HashSet<Permanent>? paidFor = cost.IsPerBlocker ? new(ReferenceEqualityComparer.Instance) : null;
+            foreach (var (blocker, attacker) in blocks)
+                if (paidFor is null || paidFor.Add(blocker)) total += cost.CostToBlock(blocker, attacker);
+        }
+        return total;
+    }
+
+    internal bool IsTaxed(Permanent blocker, Permanent attacker) =>
+        CostToBlock(blocker, attacker) > 0;
 }

@@ -19,6 +19,9 @@ namespace Majik.Core.Combat;
 public sealed class BlockRequest
 {
     private readonly AttackRestrictionRegistry? _costs;
+    private BlockBoard? _board;
+    private long? _boardGeneration;
+    private int _costVersion;
 
     /// <param name="defender">The defending player who declares.</param>
     /// <param name="attackers">The creatures attacking them or theirs.</param>
@@ -44,22 +47,37 @@ public sealed class BlockRequest
 
     public ContinuousEffectsService? Effects { get; }
 
-    // CR 509.1c — a block that costs mana is never required.
-    private Func<Permanent, Permanent, bool>? Taxed =>
-        _costs is null ? null : (blocker, attacker) => _costs.CostToBlock(blocker, attacker) > 0;
+    internal BlockBoard Board
+    {
+        get
+        {
+            var effects = Effects ?? Defender.Game?.Services.Effects;
+            var costs = _costs?.BlockCostVersion ?? 0;
+            if (_board is null || _boardGeneration != effects?.Generation || _costVersion != costs)
+            {
+                _board = new BlockBoard(Attackers, Eligible, Effects, _costs is { HasBlockCosts: true } ? _costs.IsTaxed : null,
+                    defender: Defender);
+                _boardGeneration = effects?.Generation;
+                _costVersion = costs;
+            }
+            return _board;
+        }
+    }
 
-    /// <summary>CR 509.1c — how many block requirements a legal declaration obeys.</summary>
-    public int RequirementsToObey =>
-        CombatDeclarationRules.MaxBlockRequirements(Attackers, Eligible, Effects, Taxed);
+    /// <summary>CR 509.1c — the maximum number of block requirements obeyed without paying any costs.</summary>
+    public int RequirementsToObey => Board.Maximum;
+
+    /// <summary>CR 509.1c — a legal, free answer that obeys the required maximum.</summary>
+    public BlockPlan Default => Board.Default;
 
     /// <summary>CR 509.1d — the total cost to block with
-    /// <paramref name="plan"/>: every declared block's, added up. Null when
-    /// there is none.</summary>
+    /// <paramref name="plan"/>, with blocker-wide tolls charged once per
+    /// creature. Null when there is no cost.</summary>
     public ManaCost? CostOf(BlockPlan plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
         if (_costs is null) return null;
-        var generic = plan.Blockers.Sum(d => _costs.CostToBlock(d.Blocker, d.Attacker));
+        var generic = _costs.CostToBlock(plan.Blockers);
         return generic > 0 ? ManaCost.Zero.AddGenericCost(generic) : null;
     }
 
@@ -72,7 +90,7 @@ public sealed class BlockRequest
     public string? Check(BlockPlan plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        return CombatDeclarationRules.ValidateBlocks(plan, Attackers, Eligible, Effects, Taxed) ?? Unpayable(plan);
+        return Board.Check(plan) ?? Unpayable(plan);
     }
 
     private string? Unpayable(BlockPlan plan)
@@ -93,22 +111,17 @@ public sealed class BlockRequest
     public BlockPlan Repair(BlockPlan plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        var legal = Settle(plan);
+        var legal = Board.Repair(plan);
         while (Unpayable(legal) is not null)
         {
             var kept = legal.Blockers.ToList();
-            var last = kept.FindLastIndex(d => _costs!.CostToBlock(d.Blocker, d.Attacker) > 0);
+            var last = kept.FindLastIndex(d => Board.Taxed(d.Blocker, d.Attacker));
             kept.RemoveAt(last);
-            legal = Settle(new BlockPlan(kept));
+            legal = Board.Repair(new BlockPlan(kept));
         }
         return legal;
     }
 
-    private BlockPlan Settle(BlockPlan plan)
-    {
-        var repaired = CombatDeclarationRules.RepairBlocks(plan, Attackers, Eligible, Effects, Taxed);
-        return repaired.Blockers.Count == 0 ? BlockPlan.None : repaired;
-    }
-
-    internal static string Names(BlockPlan plan) => string.Join(", ", plan.Blockers.Select(d => d.Blocker.Name));
+    internal static string Names(BlockPlan plan) =>
+        string.Join(", ", plan.Blockers.Select(d => d.Blocker).Distinct().Select(b => b.Name));
 }
