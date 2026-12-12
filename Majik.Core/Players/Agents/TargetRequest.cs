@@ -264,4 +264,8 @@ public sealed record SpellCopyRetarget(
     ICard Card,
     IReadOnlyList<object> CurrentTargets,
     int Slot,
-    int SlotCount);
+    int SlotCount)
+{
+    /// <summary>The prompt chooses one announced position of this target requirement.</summary>
+    public bool SinglePosition { get; init; }
+}

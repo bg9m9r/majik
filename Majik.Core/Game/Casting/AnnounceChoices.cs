@@ -133,10 +133,13 @@ internal sealed class AnnounceChoices : ICastStage
     /// The spell itself is not part of what pays them.</summary>
     private static string? WhyCantPay(IReadOnlyList<IAdditionalCost> additional, Player caster, ICard card)
     {
-        foreach (var selected in additional.OfType<IObjectSelectionCost>()) selected.Selection.Bind(caster, card);
-        return additional.FirstOrDefault(c => !c.CanPayToCast(caster, card)) is { } cost
-            ? $"Cannot pay additional cost: {cost.Description}"
-            : null;
+        foreach (var part in additional)
+        {
+            CostWithSource.Bind(part, card);
+            if (part is IObjectSelectionCost selected) selected.Selection.Bind(caster, card);
+            if (!part.CanPayToCast(caster, card)) return $"Cannot pay additional cost: {part.Description}";
+        }
+        return null;
     }
 
     /// <summary>CR 601.2c / 700.2 — why too few modes can be chosen, or null.</summary>

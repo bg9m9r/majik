@@ -14,9 +14,10 @@ namespace Majik.Core.Costs;
 /// Caller specifies WHICH creature; this class just performs the
 /// payment + validation.
 /// </summary>
-public sealed class SacrificeCreatureCost : IAdditionalCost, IRemovesPermanentCost
+public sealed class SacrificeCreatureCost : CostWithSource, IAdditionalCost, IRemovesPermanentCost
 {
     private readonly Creature _target;
+    internal Creature Target => _target;
     private readonly IEventBus? _eventBus;
 
     /// <param name="target">The creature sacrificed as the cost.</param>
@@ -43,14 +44,14 @@ public sealed class SacrificeCreatureCost : IAdditionalCost, IRemovesPermanentCo
     public SacrificeRecord? Record { get; private set; }
 
     public bool CanPay(Player caster) =>
-        SacrificeChoice.CanSacrifice(caster, _target, new(null, IsCost: true))
+        SacrificeChoice.CanSacrifice(caster, _target, Cause)
         && _target.IsEffectivelyCreature();
 
     public bool Pay(Player caster)
     {
         if (!CanPay(caster)) return false;
         var record = new SacrificeRecord(_target, _target.Ref);
-        SacrificeCostHelper.Sacrifice(caster, _target);
+        SacrificeCostHelper.Sacrifice(caster, _target, CostSource);
         Record = record;
         Sacrificed = _target;
         return true;

@@ -21,7 +21,7 @@ namespace Majik.Core.Costs;
 /// After payment <c>Sacrificed</c> or <c>Discarded</c> (exactly one) holds
 /// the object used.
 /// </summary>
-public sealed class SacrificeCreatureOrDiscardCardAdditionalCost : IAdditionalCost, ISacrificeChoiceCost, IChooseCardToDiscardCost, IChooseCostOption
+public sealed class SacrificeCreatureOrDiscardCardAdditionalCost : CostWithSource, IAdditionalCost, ISacrificeChoiceCost, IChooseCardToDiscardCost, IChooseCostOption
 {
     private Permanent? _chosenSacrifice;
 
@@ -38,7 +38,7 @@ public sealed class SacrificeCreatureOrDiscardCardAdditionalCost : IAdditionalCo
     public int SacrificeCount => ChosenOption == 1 ? 0 : 1;
 
     public IReadOnlyList<Permanent> EligiblePermanents(Player player) =>
-        player == null || ChosenOption == 1 ? Array.Empty<Permanent>() : SacrificeChoice.Eligible(player, SacrificeChoice.IsCreature, new(null, IsCost: true));
+        player == null || ChosenOption == 1 ? Array.Empty<Permanent>() : SacrificeChoice.Eligible(player, SacrificeChoice.IsCreature, Cause);
 
     public void ChoosePermanents(IReadOnlyList<Permanent> chosen) =>
         _chosenSacrifice = chosen.Count > 0 ? chosen[0] : null;
@@ -64,7 +64,7 @@ public sealed class SacrificeCreatureOrDiscardCardAdditionalCost : IAdditionalCo
         {
             // CR 400.7 — the choice counts only while it is still eligible.
             var sacPick = _chosenSacrifice is { } c && eligible.Contains(c) ? c : eligible[0];
-            SacrificeCostHelper.Sacrifice(caster, sacPick);
+            SacrificeCostHelper.Sacrifice(caster, sacPick, CostSource);
             Sacrificed = sacPick;
             return true;
         }
@@ -95,6 +95,6 @@ public sealed class SacrificeCreatureOrDiscardCardAdditionalCost : IAdditionalCo
     /// <inheritdoc/>
     public bool CanPayOption(Player caster, ICard? spell, int index) =>
         caster != null && (index == 0
-            ? SacrificeChoice.Eligible(caster, SacrificeChoice.IsCreature, new(null, IsCost: true)).Count > 0
+            ? SacrificeChoice.Eligible(caster, SacrificeChoice.IsCreature, Cause).Count > 0
             : AdditionalCostHand.Without(caster, spell).Any());
 }

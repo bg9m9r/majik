@@ -147,6 +147,13 @@ public sealed record TotalCost
         };
     }
 
+    internal TotalCost ReduceGeneric(int amount)
+    {
+        if (amount <= 0) return this;
+        var mana = Mana.WithGeneric(Mana.Generic - Math.Min(amount, Mana.PlainGeneric));
+        return this with { Mana = mana, ManaToPay = mana };
+    }
+
     /// <summary>
     /// A cost that is only mana: a part of a spell's cost paid in its own
     /// step (escalate's extra modes, a cost increase on a spell cast without
@@ -216,7 +223,7 @@ public sealed record TotalCost
     /// </summary>
     public static ICard? SourceSpentBy(IEnumerable<ICost> costs, ICard? source)
         => source is not null && costs.OfType<AdditionalCost>().Any(c =>
-                (c.CostType is AdditionalCostType.Tap or AdditionalCostType.Sacrifice)
+                c.CostType == AdditionalCostType.Tap
                 && ReferenceEquals(c.Permanent, source))
             ? source
             : null;

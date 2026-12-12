@@ -68,6 +68,9 @@ internal sealed class ObjectCostSelection
         || _group.Names != CostNames.Unrestricted || _group.MinimumTotalPower is not null || _group.Range is not null;
     internal bool NeedsGroupSearch => _group.Names != CostNames.Unrestricted
         || _group.MinimumTotalPower is not null;
+    internal bool HasSlotFilters => !_group.Slots.IsDefaultOrEmpty;
+    internal CostNames NameConstraint => _group.Names;
+    internal int? MinimumPower => _group.MinimumTotalPower;
     internal bool UsesOnlyCountAndPower => _group.Slots.IsDefaultOrEmpty && _group.Names == CostNames.Unrestricted;
 
     private static void ValidateFilter(ObjectFilter filter)
@@ -100,7 +103,7 @@ internal sealed class ObjectCostSelection
 
     internal void Bind(Player payer, ICard? source)
     {
-        source ??= Source;
+        source ??= _source;
         if (_payment is { } payment && ReferenceEquals(payment.Payer, payer) && ReferenceEquals(payment.Cause.Source, source))
             return;
         _payment = new(payer, new(source, IsCost: true));
@@ -145,35 +148,10 @@ internal sealed class ObjectCostSelection
     public async Task<IReadOnlyList<ICard>> ChooseFilteredObjectsAsync(Player payer, IDecisions decisions, GameContext game,
         string description, IReadOnlyList<Card> candidates, CancellationToken ct, object? promptSource = null)
     {
-        Choose(null);
-        var chosen = new List<Card>();
-        if (!CanComplete(payer, candidates, chosen))
+        if (candidates.Count < Count)
             throw new InvalidPlayerActionException($"Cannot pay {description}: there is no eligible selection (CR 118.3).");
-
-        if (!HasGroupConditions)
-        {
-            var picks = await AskForFilteredObjectsAsync(payer, decisions, game, candidates, Count, description, ct, promptSource)
-                .ConfigureAwait(false);
-            Choose(picks);
-            return picks;
-        }
-
-        // For a constrained group every offer must permit the remaining slots
-        // to be filled. (The slots, when present, are announced in order.)
-        while (chosen.Count < MaximumCount)
-        {
-            var options = candidates.Where(card => CanComplete(payer, candidates, [.. chosen, card])).ToList();
-            var canFinish = AllowsGroup(payer, chosen);
-            if (canFinish && options.Count == 0) break;
-            var pick = await AskForFilteredObjectsAsync(payer, decisions, game, options, 1, description, ct, promptSource, canFinish)
-                .ConfigureAwait(false);
-            if (canFinish && pick.Count == 0) break;
-            if (pick.Count != 1)
-                throw new InvalidPlayerActionException($"Cannot finish paying {description}.");
-            chosen.Add((Card)pick[0]);
-        }
-        Choose(chosen);
-        return chosen;
+        return await AskForFilteredObjectsAsync(payer, decisions, game, candidates, Count, description, ct, promptSource)
+            .ConfigureAwait(false);
     }
 
     internal async Task<IReadOnlyList<ICard>> AskForFilteredObjectsAsync(Player payer, IDecisions decisions, GameContext game,
@@ -257,7 +235,7 @@ internal sealed class ObjectCostSelection
 
         IEnumerable<IReadOnlyList<Card>> Search(int start)
         {
-            if (!NamesMatch(selected)) yield break;
+            if (!NamesMatch(_group.Names, selected)) yield break;
             if (selected.Count >= Count && (_group.MinimumTotalPower is not { } minimum
                     || selected.Sum(card => (long)PaidObjectView.PowerOf(card)) >= minimum))
                 yield return selected.ToArray();
@@ -278,14 +256,14 @@ internal sealed class ObjectCostSelection
     private bool FitsSlot(int slot, Card card, LiveScope scope) =>
         _group.Slots.IsDefaultOrEmpty || LiveDefinition.Matches(_group.Slots[slot], scope, card);
 
-    private bool NamesMatch(List<Card> cards)
+    internal static bool NamesMatch(CostNames condition, IReadOnlyList<ICard> cards)
     {
-        if (_group.Names == CostNames.Unrestricted || cards.Count == 0) return true;
+        if (condition == CostNames.Unrestricted || cards.Count == 0) return true;
         // CR 201.2a-c: a card can have more than one name.
-        var names = cards.Select(card => CardNames.Of(card).Select(CardData.CardNameAliases.Resolve)
+        var names = cards.Select(card => CardNames.Of((Card)card).Select(CardData.CardNameAliases.Resolve)
             .ToHashSet(StringComparer.OrdinalIgnoreCase)).ToList();
         if (names.Any(set => set.Count == 0)) return false;
-        if (_group.Names == CostNames.Different)
+        if (condition == CostNames.Different)
         {
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             return names.All(set => set.All(seen.Add));

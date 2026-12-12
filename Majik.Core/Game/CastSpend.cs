@@ -27,24 +27,34 @@ public static class CastSpend
         if (alternative is SacrificeRatherThanPayAlternativeCost sacrifice)
         {
             sacrifice.Bind(caster, card);
-            parts = parts.Prepend(sacrifice);
+            parts = parts.Append(sacrifice);
         }
-        else if (alternative is IChooseCardsCost cards) parts = parts.Prepend(cards);
+        else if (alternative is IChooseCardsCost cards) parts = parts.Append(cards);
         var spend = ManaSpendContext.ForSpell(new ProspectiveSpell(card, caster) { ChosenX = chosenX })
-            .Taking((alternative as PrintedAlternativeCost)?.Kept(card, caster))
+            .Taking(alternative switch
+            {
+                PrintedAlternativeCost printed => printed.Kept(card, caster),
+                PitchAndDiscardAlternativeCost pitch => [pitch.ExiledCard, pitch.DiscardedCard],
+                PitchAlternativeCost pitch => [pitch.ExiledCard],
+                _ => null,
+            })
             .Withholding(TotalCostPayments.TappedFor(costs))
             .Taking(costs?.OfType<DelveCost>().SelectMany(part => part.PaidWith).ToArray())
             .Reserving(parts, caster, (alternative as PrintedAlternativeCost)?.Spec.Life ?? 0);
-        IReadOnlyList<ICard>? picked = alternative switch
+        if (spend.ObjectCosts is null) return spend;
+        Dictionary<int, ObjectPayment.Nomination>? nominations = null;
+        foreach (var entry in spend.ObjectCosts)
         {
-            SacrificeRatherThanPayAlternativeCost { Chosen: { } permanents } => permanents,
-            IChooseCardsCost { ChosenCards: { } chosen } => chosen,
-            _ => null,
-        };
-        return picked is null ? spend : spend with
-        {
-            ObjectNominations = new Dictionary<object, ObjectPayment.Nomination>(ReferenceEqualityComparer.Instance)
-            { [alternative!] = new(picked, Complete: true) },
-        };
+            IReadOnlyList<ICard>? picked = entry.Cost switch
+            {
+                SacrificeRatherThanPayAlternativeCost { Chosen: { } permanents } => permanents,
+                IAlternativeCost and IChooseCardsCost { ChosenCards: { } chosen } => chosen,
+                DiscardXCardsAdditionalCost { Targets: { } targets } => targets,
+                ReturnAPermanentAdditionalCost { Target: { } target } => [target],
+                _ => null,
+            };
+            if (picked is not null) (nominations ??= [])[entry.Index] = new(picked, Complete: true);
+        }
+        return nominations is null ? spend : spend with { ObjectNominations = nominations };
     }
 }

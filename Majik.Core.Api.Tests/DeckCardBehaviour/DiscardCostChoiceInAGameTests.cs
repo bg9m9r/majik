@@ -28,6 +28,33 @@ public sealed class DiscardCostChoiceInAGameTests
     /// library for a creature card ...". The prompt lists only the creature
     /// cards; the player discards Craw Wurm, not Grizzly Bears (first).</summary>
     [Fact]
+    public async Task SaveAndReplayRetainsTheSacrificeOnTheSpellOnTheStack()
+    {
+        static LiveTable Position() => LiveTable.Create(
+            new Seat(Hand: ["Neoform"], Battlefield: ["Forest", "Island", "Grizzly Bears", "Llanowar Elves"],
+                Library: ["Hill Giant"]), new Seat());
+        var table = Position();
+        using var facade = table.Facade;
+        var neoform = table.In(table.Alice, ZoneType.Hand, "Neoform");
+        table.PreferNames.Add("Grizzly Bears");
+        GameSnapshot? saved = null;
+        table.Observe = prompt =>
+        {
+            if (saved is null && prompt.LegalActions is not null && facade.LiveStack.Top is Majik.Core.Spells.Spell)
+                saved = facade.SaveSnapshot();
+        };
+        await table.RunAsync(_ => table.AliceTurn && table.IsMain && neoform.Zone == ZoneType.Hand
+            ? LiveTable.Cast(neoform) : null);
+        table.Problems.Should().BeEmpty();
+        saved.Should().NotBeNull();
+        var snapshot = System.Text.Json.JsonSerializer.Deserialize<GameSnapshot>(System.Text.Json.JsonSerializer.Serialize(saved))!;
+        using var restored = await GameFacade.FromSnapshot(snapshot, () => Position().Facade);
+        var spell = Assert.IsType<Majik.Core.Spells.Spell>(restored.LiveStack.Top);
+        spell.PaidObjects.Should().ContainSingle().Which.Objects.Should().ContainSingle().Which.View.Name.Should().Be("Grizzly Bears");
+        restored.Alice.Zones.Graveyard.GetCards().Should().Contain(c => c.Name == "Grizzly Bears");
+    }
+
+    [Fact]
     public async Task FaunaShaman_DiscardsTheCreatureCardThePlayerChose()
     {
         var t = LiveTable.Create(

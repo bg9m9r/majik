@@ -55,6 +55,7 @@ internal static partial class PrintedTransformCreatureFaces
     {
         Name = face.Name,
         TypeLine = face.TypeLine ?? "Creature",
+        OracleText = face.OracleText,
     };
 
     internal static CardDefinition Read(CardDefinition print) =>
@@ -88,7 +89,7 @@ internal static partial class PrintedTransformCreatureFaces
             && !mana.Cost.Contains("{X}", StringComparison.Ordinal))
             return new ManaWard(keyword, mana);
         if (KeywordMarkers.IsReadFromMarker(keyword.Name)
-            || keyword.Name is DayboundNightbound.DayboundKeyword or DayboundNightbound.NightboundKeyword
+            || keyword.Name is DayboundNightbound.DayboundKeyword or DayboundNightbound.NightboundKeyword or SpeedRules.Start
             || keyword.Name == "Devoid" && face.Abilities.OfType<AbilityDef.Keyword>().Any(k => k.Name == keyword.Name))
             return new PrintedMarker(keyword);
         return null;
@@ -103,6 +104,9 @@ internal static partial class PrintedTransformCreatureFaces
                 new EffectDef.TransformSelf(), TimingDef.AnyTime), line);
         if (tap is not null) return new TapTransform(tap.Text, line);
         if (LifeThreshold(text) is { } life) return new EndStepTransform(life, line);
+        if (CardText.Families.AffectedLinkedFamily.ReadSetter(line, printed) is { } setter) return setter;
+        if (line == SpeedRules.MaxSpeedPrefix + GraveyardCastPermissionDef.Wording)
+            return new MaxSpeedDef(new GraveyardCastPermissionDef());
         if (!text.Contains(':')) return null;
         if (Grammar.Engine.ReadLine<ActivatedAbilityDef>(line, printed, out _) is { } activation)
             return new PrintedActivation(activation, line);
@@ -134,7 +138,7 @@ internal static partial class PrintedTransformCreatureFaces
         internal override IEnumerable<LinkDef> Reads => Ability.Reads;
 
         internal override void Materialize(FrameBuildContext context) =>
-            context.Add(Ability.Bind(context.Card, context.Owner, Line));
+            Ability.Materialize(context, Line);
     }
 
     internal sealed record TapMana(Seq<string> Outputs) : FrameDef

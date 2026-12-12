@@ -54,7 +54,7 @@ public sealed class DiscardFilteredCost : IChooseCardToDiscardCost, IAdditionalC
         {
             var (cards, paid) = Selection.Take(player, Description, allowDefault: false);
             using (ZoneService.SimultaneouslyIn(player))
-                foreach (var card in cards) Fx.DiscardCard(player, card, wasCost: true);
+                foreach (var card in cards) Fx.DiscardCard(player, card, wasCost: true, source: Selection.PaymentBy(player).Cause.Source);
             _paid = paid;
         }
         finally { Target = null; }

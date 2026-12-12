@@ -8,8 +8,8 @@ namespace Majik.Core.CardText.Families;
 /// <summary>
 /// The activated frame, "[cost], [cost]: [effect]." (CR 602.1): the costs are the comma-separated parts in printed order,
 /// the effect one sentence. Each part is read by the grammar; the targets are those the sentence names, in the order
-/// the grammar declared them (CR 602.2b). Any time its controller has priority (CR 602.5a); a restriction on when it may be
-/// activated is a node of its own and a line that has one is not read.
+/// the grammar declared them (CR 602.2b). The frame reads the Boast and Max speed prefixes. Other timing or zone
+/// clauses need their own reading.
 /// </summary>
 public sealed partial class ActivatedFrameFamily : INodeFamily<ActivatedAbilityDef>
 {
@@ -46,7 +46,9 @@ public sealed partial class ActivatedFrameFamily : INodeFamily<ActivatedAbilityD
     {
         if (Printed().Match(phrase.Text) is not { Success: true } m) return null;
         var word = m.Groups["word"].Success ? m.Groups["word"].Value : null;
-        if (word is not null && IsRulesWord(word)) return null;
+        var boast = word == Keywords.BoastAbility.Keyword;
+        var maxSpeed = word == Keywords.SpeedRules.MaxSpeed;
+        if (!boast && !maxSpeed && word is not null && IsRulesWord(word)) return null;
         var costs = new List<CostDef>();
         foreach (var part in m.Groups["cost"].Value.Split(", "))
         {
@@ -55,14 +57,17 @@ public sealed partial class ActivatedFrameFamily : INodeFamily<ActivatedAbilityD
         }
 
         if (grammar.Read<EffectDef>(NodeKind.Effect, phrase with { Text = m.Groups["effect"].Value }) is not { } effect) return null;
-        return new ActivatedAbilityDef(new Seq<CostDef>(costs), new Seq<Targeting.TargetSpec>(grammar.Targets), effect, TimingDef.AnyTime, word);
+        return new ActivatedAbilityDef(new Seq<CostDef>(costs), new Seq<Targeting.TargetSpec>(grammar.Targets), effect,
+            TimingDef.AnyTime, boast || maxSpeed ? null : word) { Boast = boast, MaxSpeed = maxSpeed };
     }
 
     public string Render(ActivatedAbilityDef node, IRenderer renderer)
     {
-        if (node.Timing != TimingDef.AnyTime) throw new InvalidOperationException("Only an ability at any time is read.");
+        if (node.Timing != TimingDef.AnyTime || node.ActivatedFrom is not null)
+            throw new InvalidOperationException("The frame does not read explicit timing or zone clauses.");
         renderer.UseTargets([.. node.Targets]);
         var costs = string.Join(", ", node.Costs.Select(c => renderer.Render(NodeKind.Cost, c)));
-        return $"{(node.FlavorWord is null ? "" : node.FlavorWord + " — ")}{costs}: {SliceInfo.Sentence(renderer.Render(NodeKind.Effect, node.Effect))}.";
+        var word = node.Boast ? Keywords.BoastAbility.Keyword : node.MaxSpeed ? Keywords.SpeedRules.MaxSpeed : node.FlavorWord;
+        return $"{(word is null ? "" : word + " — ")}{costs}: {SliceInfo.Sentence(renderer.Render(NodeKind.Effect, node.Effect))}.";
     }
 }

@@ -33,10 +33,8 @@ namespace Majik.Core.Primitives;
 /// Flow: a payer who cannot pay is not asked (CR 118.3) and the caller applies
 /// the consequence. Otherwise the payer's agent is asked
 /// <see cref="IPlayerAgent.ChooseToPayAsync"/> (a person sees a Yes/No; the
-/// bots answer on the merits); on yes the payer chooses the permanents and
-/// cards the non-mana parts use (which card to discard, which permanents to
-/// sacrifice: <c>SacrificeCostPrompt.ChooseForCostsAsync</c>, Cancel being "not
-/// paid"), then the mana prompt follows, then the non-mana parts are paid.
+/// bots answer on the merits). The payer activates the mana abilities, then chooses
+/// the objects for the remaining costs in the live game (CR 605.3a, 601.2g-h).
 /// Returns whether the cost was paid.
 /// </para>
 ///
@@ -91,37 +89,23 @@ public static class ResolutionPayment
         };
         if (!await decisions.Ask(whether, ctx.Ct).ConfigureAwait(false)) return null;
 
-        // CR 118.3 / 601.2h — a non-mana part that uses permanents or cards
-        // the payer chooses (ward's "discard a card", "sacrifice two nonland
-        // permanents", Reality Smasher) asks the payer which ones, through the
-        // same prompt an activation's costs use: a bot answers with its
-        // policies, a person through their own seat. Asked before the mana so
-        // Cancel spends nothing; Cancel is "not paid" and the caller applies
-        // the consequence.
-        if (game is not null && offer.OtherCosts.Count > 0)
+        context = context with { Decisions = decisions };
+        try
         {
-            try
-            {
-                cost = await Payment.ChooseObjectPartsAsync(cost, context, subject, decisions, game, ctx.Ct)
-                    .ConfigureAwait(false);
+            if (game is not null && offer.OtherCosts.Count > 0)
                 await Majik.Core.Game.SacrificeCostPrompt.ChooseForCostsAsync(
                     offer.OtherCosts.Where(part => !ObjectPayment.ConsumesObjects(part)),
                     payer, subject, decisions, game, ctx.Ct).ConfigureAwait(false);
-            }
-            catch (CastCancelledException)
-            {
-                return null;
-            }
+            if (subject is not null && game is not null)
+                return await Payment.PayAsync(cost, context, subject, decisions, game, ctx.Ct).ConfigureAwait(false);
+
+            return Payment.Propose(cost, context) is { } plan
+                ? await Payment.ExecuteAsync(cost, plan, context, game, ctx.Ct).ConfigureAwait(false) : null;
         }
-
-        if (subject is not null && game is not null)
-            return await Payment.PayAsync(cost, context, subject, decisions, game, ctx.Ct).ConfigureAwait(false);
-
-        // Nothing to name the mana prompt after (a delayed trigger built with
-        // no card), or no game to prompt in: paid as the engine proposes,
-        // which never sacrifices.
-        return Payment.Propose(cost, context) is { } plan
-            ? await Payment.ExecuteAsync(cost, plan, context, game, ctx.Ct).ConfigureAwait(false) : null;
+        catch (CastCancelledException)
+        {
+            return null;
+        }
     }
 
     /// <summary>

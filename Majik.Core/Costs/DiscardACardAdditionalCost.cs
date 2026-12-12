@@ -34,7 +34,7 @@ namespace Majik.Core.Costs;
 /// pre-check rejects the spell (CR 601.2g — an additional cost that can't
 /// be paid makes the cast illegal).
 /// </summary>
-public sealed class DiscardACardAdditionalCost : IAdditionalCost, IChooseCardToDiscardCost
+public sealed class DiscardACardAdditionalCost : CostWithSource, IAdditionalCost, IChooseCardToDiscardCost
 {
     /// <summary>The card the player chose (CR 601.2h), stamped by the cast's
     /// card choice (<see cref="Majik.Core.Game.AdditionalCostChooserPrompt"/>).</summary>

@@ -9,7 +9,7 @@ namespace Majik.Core.Costs;
 /// [N] cards" (Cathartic Reunion: two). The caster chooses which N cards when
 /// the hand holds more; the cast is illegal with fewer than N (CR 601.2g).
 /// </summary>
-public sealed class DiscardCardsAdditionalCost : IAdditionalCost, IChooseCardsCost
+public sealed class DiscardCardsAdditionalCost : CostWithSource, IAdditionalCost, IChooseCardsCost
 {
     public DiscardCardsAdditionalCost(int count)
     {
@@ -50,7 +50,7 @@ public sealed class DiscardCardsAdditionalCost : IAdditionalCost, IChooseCardsCo
         foreach (var pick in picks)
         {
             // CR 701.8 — through the discard chokepoint (wasCost: true).
-            Majik.Core.Primitives.Fx.DiscardCard(caster, pick, wasCost: true);
+            Majik.Core.Primitives.Fx.DiscardCard(caster, pick, wasCost: true, source: CostSource);
         }
         Discarded = picks;
         return true;

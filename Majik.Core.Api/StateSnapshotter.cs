@@ -694,13 +694,14 @@ public static class StateSnapshotter
     internal static (IReadOnlyList<string> Enforced, IReadOnlyList<string> Unproven, IReadOnlyList<KeywordDto> Details)
         KeywordsWithOrigins(ICard card, Player? viewer)
     {
-        var printed = card.Abilities.OfType<KeywordAbility>().ToList();
+        var abilities = card.Abilities;
+        var printed = abilities.OfType<KeywordAbility>().ToList();
         var unproven = new List<string>();
         bool LabelOnly(string name) => KeywordEnforcement.EnforcedBy(card, name) is null;
         var origins = OriginsOf(card);
         IEnumerable<string> names = card is Permanent { ActiveEffects: { } fx, Zone: ZoneType.Battlefield } perm
             ? fx.Compute(perm).Keywords
-            : printed.Select(k => k.Keyword);
+            : abilities.Select(KeywordAbility.NameOf).OfType<string>();
         var result = new List<string>();
         var details = new Dictionary<string, KeywordDto>(StringComparer.OrdinalIgnoreCase);
         void Add(string name, AbilityOrigin? origin)
@@ -768,12 +769,13 @@ public static class StateSnapshotter
         ICard card, IEnumerable<IAbility> abilities, Player? viewer)
     {
         var origins = OriginsOf(card);
-        return abilities.Select(a => SnapshotAbility(a, origins.Of(a), viewer)).ToList();
+        return abilities.Select(a => SnapshotAbility(a, (card as Card)?.SelfGrantOf(a)?.GrantedText, origins.Of(a), viewer)).ToList();
     }
 
-    private static AbilityDto SnapshotAbility(IAbility ability, AbilityOrigin? origin, Player? viewer)
+    private static AbilityDto SnapshotAbility(IAbility ability, string? grantedText, AbilityOrigin? origin, Player? viewer)
     {
         var dto = SnapshotAbility(ability);
+        if (grantedText is not null) dto = dto with { Description = grantedText, Text = grantedText };
         if (origin is null) return dto;
         var (id, by) = OriginIdentity(origin, viewer);
         return dto with { Added = true, AddedByCardId = id, AddedByCardName = by };
@@ -802,6 +804,7 @@ public static class StateSnapshotter
         // affordability, and echo the Id back in ActivateLoyaltyAbilityCommand.
         LoyaltyAbility la => new AbilityDto("Loyalty", la.Description, la.Id),
         ITriggeredAbility => new AbilityDto("Triggered", "triggered ability"),
+        ConditionalSelfGrant grant => new AbilityDto("Static", grant.Text, Text: grant.Text),
         IStaticAbility => new AbilityDto("Static", "static ability"),
         _ => new AbilityDto(ability.GetType().Name, ability.ToString() ?? ""),
     };

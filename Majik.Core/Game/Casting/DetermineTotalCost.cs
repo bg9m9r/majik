@@ -56,7 +56,10 @@ internal sealed class DetermineTotalCost : ICastStage
             && card is Card granted
             && granted.RuntimeExileCastSpendAsAnyColor
             && ReferenceEquals(granted.RuntimeExileCastAllowedCaster, caster);
-        return TotalCost.ForCast(card, caster, game.AllPlayers, proposal.Alternative, proposal.Additional, face,
+        var total = TotalCost.ForCast(card, caster, game.AllPlayers, proposal.Alternative, proposal.Additional, face,
             x: proposal.Definition.XInManaCost ? proposal.X : null, spendAsAnyColor: anyColor);
+        return !proposal.Definition.XInManaCost && proposal.X.HasValue
+            ? total.WithSpend(CastSpend.For(card, caster, proposal.Alternative, proposal.Additional, proposal.X))
+            : total;
     }
 }

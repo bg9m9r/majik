@@ -32,7 +32,7 @@ namespace Majik.Core.Costs;
 /// before any single discard) is enforced by the caller
 /// (<c>SpellCastFlow.BuildAndPrecheckEscalateCosts</c> via <c>EscalateSpec.CanPayExtraModes</c>).
 /// </summary>
-public sealed class EscalateDiscardAdditionalCost : IAdditionalCost, IChooseCardToDiscardCost
+public sealed class EscalateDiscardAdditionalCost : CostWithSource, IAdditionalCost, IChooseCardToDiscardCost
 {
     private readonly ICard _excluded;
 

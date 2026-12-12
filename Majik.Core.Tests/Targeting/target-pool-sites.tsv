@@ -179,7 +179,6 @@ custom	CardData/OracleActivatedAbilityBinder.cs	3
 custom	CardData/OracleTriggeredAbilityBinder.cs	1
 custom	CardData/SpellTemplates/Templates/Bespoke/GleefulDemolitionTemplate.cs	1
 custom	CardData/SpellTemplates/Templates/Bespoke/LoreCounterOnSagaTemplate.cs	1
-custom	CardData/SpellTemplates/Templates/Bespoke/RedirectTemplate.cs	1
 custom	Keywords/ExertLinkedEffects.cs	1
 custom	Keywords/ModularFactory.cs	1
 own-pool	CardData/Definitions/TargetFilters.cs	1

@@ -280,16 +280,13 @@ public class Stack
         _eventBus?.Publish(new StackClearedEvent());
     }
 
-    /// <summary>For a copy of a game: the Siege defeat abilities on <paramref name="live"/>, each
-    /// bound to the copy by <paramref name="rebind"/>. Without one the copy's state-based actions
-    /// would bin its Siege (CR 704.5v). Other objects on the stack are not carried (#5533).
-    /// Announces nothing: nothing new happened.</summary>
-    internal void CarryDefeatsFrom(Stack live, Func<TriggeredAbility, TriggeredAbility> rebind)
+    /// <summary>Restore inherent rules triggers to the running copy's stack without announcing them again.</summary>
+    internal void CarryRulesTriggersFrom(Stack live, Func<TriggeredAbility, TriggeredAbility> rebind)
     {
         foreach (var (entry, id) in live.GetAll().Zip(live.GetEntryIds()))
         {
-            if (!Services.SiegeDefeat.Is(entry)) continue;
-            _objects.Push(rebind((TriggeredAbility)entry));
+            if (entry is not TriggeredAbility { Condition: ICopiableRulesTrigger } trigger) continue;
+            _objects.Push(rebind(trigger));
             _entryIds.Push(id);
         }
     }
@@ -300,8 +297,8 @@ public class Stack
     /// (InstanceId → cloned ICard) and <paramref name="playerMap"/> (original
     /// Player → cloned Player) to redirect source-card and target references.
     ///
-    /// Spells retain their identity, targets and announced X. The simulation
-    /// omits spell effects and all activated and triggered abilities (#5533).
+    /// Spells retain their identity, targets and announced X. Inherent rules triggers
+    /// are rebound with their firing. Other abilities and spell effects are omitted (#5533).
     ///
     /// The spells keep their relative stack order.
     /// </summary>
@@ -325,8 +322,14 @@ public class Stack
 
         // GetAll() returns bottom-to-top; push in that order so the original
         // bottom ends up at the bottom and the original top ends up on top.
-        foreach (var obj in src.GetAll())
+        foreach (var (obj, entryId) in src.GetAll().Zip(src.GetEntryIds()))
         {
+            if (obj is TriggeredAbility { Condition: ICopiableRulesTrigger } trigger)
+            {
+                clone._objects.Push((TriggeredAbility)rebind(trigger));
+                clone._entryIds.Push(entryId);
+                continue;
+            }
             if (obj is not Majik.Core.Spells.Spell spell)
             {
                 // Activated/triggered abilities carry captured closures over

@@ -47,8 +47,7 @@ public static class PrintedZoneAbilities
 {
     // CR 207.2c — ability words: italic labels with no rules meaning, whose
     // condition, if any, the ability's text states. Flavor words have none
-    // either (CR 207.2d). Any other word before the dash (max speed) changes
-    // what the line means and is not read here; forecast is read by itself.
+    // either (CR 207.2d). Forecast and max speed carry their own rules.
     private static readonly string[] AbilityWords =
     [
         "Channel", "Delirium", "Metalcraft", "Corrupted", "Threshold", "Domain", "Descend 4", "Descend 8",
@@ -109,21 +108,22 @@ public static class PrintedZoneAbilities
         var owner = card.Owner ?? controller;
         if (owner.Game?.Services is not { } services) return;
 
-        var built = card.Abilities.OfType<ActivatedAbility>()
+        var built = card.Abilities.Select(a => a is Effects.ConditionalSelfGrant grant ? grant.Ability : a).OfType<ActivatedAbility>()
             .Where(a => a.KeywordName is null && ActivationZone.IsOffBattlefield(a))
             .Select(ActivationZone.Of)
             .ToHashSet();
         foreach (var line in lines)
         {
             if (built.Contains(line.Zone)) continue;
-            if (Build(card, entity, owner, services, line) is { } ability) card.AddAbility(ability);
+            if (Build(card, entity, owner, services, line) is not { } ability) continue;
+            card.AddAbility(line.AbilityWord == SpeedRules.MaxSpeed ? SpeedRules.Grant(ability, line.Text) : ability);
         }
     }
 
     private static ActivatedAbility? Build(ICard card, CardEntity entity, Player owner, GameServices services, PrintedZoneLine line)
     {
         var forecast = line.AbilityWord == Forecast;
-        if (line.AbilityWord is { } word && !forecast && !AbilityWords.Contains(word)) return null;
+        if (line.AbilityWord is { } word && !forecast && word != SpeedRules.MaxSpeed && !AbilityWords.Contains(word)) return null;
         if (Costs(card, line.Cost) is not { } costs) return null;
 
         var effect = line.Effect;
@@ -161,7 +161,7 @@ public static class PrintedZoneAbilities
             sorcerySpeed: sorcerySpeed,
             canActivateCheckCtx: condition is null ? null : condition.IsMet)
         {
-            Label = line.Text,
+            Label = line.AbilityWord == SpeedRules.MaxSpeed ? $"{line.Cost}: {line.Effect}" : line.Text,
             ActivatedFrom = line.Zone,
             OnceEachTurn = onceEachTurn,
         };

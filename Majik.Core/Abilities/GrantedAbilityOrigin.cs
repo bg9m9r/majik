@@ -19,4 +19,9 @@ public sealed record GrantedAbilityOrigin(
     string FromCardName,
     Guid FromCardId,
     string GrantedByName,
-    Guid GrantedById);
+    Guid GrantedById)
+{
+    // CR 602.5c. A refresh of the same grant keeps its identity. Two paragraphs
+    // of one card, or two incarnations of the granting object, are distinct.
+    internal string? UseKey { get; init; }
+}

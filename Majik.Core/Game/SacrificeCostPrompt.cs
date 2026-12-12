@@ -118,6 +118,7 @@ public static class SacrificeCostPrompt
         ArgumentNullException.ThrowIfNull(canAffordTotal);
         foreach (var option in costs.OfType<IChooseCostOption>().Distinct(ReferenceEqualityComparer.Instance).Cast<IChooseCostOption>().ToList())
         {
+            CostWithSource.Bind(option, spell);
             if (!reask && option.ChosenOption is not null) continue;
             option.ChooseOption(null);
             var payable = option.CostOptions.Where(o => option.CanPayOption(actor, spell, o.Index)

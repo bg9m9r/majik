@@ -597,6 +597,14 @@ public class Player
     /// </summary>
     public Majik.Core.Game.Game? Game { get; private set; }
 
+    /// <summary>CR 702.179f. An effect reads 0 while this player has no speed.</summary>
+    public int Speed { get; internal set; }
+
+    /// <summary>CR 702.179e. This player's speed is 4.</summary>
+    public bool HasMaxSpeed => Speed == 4;
+
+    internal int? LastSpeedTriggerTurn { get; set; }
+
     private Cards.LastKnownStore? _detachedMemory;
 
     /// <summary>CR 608.2h — the last known information of this player's cards:
@@ -1029,6 +1037,8 @@ public class Player
         // EnergyCounters has private set — CommitCounters is internal and writes
         // the right field (no replacement bus in a sim shell; guard omitted).
         clone.EnergyCounters = EnergyCounters;
+        clone.Speed = Speed;
+        clone.LastSpeedTriggerTurn = LastSpeedTriggerTurn;
         // _otherCounters: copy all generic player-counter entries (Experience, etc.)
         foreach (var (type, count) in _otherCounters)
             clone._otherCounters[type] = count;

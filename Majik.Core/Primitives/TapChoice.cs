@@ -33,20 +33,24 @@ public static class TapChoice
         ArgumentNullException.ThrowIfNull(actor);
         ArgumentNullException.ThrowIfNull(decisions);
         cost.ChooseTapped(null); // a choice from an earlier activation is not this one's
-        var requirement = cost.Requirement;
         var eligible = cost.EligibleToTap(actor);
         // What the same payment already taps for mana cannot be tapped again.
         if (excluded is { Count: > 0 }) eligible = eligible.Where(p => !excluded.Contains(p)).ToList();
+        var chosen = await PickAsync(cost, actor, decisions, ctx, eligible, ct).ConfigureAwait(false);
+        cost.ChooseTapped(chosen);
+    }
+
+    internal static async Task<IReadOnlyList<Permanent>?> PickAsync(ITapChoiceCost cost, Player actor,
+        IDecisions decisions, Game.GameContext ctx, IReadOnlyList<Permanent> eligible, CancellationToken ct)
+    {
+        var requirement = cost.Requirement;
         // Strongest first for a power total, so the first Min candidates pay.
         if (requirement.TotalPower is not null)
             eligible = eligible.OrderByDescending(p => p.GetEffectivePower()).ToList();
-        if (requirement.Fewest(eligible) is not { } fewest) return; // unpayable: refused upstream
+        if (requirement.Fewest(eligible) is not { } fewest) return null; // unpayable: refused upstream
 
         if (IsForced(requirement, eligible))
-        {
-            cost.ChooseTapped(fewest);
-            return;
-        }
+            return fewest;
 
         var count = Math.Max(requirement.TotalPower is null ? 1 : 0, fewest.Count);
         var max = requirement.TotalPower is null ? fewest.Count : eligible.Count;
@@ -64,7 +68,7 @@ public static class TapChoice
             Tap = requirement,
         }), ct).ConfigureAwait(false);
 
-        cost.ChooseTapped(chosen.Cast<Permanent>().ToList());
+        return chosen.Cast<Permanent>().ToList();
     }
 
     // Only one selection pays: every eligible permanent is needed.

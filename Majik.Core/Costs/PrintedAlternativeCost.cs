@@ -254,7 +254,7 @@ public class PrintedAlternativeCost : IAlternativeCost
                         Fx.MoveToExile(taken);
                         break;
                     case AlternativeCostAction.Discard:
-                        Fx.DiscardCard(caster, taken, wasCost: true);
+                        Fx.DiscardCard(caster, taken, wasCost: true, source: card);
                         break;
                     case AlternativeCostAction.ReturnToHand:
                         Fx.BounceToHand(taken, Majik.Core.Services.ZoneServiceRegistry.Get(caster));

@@ -15,7 +15,7 @@ internal interface IFrameHost
     void Add(IAbility ability);
 
     /// <summary>A replacement effect of the card or of the copy (CR 614.12: as it enters).</summary>
-    void Replace<TIntent>(IReplacementEffect<TIntent> replacement) where TIntent : class;
+    void Replace<TIntent>(IReplacementEffect<TIntent> replacement, IAbility? requirement) where TIntent : class;
 
     void WhileOnBattlefield(Func<Action> register);
 }
@@ -52,15 +52,26 @@ public sealed class FrameBuildContext
     public Player Owner => Build.Owner;
 
     /// <summary>Put an ability on the card, or on the copy for as long as it lasts.</summary>
-    internal void Add(IAbility ability)
+    internal IAbility Add(IAbility ability, bool atMaxSpeed = false)
     {
+        if (_maxSpeed || atMaxSpeed) ability = Keywords.SpeedRules.Grant(ability, SourceParagraph?.Text);
         if (_gate is { } gate) _card.GateAbility(ability, gate);
         if (_host is not null) _host.Add(ability);
         else _card.AddFaceAbility(FaceOrdinal, ability, SourceParagraph);
+        return ability is ConditionalSelfGrant grant ? grant.Ability : ability;
     }
 
     // Set while the abilities of a section are materialized.
     private SectionGate? _gate;
+    private bool _maxSpeed;
+
+    internal void AtMaxSpeed(FrameDef frame)
+    {
+        var previous = _maxSpeed;
+        _maxSpeed = true;
+        try { frame.Materialize(this); }
+        finally { _maxSpeed = previous; }
+    }
 
     /// <summary>The abilities printed in a section of a Class or a Case: the permanent has them only while
     /// <paramref name="gate"/> holds (CR 716.2a, 719.3c).</summary>
@@ -101,28 +112,41 @@ public sealed class FrameBuildContext
     // CR 707.2. A copy effect gets its keyword markers from the copiable values.
     internal void AddMarker(KeywordAbility marker)
     {
-        if (_host is null) Add(marker);
+        if (_host is null || _maxSpeed) Add(marker);
     }
 
     /// <summary>Register a replacement effect for the card, or for the copy for as long as it lasts.</summary>
     internal void Replace<TIntent>(IReplacementEffect<TIntent> replacement) where TIntent : class
     {
         RefuseInASection();
+        IAbility? requirement = _maxSpeed ? new ReplacementAbility() : null;
+        if (requirement is not null) Add(requirement);
         if (_host is null)
-            Build.Services.Replacements.Register(new FaceReplacement<TIntent>(_card, FaceOrdinal, replacement));
-        else _host.Replace(replacement);
+            Build.Services.Replacements.Register(new FaceReplacement<TIntent>(_card, FaceOrdinal, replacement, requirement: requirement));
+        else _host.Replace(replacement, requirement);
     }
 
-    internal void WhileOnBattlefield(FrameDef frame, Func<Permanent, IReadOnlyList<ContinuousEffect>> build) =>
+    private sealed class ReplacementAbility : IAbility;
+    private sealed class StaticAbility : IAbility;
+
+    internal void WhileOnBattlefield(FrameDef frame, Func<Permanent, IReadOnlyList<ContinuousEffect>> build)
+    {
+        var maxSpeed = _maxSpeed;
+        var requirement = maxSpeed ? Add(new StaticAbility()) : null;
         WhileOnBattlefield(() =>
         {
             var effects = build((Permanent)Card);
-            foreach (var effect in effects) Build.Services.Effects.Register(effect);
+            foreach (var effect in effects)
+            {
+                if (requirement is not null) effect.RequiredAbility = (_card, requirement);
+                Build.Services.Effects.Register(effect);
+            }
             return () =>
             {
                 foreach (var effect in effects) Build.Services.Effects.Unregister(effect);
             };
-        }, frame);
+        }, maxSpeed ? new MaxSpeedDef(frame) { SourceParagraph = SourceParagraph } : frame);
+    }
 
     // CR 611.3a. Static effects and permissions follow the same face as abilities on the card.
     internal void WhileOnBattlefield(Func<Action> register, FrameDef? frame = null)

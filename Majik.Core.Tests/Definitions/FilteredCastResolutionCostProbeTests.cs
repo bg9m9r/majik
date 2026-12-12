@@ -1,3 +1,6 @@
+using Majik.Core.CardData;
+using Majik.Core.Random;
+using Majik.Core.Simulation;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
@@ -24,6 +27,211 @@ namespace Majik.Core.Tests.Definitions;
 
 public sealed class FilteredCastResolutionCostProbeTests
 {
+    [Fact]
+    public async Task ThreeSacrificesCanIncludeTheCreatureThatReducedTheLockedInCost()
+    {
+        using var game = new TestGame();
+        var payer = game.Alice;
+        var reducer = game.Place(payer, "Goblin Electromancer");
+        var bears = game.Place(payer, "Grizzly Bears");
+        var elf = game.Place(payer, "Llanowar Elves");
+        var spell = game.Place(payer, new Majik.Core.Cards.Instant("Cost probe", "{1}"), ZoneType.Hand);
+        var definition = SpellDefinition.Of() with { AdditionalCosts = [
+            new SacrificeACreatureAdditionalCost(), new SacrificeACreatureAdditionalCost(), new SacrificeACreatureAdditionalCost()] };
+        game.SetTurn(payer);
+        var flow = new SpellCastFlow(game.Services.Stack, game.Services.Zones, game.Services.EventBus);
+        Majik.Core.Payments.TotalCost.ForCast(spell, payer, game.Context(payer).AllPlayers, additional: definition.AdditionalCosts).Mana.IsZero.Should().BeTrue();
+        var agent = game.Script(payer);
+        agent.QueueChoice(options => [options.Single(o => ReferenceEquals(o, reducer))]);
+        agent.QueueChoice(options => [options.Single(o => ReferenceEquals(o, bears))]);
+        var stack = await flow.CastAsync(payer, spell, definition, agent, game.Context(payer),
+            payment: CastPayment.InFlow(Majik.Core.Payments.PaymentContext.For(payer)));
+        stack.PaidObjects.Should().HaveCount(3);
+        stack.PaidObjects.SelectMany(p => p.Objects).Select(p => p.Object).Distinct().Should().HaveCount(3);
+        reducer.Zone.Should().Be(ZoneType.Graveyard);
+        bears.Zone.Should().Be(ZoneType.Graveyard);
+        elf.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
+    [Fact]
+    public async Task VariableDiscardCannotNominateTheCardAlreadyNeededForAnotherPart()
+    {
+        using var game = new TestGame(carol: new());
+        var payer = game.Carol;
+        var spell = game.Place(payer, "Memnite", ZoneType.Hand);
+        var creature = game.Place(payer, "Grizzly Bears", ZoneType.Hand);
+        var land = game.Place(payer, "Forest", ZoneType.Hand);
+        var definition = SpellDefinition.Of() with {
+            AdditionalCosts = [DiscardFilteredCost.CreatureCard(), new DiscardXCardsAdditionalCost()]
+        };
+        var flow = new SpellCastFlow(game.Services.Stack, game.Services.Zones, game.Services.EventBus);
+        game.SetTurn(payer);
+        var discards = game.Record<DiscardedEvent>();
+        var sawVariable = false;
+        game.Script(payer).QueueChoice(options => {
+            sawVariable = true;
+            options.Should().NotContain(creature, "the filtered discard must use the only creature");
+            return [land];
+        });
+        await flow.CastAsync(payer, spell, definition, game.Script(payer), game.Context(payer));
+        sawVariable.Should().BeTrue();
+        discards.Should().HaveCount(2).And.OnlyContain(e => ReferenceEquals(e.Source, spell));
+        creature.Zone.Should().Be(ZoneType.Graveyard);
+        land.Zone.Should().Be(ZoneType.Graveyard);
+    }
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task CastRefusesWhenTheNextManaSourceLeaves(bool mustDiscard, bool returns)
+    {
+        using var game = new TestGame();
+        var payer = game.Alice;
+        var spell = game.Place(payer, new Instant("Payment probe", "{R}{G}"), ZoneType.Hand);
+        var first = game.Place(payer, new Land("Red well"));
+        var second = game.Place(payer, new Land("Green well"));
+        if (mustDiscard)
+        {
+            second.AddAbility(new ManaAbility(second, payer, ManaCost.Parse("{G}"),
+                ManaRead.Cost(() => !second.IsTapped), ManaAbilityCosts.Pays(new DiscardACardCost())));
+            game.Place(payer, "Island", ZoneType.Hand);
+        }
+        else second.AddAbility(new ManaAbility(second, payer, ManaCost.Parse("{G}")));
+
+        var firstResolved = false;
+        first.AddAbility(new ManaAbility(first, payer, ManaCost.Parse("{R}"), () => !first.IsTapped,
+            _ =>
+            {
+                firstResolved = true;
+                game.Services.Zones.Sacrifice(second, payer, new(first, IsCost: true));
+                if (returns)
+                    Fx.ReturnFromGraveyardToBattlefield(second, payer, game.Services.Zones);
+            }) { CostSacrificesOrDiscards = true });
+        var bears = game.Place(payer, "Grizzly Bears", ZoneType.Hand);
+        game.SetTurn(payer);
+        game.Script(payer).QueueManaFrom(first, second);
+
+        var flow = new SpellCastFlow(game.Services.Stack, game.Services.Zones, game.Services.EventBus);
+        var definition = SpellDefinition.Of() with { AdditionalCosts = [DiscardFilteredCost.CreatureCard()] };
+        var cast = () => flow.CastAsync(payer, spell, definition, game.Script(payer), game.Context(payer),
+            payment: CastPayment.InFlow(PaymentContext.For(payer)));
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*mana payment failed*");
+        spell.Zone.Should().Be(ZoneType.Hand);
+        firstResolved.Should().BeTrue();
+        bears.Zone.Should().Be(ZoneType.Hand);
+    }
+
+    [Fact]
+    public async Task SharedCreatureDiscardHasTwoCastingReceipts()
+    {
+        using var game = new TestGame();
+        var payer = game.Alice;
+        var spell = game.Place(payer, "Memnite", ZoneType.Hand);
+        var shared = DiscardFilteredCost.CreatureCard();
+        var definition = SpellDefinition.Of() with { AdditionalCosts = [shared, shared] };
+        var bears = game.Place(payer, "Grizzly Bears", ZoneType.Hand);
+        var elf = game.Place(payer, "Llanowar Elves", ZoneType.Hand);
+        var discards = game.Record<DiscardedEvent>();
+        game.SetTurn(payer);
+        var flow = new SpellCastFlow(game.Services.Stack, game.Services.Zones, game.Services.EventBus);
+        var onStack = await flow.CastAsync(payer, spell, definition, game.Script(payer), game.Context(payer));
+        onStack.PaidObjects.Select(part => part.PartIndex).Should().Equal(0, 1);
+        onStack.PaidObjects.SelectMany(part => part.Objects).Select(obj => obj.View.Name)
+            .Should().BeEquivalentTo(new[] { bears.Name, elf.Name });
+        discards.Should().HaveCount(2).And.OnlyContain(e => ReferenceEquals(e.Source, spell));
+    }
+
+    [Fact]
+    public async Task ManaAbilityDiscardsTwoAndLeavesTheSpellsNamedCard()
+    {
+        using var game = new TestGame(carol: new());
+        var payer = game.Carol;
+        var source = game.Place(payer, new Artifact("Mana outlet", "{1}"));
+        var manaCost = new DiscardFilteredCost(ObjectFilter.Is(CardType.Creature), 2);
+        source.AddAbility(new ManaAbility(source, payer, ManaCost.Parse("{G}"), () => manaCost.CanPay(payer),
+            ManaAbilityCosts.Pays(manaCost)));
+        var spell = game.Place(payer, new Instant("Payment probe", "{G}"), ZoneType.Hand);
+        var wurm = game.Place(payer, "Craw Wurm", ZoneType.Hand);
+        game.Place(payer, "Llanowar Elves", ZoneType.Hand);
+        game.Place(payer, "Grizzly Bears", ZoneType.Hand);
+        var definition = SpellDefinition.Of() with { AdditionalCosts = [new DiscardFilteredCost(ObjectFilter.Named("Craw Wurm"))] };
+        var discards = game.Record<DiscardedEvent>();
+        game.SetTurn(payer);
+        game.Script(payer).QueueManaFrom(source);
+        var flow = new SpellCastFlow(game.Services.Stack, game.Services.Zones, game.Services.EventBus);
+        var stack = await flow.CastAsync(payer, spell, definition, game.Script(payer), game.Context(payer),
+            payment: CastPayment.InFlow(PaymentContext.For(payer)));
+        discards.Should().HaveCount(3).And.OnlyContain(e => ReferenceEquals(e.Source, ReferenceEquals(e.Card, wurm) ? spell : source));
+        stack.PaidObjects.Should().ContainSingle().Which.Objects.Should().ContainSingle().Which.View.Name.Should().Be(wurm.Name);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task DiscardXPaysTheAnnouncedNumberAfterReservingTheCreature(int x)
+    {
+        using var game = new TestGame();
+        var payer = game.Alice;
+        var spell = game.Place(payer, "Memnite", ZoneType.Hand);
+        var bears = game.Place(payer, "Grizzly Bears", ZoneType.Hand);
+        game.Place(payer, "Forest", ZoneType.Hand);
+        var variable = new DiscardXCardsAdditionalCost();
+        var definition = SpellDefinition.Of() with { HasVariableX = true, XInManaCost = false,
+            AdditionalCosts = [variable, DiscardFilteredCost.CreatureCard()] };
+        game.SetTurn(payer);
+        var flow = new SpellCastFlow(game.Services.Stack, game.Services.Zones, game.Services.EventBus);
+        var onStack = await flow.CastAsync(payer, spell, definition, game.Script(payer), game.Context(payer), preChosenX: x);
+        onStack.ChosenX.Should().Be(x);
+        variable.Discarded.Should().HaveCount(x);
+        bears.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
+    [Fact]
+    public async Task ReturningAPermanentLeavesTheOnlyArtifactForSacrifice()
+    {
+        using var game = new TestGame(carol: new());
+        var payer = game.Alice;
+        var spell = game.Place(payer, "Memnite", ZoneType.Hand);
+        var artifact = game.Place(game.Carol, new Artifact("Required artifact", "{1}"));
+        using (game.Game.EnterScope()) artifact.ChangeController(payer);
+        var forest = game.Place(payer, "Forest");
+        var bounce = new ReturnAPermanentAdditionalCost();
+        var definition = SpellDefinition.Of() with { AdditionalCosts = [bounce,
+            new SacrificeFilteredCost(ObjectFilter.Is(CardType.Artifact), 1, "sacrifice an artifact")] };
+        game.SetTurn(payer);
+        var sacrifices = game.Record<PermanentSacrificedEvent>();
+        var flow = new SpellCastFlow(game.Services.Stack, game.Services.Zones, game.Services.EventBus);
+        await flow.CastAsync(payer, spell, definition, game.Script(payer), game.Context(payer));
+        bounce.Returned.Should().BeSameAs(forest);
+        artifact.Zone.Should().Be(ZoneType.Graveyard);
+        game.Carol.Zones.Graveyard.GetCards().Should().Contain(artifact);
+        sacrifices.Should().ContainSingle().Which.Cause.Should().Be(new SacrificeCause(spell, IsCost: true));
+    }
+
+    [Fact]
+    public async Task CastingCannotTapTheOnlyManaCreatureTwice()
+    {
+        using var game = new TestGame();
+        var payer = game.Alice;
+        var elf = game.Place(payer, "Llanowar Elves");
+        game.Place(payer, "Grizzly Bears", ZoneType.Hand);
+        var spell = game.Place(payer, new Instant("Payment probe", "{G}"), ZoneType.Hand);
+        var definition = SpellDefinition.Of() with { AdditionalCosts = [DiscardFilteredCost.CreatureCard(),
+            new TapUntappedPermanentsAdditionalCost(1, "a creature", p => p.IsEffectivelyCreature())] };
+        game.SetTurn(payer, turn: 2);
+        var total = TotalCost.ForCast(spell, payer, game.Context(payer).AllPlayers, additional: definition.AdditionalCosts);
+        var context = PaymentContext.For(payer);
+        Payment.IsPayable(total, context).Should().BeFalse();
+        var forest = game.Place(payer, "Forest");
+        Payment.Offers(total, context).Select(o => o.Source).Should().Equal(forest);
+        game.Script(payer).QueueManaFrom(forest);
+        var flow = new SpellCastFlow(game.Services.Stack, game.Services.Zones, game.Services.EventBus);
+        await flow.CastAsync(payer, spell, definition, game.Script(payer), game.Context(payer),
+            payment: CastPayment.InFlow(context));
+        ((Permanent)elf).IsTapped.Should().BeTrue();
+        ((Permanent)forest).IsTapped.Should().BeTrue();
+    }
+
     [Fact]
     public async Task BargainUsesThePermanentItsCasterChooses()
     {
@@ -74,14 +282,21 @@ public sealed class FilteredCastResolutionCostProbeTests
 
         var spell = await cast.CastAsync(payer, card, NeoformFactory.BuildSpellDefinition(payer, game.Services.Zones),
             agent, game.Context(payer));
+        var fork = SandboxGame.From(game.Players, new GameRandom(1), _ => new ScriptedAgent(), game.Services.Stack,
+            cardRepo: EmbeddedCardRepository.Shared);
+        ((Majik.Core.Spells.Spell)fork.State.Stack!.Top!).PaidObjects.Should().Equal(spell.PaidObjects);
         var paid = spell.PaidObjects.Should().ContainSingle().Which.Objects.Should().ContainSingle().Which.View;
         paid.ManaValue.Should().Be(manaValue);
         paid.Name.Should().Be(faceDown ? "" : "Grizzly Bears");
+        var beforeReturn = bears.Ref;
+        await game.Services.Zones.MoveCardAsync(bears, ZoneType.Graveyard, ZoneType.Battlefield,
+            ResolutionContext.For(payer, null, null, chosenTargets: null), payer);
+        bears.Ref.Should().NotBe(beforeReturn);
         SpellCopier.PushCopyOfTopSpell(game.Services.Stack, spell, game.Bob);
         ((Majik.Core.Spells.Spell)game.Services.Stack.Top!).PaidObjects.Should().Equal(spell.PaidObjects);
         await game.ResolveAsync();
 
-        bears.Zone.Should().Be(ZoneType.Graveyard);
+        bears.Zone.Should().Be(ZoneType.Battlefield);
         other.Zone.Should().Be(ZoneType.Battlefield);
         hit.Zone.Should().Be(ZoneType.Battlefield);
         another.Zone.Should().Be(ZoneType.Battlefield);
@@ -223,6 +438,40 @@ public sealed class FilteredCastResolutionCostProbeTests
         onStack.PaidObjects.Should().ContainSingle().Which.Objects.Should()
             .ContainSingle().Which.View.Name.Should().Be("Grizzly Bears");
         card.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ResolutionChoosesFromTheHandLeftByTheManaAbility(bool emptyHand)
+    {
+        using var game = new TestGame(carol: new());
+        var payer = game.Carol;
+        var source = game.Place(game.Alice, new Artifact("Payment offer", "{1}"));
+        var well = game.Place(payer, new Land("Red well"));
+        var first = game.Place(payer, "Forest", ZoneType.Hand);
+        var second = game.Place(payer, "Mountain", ZoneType.Hand);
+        well.AddAbility(new ManaAbility(well, payer, ManaCost.Parse("{R}"), () => true, p =>
+        {
+            Fx.DiscardCard(p, first, wasCost: true, source: well);
+            if (emptyHand) Fx.DiscardCard(p, second, wasCost: true, source: well);
+        }) { CostSacrificesOrDiscards = true });
+        PaymentReceipt? receipt = null;
+        var ability = new ActivatedAbility(source, game.Alice, effects: [new Effect("offer payment", async ctx =>
+        {
+            receipt = await ResolutionPayment.PayWithReceiptAsync(PaymentOffer.LoseLifeUnless(
+                payer, ManaCost.Parse("{R}"), 5, source, [DiscardFilteredCost.LandCard()]), ctx);
+        })]);
+        source.AddAbility(ability);
+        game.SetTurn(game.Alice);
+        var discards = game.Record<DiscardedEvent>();
+        game.Script(payer).QueueYesNo(true);
+        game.Script(payer).QueueManaFrom(well);
+        (await game.ActivateAsync(game.Alice, ability)).Should().BeTrue();
+        await game.ResolveAsync();
+        receipt!.Paid.Should().Be(!emptyHand);
+        discards.Should().HaveCount(2);
+        discards.Should().OnlyContain(e => ReferenceEquals(e.Source, emptyHand || ReferenceEquals(e.Card, first) ? well : source));
     }
 
     [Fact]

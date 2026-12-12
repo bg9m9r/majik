@@ -31,7 +31,7 @@ namespace Majik.Core.Costs;
 ///   pay {5}?") shares a queue with <see cref="DiscardACardCost"/>'s
 ///   deferred discard-target prompt.
 /// </summary>
-public sealed class DiscardACardOrPayManaAdditionalCost : IAddsManaToTotalCost, IChooseCardToDiscardCost, IChooseCostOption
+public sealed class DiscardACardOrPayManaAdditionalCost : CostWithSource, IAddsManaToTotalCost, IChooseCardToDiscardCost, IChooseCostOption
 {
     public static readonly ManaCost ManaAmount = ManaCost.Parse("{5}");
 

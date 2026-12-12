@@ -18,7 +18,9 @@ namespace Majik.Core.Payments;
 /// <param name="Bus">Where the payment's events go; null: none.</param>
 public sealed record PaymentContext(Player Payer, ContinuousEffectsService? Layers = null, IEventBus? Bus = null)
 {
-    /// <summary>The permanent the cost itself taps or sacrifices (an
+    internal Decisions.IDecisions? Decisions { get; init; }
+
+    /// <summary>The permanent the cost itself taps (an
     /// activated ability's own source, CR 602.2b): it makes no mana for this
     /// cost.</summary>
     public ICard? Exclude { get; init; }

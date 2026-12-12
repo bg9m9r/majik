@@ -151,12 +151,14 @@ public static class ManaAbilityCosts
     public static Action<Player> Pays(Costs.ICost cost)
     {
         ArgumentNullException.ThrowIfNull(cost);
-        return DeclareComponent(cost, player =>
-        {
-            var receipt = Payments.Payment.PayFromPool(
-                Payments.TotalCost.Of([cost], player, Mana.ManaSpendContext.None), Payments.PaymentContext.For(player));
-            if (!receipt.Paid) throw new InvalidOperationException(receipt.Failure);
-        });
+        return DeclareComponent(cost, player => PayComponent(cost, player, Mana.ManaSpendContext.None));
+    }
+
+    internal static void PayComponent(ICost cost, Player player, Mana.ManaSpendContext spend)
+    {
+        var receipt = Payments.Payment.PayFromPool(
+            Payments.TotalCost.Of([cost], player, spend), Payments.PaymentContext.For(player));
+        if (!receipt.Paid) throw new InvalidOperationException(receipt.Failure);
     }
 
     /// <summary>The declaration <paramref name="payer"/> carries; null for a

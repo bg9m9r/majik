@@ -18,3 +18,15 @@ public interface ITriggerCondition
     /// </summary>
     bool Matches(GameEvent e, ITriggeredAbility ability);
 }
+
+/// <summary>An inherent rules trigger whose firing can be rebound to a game copy,
+/// including while it is waiting for the stack.</summary>
+internal interface ICopiableRulesTrigger : ITriggerCondition;
+
+/// <summary>A trigger that records an actual firing. A legality query must leave
+/// that record alone, and reversing the action must undo it (CR 732.1).</summary>
+internal interface IRecordsTriggerFiring : ITriggerCondition
+{
+    void Queued(ITriggeredAbility firing);
+    void Withdrawn(ITriggeredAbility firing);
+}

@@ -20,7 +20,7 @@ namespace Majik.Core.Costs;
 /// avoided so multi-land boards keep agent control over which Mountain
 /// dies (e.g. shock lands vs basic Mountains).
 /// </summary>
-public sealed class SacrificeBasicLandCost : IAdditionalCost, ISacrificeChoiceCost
+public sealed class SacrificeBasicLandCost : CostWithSource, IAdditionalCost, ISacrificeChoiceCost
 {
     /// <summary>The chosen land to sacrifice.</summary>
     public ICard Target { get; private set; }
@@ -43,14 +43,14 @@ public sealed class SacrificeBasicLandCost : IAdditionalCost, ISacrificeChoiceCo
     public string Description => $"sacrifice a {RequiredSubtype}";
 
     public bool CanPay(Player caster) =>
-        SacrificeChoice.CanSacrifice(caster, Target, new(null, IsCost: true))
+        SacrificeChoice.CanSacrifice(caster, Target, Cause)
         && CurrentTypes.HasType(Target, CardType.Land)
         && CurrentTypes.HasSubtype(Target, RequiredSubtype);
 
     public bool Pay(Player caster)
     {
         if (!CanPay(caster)) return false;
-        SacrificeCostHelper.Sacrifice(caster, Target);
+        SacrificeCostHelper.Sacrifice(caster, Target, CostSource);
         return true;
     }
 
@@ -59,7 +59,7 @@ public sealed class SacrificeBasicLandCost : IAdditionalCost, ISacrificeChoiceCo
     public IReadOnlyList<Permanent> EligiblePermanents(Player player) =>
         player == null
             ? Array.Empty<Permanent>()
-            : SacrificeChoice.Eligible(player, c => CurrentTypes.HasType(c, CardType.Land) && CurrentTypes.HasSubtype(c, RequiredSubtype), new(null, IsCost: true));
+            : SacrificeChoice.Eligible(player, c => CurrentTypes.HasType(c, CardType.Land) && CurrentTypes.HasSubtype(c, RequiredSubtype), Cause);
 
     public void ChoosePermanents(IReadOnlyList<Permanent> chosen)
     {

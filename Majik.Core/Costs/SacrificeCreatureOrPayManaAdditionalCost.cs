@@ -21,7 +21,7 @@ namespace Majik.Core.Costs;
 /// no option asked (a test or an engine-made cast) a creature is sacrificed
 /// while there is one, else the mana is paid.
 /// </summary>
-public sealed class SacrificeCreatureOrPayManaAdditionalCost : IAddsManaToTotalCost, ISacrificeChoiceCost, IChooseCostOption
+public sealed class SacrificeCreatureOrPayManaAdditionalCost : CostWithSource, IAddsManaToTotalCost, ISacrificeChoiceCost, IChooseCostOption
 {
     private readonly IEventBus? _eventBus;
     private Permanent? _chosenSacrifice;
@@ -59,8 +59,8 @@ public sealed class SacrificeCreatureOrPayManaAdditionalCost : IAddsManaToTotalC
     public bool CanPayOption(Player caster, ICard? spell, int index) =>
         caster != null && (index != 0 || Creatures(caster).Count > 0);
 
-    private static IReadOnlyList<Permanent> Creatures(Player caster) =>
-        SacrificeChoice.Eligible(caster, SacrificeChoice.IsCreature, new(null, IsCost: true));
+    private IReadOnlyList<Permanent> Creatures(Player caster) =>
+        SacrificeChoice.Eligible(caster, SacrificeChoice.IsCreature, Cause);
 
     /// <summary>CR 701.21a — the creatures the caster controls, unless the mana was chosen.</summary>
     public IReadOnlyList<Permanent> EligiblePermanents(Player player) =>
@@ -82,7 +82,7 @@ public sealed class SacrificeCreatureOrPayManaAdditionalCost : IAddsManaToTotalC
             // CR 400.7 — the choice counts only while it is still eligible.
             var sacPick = _chosenSacrifice is { } c && eligible.Contains(c) ? c : eligible[0];
             _chosenSacrifice = null;
-            SacrificeCostHelper.Sacrifice(caster, sacPick);
+            SacrificeCostHelper.Sacrifice(caster, sacPick, CostSource);
             Sacrificed = sacPick;
             return true;
         }

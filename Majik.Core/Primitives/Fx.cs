@@ -446,7 +446,7 @@ public static class Fx
     /// <param name="eventBus">Optional explicit bus. When supplied the
     /// <see cref="DiscardedEvent"/> is published there directly; otherwise the
     /// player's registered bus (via <see cref="EventBusRegistry"/>) is used.</param>
-    public static void DiscardCard(Player player, ICard card, bool wasCost, IEventBus? eventBus = null, bool forCycling = false)
+    public static void DiscardCard(Player player, ICard card, bool wasCost, IEventBus? eventBus = null, bool forCycling = false, ICard? source = null)
     {
         if (player is null) throw new ArgumentNullException(nameof(player));
         if (card is null) throw new ArgumentNullException(nameof(card));
@@ -476,7 +476,10 @@ public static class Fx
         {
             // ZoneService owns the hand-removal + add-to-(replaced)-destination
             // and the CardMovedEvent publish; do NOT pre-remove the card.
-            zones.MoveCard(card, ZoneType.Hand, requestedDest, controller: player);
+            if (requestedDest == ZoneType.Exile)
+                zones.MoveCard(card, ZoneType.Hand, ZoneType.Exile, controller: player);
+            else
+                zones.MoveCard(card, ZoneType.Hand, ZoneType.Graveyard, controller: player);
         }
         else if (replacements is not null && card.Zone == ZoneType.Hand)
         {
@@ -504,11 +507,11 @@ public static class Fx
             card.SetZone(ZoneType.Graveyard);
         }
 
-        if (zones is null) FinishDiscard(player, card, wasCost, bus, forCycling);
-        else zones.AfterTheseMoves(() => FinishDiscard(player, card, wasCost, bus, forCycling));
+        if (zones is null) FinishDiscard(player, card, wasCost, bus, forCycling, source);
+        else zones.AfterTheseMoves(() => FinishDiscard(player, card, wasCost, bus, forCycling, source));
     }
 
-    private static void FinishDiscard(Player player, ICard card, bool wasCost, IEventBus? bus, bool forCycling)
+    private static void FinishDiscard(Player player, ICard card, bool wasCost, IEventBus? bus, bool forCycling, ICard? source)
     {
         // CR 702.35c — once a Madness card sits in exile, open the
         // cast-for-madness-cost window by granting the controller a temporary
@@ -549,7 +552,7 @@ public static class Fx
             }
         }
 
-        bus?.Publish(new DiscardedEvent(player, card, wasCost) { ForCycling = forCycling });
+        bus?.Publish(new DiscardedEvent(player, card, wasCost) { ForCycling = forCycling, Source = source });
     }
 
     /// <summary>

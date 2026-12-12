@@ -44,6 +44,7 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
     internal static ObjectPayment.Part? CardChoiceOf(IManaAbility ability, Player payer)
     {
         var component = SacrificeOf(ability) ?? (object?)ability.ExtraCost?.Component;
+        CostWithSource.Bind(component, ability.Source as ICard);
         if (component is IObjectSelectionCost selected) selected.Selection.Bind(payer, ability.Source as ICard);
         return ObjectPayment.Describe(component, payer);
     }
@@ -98,7 +99,8 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
         var life = reservedLife + (spend?.ReservedLife ?? 0);
         if (!CanPayLife(life, keepLastLife && life > 0)) return false;
         return spend?.ObjectCosts is not { Count: > 0 } costs || ObjectPayment.CanFinish(Payer, costs,
-            card => IsUnavailable(card) || Reserved(spend?.Taken, card), spend.Value.ObjectNominations);
+            card => IsUnavailable(card) || Reserved(spend?.Taken, card),
+            card => IsUnavailable(card) || Tapped.Contains(card) || Reserved(spend?.Tapped, card), spend.Value.ObjectNominations);
     }
 
     public IEnumerable<(IManaAbility Step, ManaPaymentState After)> Advance(IManaAbility ability,
@@ -182,39 +184,27 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
     private IEnumerable<(IReadOnlyList<ICard> Selected, bool Tap)> Choices(IManaAbility ability,
         ManaSpendContext? spend, IReadOnlyList<ICard>? named, Func<ICard, object>? equivalent, IReadOnlyList<ICard>? prefix)
     {
-        var component = ability.ExtraCost?.Component;
         if (CardChoiceOf(ability, Payer) is { } choice)
         {
-            var eligible = choice.Eligible.Where(c => CanTake(c, spend)).ToArray();
+            bool tap = choice.Cost is ITapChoiceCost;
+            var eligible = choice.Eligible.Where(card => tap
+                ? !IsUnavailable(card) && !Tapped.Contains(card) && !Reserved(spend?.Tapped, card) && !Reserved(spend?.Attacking, card)
+                : CanTake(card, spend)).ToArray();
             prefix ??= [];
             if (prefix.Distinct().Count() != prefix.Count || !prefix.All(eligible.Contains)) yield break;
-            var groups = named is not null
-                ? choice.Allows(Payer, named) && named.Distinct().Count() == named.Count && named.All(eligible.Contains)
-                    ? [named] : Array.Empty<IReadOnlyList<ICard>>()
-                : choice.Selection is { HasGroupConditions: true } selection
-                    ? selection.Groups(Payer, eligible.Cast<Card>().ToArray(), prefix.Cast<Card>().ToArray())
-                    : Select(eligible.Where(card => !prefix.Contains(card)), choice.Count - prefix.Count, null, equivalent)
-                        .Select(rest => (IReadOnlyList<ICard>)[.. prefix, .. rest]);
-            foreach (var group in groups)
-                yield return (group, false);
-        }
-        else if (component is ITapChoiceCost tap)
-        {
-            var eligible = tap.EligibleToTap(Payer)
-                .Where(p => !IsUnavailable(p) && !Tapped.Contains(p) && !Reserved(spend?.Tapped, p) && !Reserved(spend?.Attacking, p))
-                .ToList();
-            if (tap.Requirement.TotalPower != null)
+            if (named is not null)
             {
-                var chosen = named == null ? tap.Requirement.Fewest(eligible) : named.OfType<Permanent>().ToList();
-                if (chosen != null && (named == null || chosen.Count == named.Count)
-                    && chosen.All(eligible.Contains) && tap.Requirement.Refusal(chosen) is null)
-                    yield return (chosen, true);
+                if (choice.Allows(Payer, named) && named.Distinct().Count() == named.Count && named.All(eligible.Contains))
+                    yield return (named, tap);
+                yield break;
             }
-            else
-            {
-                foreach (var group in Select(eligible, tap.Requirement.Count, named, equivalent))
-                    yield return (group, true);
-            }
+
+            var selection = choice.GroupSelection;
+            var groups = selection is { HasGroupConditions: true }
+                ? selection.Groups(Payer, eligible.Cast<Card>().ToArray(), prefix.Cast<Card>().ToArray())
+                : Select(eligible.Where(card => !prefix.Contains(card)), choice.Count - prefix.Count, null, equivalent)
+                    .Select(rest => (IReadOnlyList<ICard>)[.. prefix, .. rest]);
+            foreach (var group in groups) yield return (group, tap);
         }
         else if (named is null or { Count: 0 }) yield return ([], false);
     }

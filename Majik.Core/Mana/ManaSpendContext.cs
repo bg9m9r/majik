@@ -84,8 +84,15 @@ public readonly struct ManaSpendContext
     /// (<see cref="Tapped"/> has the rule).</summary>
     public IReadOnlyCollection<ICard>? Taken { get; private init; }
 
-    internal IReadOnlyList<object>? ObjectCosts { get; private init; }
-    internal IReadOnlyDictionary<object, ObjectPayment.Nomination>? ObjectNominations { get; init; }
+    internal IReadOnlyList<ObjectPayment.Entry>? ObjectCosts { get; private init; }
+    internal IReadOnlyDictionary<int, ObjectPayment.Nomination>? ObjectNominations { get; init; }
+    internal bool HasTapChoices { get; private init; }
+
+    internal ManaSpendContext ReadEligibility(Players.Player payer) =>
+        ObjectCosts is { } entries && entries.Any(entry => entry.Part is null)
+            && !(entries.Count == 1 && entries[0].Cost is Costs.IObjectSelectionCost && ObjectNominations is null)
+            ? this with { ObjectCosts = entries.Select(entry => entry.Read(payer)).ToArray() } : this;
+
     internal bool ReusesFixedObject { get; private init; }
     internal int ReservedLife { get; private init; }
     internal bool HasReservations => ObjectCosts is not null || ReservedLife > 0 || ReusesFixedObject;
@@ -93,16 +100,22 @@ public readonly struct ManaSpendContext
     internal ManaSpendContext Reserving(IEnumerable<object> costs, Players.Player payer, int alternativeLife = 0,
         ICard? source = null)
     {
-        List<object>? objects = null;
+        List<ObjectPayment.Entry>? objects = null;
         var life = alternativeLife;
         var reserved = this;
         var repeated = false;
+        var hasTapChoices = false;
+        var index = -1;
         foreach (var cost in costs)
         {
+            index++;
             var part = cost is Costs.OneOfAdditionalCost { ChosenCost: { } chosen } ? chosen : cost;
+            Costs.CostWithSource.Bind(part, source ?? Spell?.Card ?? AbilitySource);
+            hasTapChoices |= part is Costs.ITapChoiceCost;
             if (ObjectPayment.ConsumesObjects(part))
             {
-                (objects ??= []).Add(part);
+                (objects ??= []).Add(new(index, part, source ?? Spell?.Card ?? AbilitySource,
+                    part is Costs.DiscardXCardsAdditionalCost ? Spell?.ChosenX : null));
                 if (part is Costs.IObjectSelectionCost selected)
                     selected.Selection.Bind(payer, source ?? Spell?.Card ?? AbilitySource);
             }
@@ -118,6 +131,7 @@ public readonly struct ManaSpendContext
             ICard? taken = part switch
             {
                 Costs.SacrificeSelfCost sacrifice => sacrifice.Self,
+                Costs.SacrificeCreatureCost sacrifice => sacrifice.Target,
                 Costs.DiscardSelfCost discard => discard.Self,
                 Costs.AdditionalCost { CostType: Costs.AdditionalCostType.Sacrifice } additional => additional.Permanent,
                 _ => null,
@@ -128,10 +142,13 @@ public readonly struct ManaSpendContext
                 reserved = reserved.Taking([taken]);
             }
             if (part is Costs.AdditionalCost { CostType: Costs.AdditionalCostType.Tap, Permanent: { } tapped })
+            {
+                repeated |= reserved.Tapped?.Contains(tapped) == true;
                 reserved = reserved.Withholding([tapped]);
+            }
         }
         if (objects is not null && Spell is { } spell) reserved = reserved.Taking([spell.Card]);
-        return reserved with { ObjectCosts = objects, ReservedLife = life, ReusesFixedObject = repeated };
+        return reserved with { ObjectCosts = objects, HasTapChoices = hasTapChoices, ReservedLife = life, ReusesFixedObject = repeated };
     }
 
     /// <summary>CR 508.1f, 508.1i — the creatures that tap to attack: they are

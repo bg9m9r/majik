@@ -113,6 +113,8 @@ public class Spell : ISpell, IHoldsObjects
     internal void CopyTargetsFrom(Spell original)
     {
         RetargetRequests = original.RetargetRequests;
+        DamageDivisionSlot = original.DamageDivisionSlot;
+        ChosenDamageDivision = original.ChosenDamageDivision;
         // Each as the object the original's target is (CR 707.10, 400.7).
         _chosen.ReplaceWith(original._chosen.AllHeld);
         _slotSizes = original._slotSizes?.ToArray();
@@ -124,110 +126,39 @@ public class Spell : ISpell, IHoldsObjects
         }
     }
 
-    /// <summary>
-    /// CR 707.10c — the new targets chosen for a copy, one list per target
-    /// slot of the original. The slot record (and so the copy's own effects,
-    /// rebuilt as it resolves) follows the new choice, which may change the
-    /// number of targets in a slot ("up to" requests).
-    /// <para>CR 400.7 — a target of a slot in <paramref name="chosenAnew"/> was
-    /// chosen for the copy and is held as the object it is now, also when it is
-    /// the card the original targeted (which may have left and come back
-    /// since). A target the copy kept stays the object the original's is.</para>
-    /// </summary>
-    internal void SetCopyTargetSlots(
-        IReadOnlyList<IReadOnlyList<object>> slots, IReadOnlyCollection<int>? chosenAnew = null)
+    internal int? DamageDivisionSlot { get; set; }
+
+    internal IReadOnlyList<DamageAllocation>? ChosenDamageDivision { get; set; }
+
+    internal HeldTargets HeldTargetsForChange()
     {
-        var previous = _chosen.AllHeld.ToList();
-        var held = new List<HeldTarget>();
-        for (var slot = 0; slot < slots.Count; slot++)
+        if (_slotSizes is null)
+            return new HeldTargets(_chosen.AllHeld.Select(target => (IReadOnlyList<HeldTarget>)[target]).ToArray());
+        var at = 0;
+        return new HeldTargets(_slotSizes.Select(size =>
         {
-            var anew = chosenAnew?.Contains(slot) == true;
-            foreach (var t in slots[slot])
-            {
-                var kept = anew ? null : previous.FirstOrDefault(p => ReferenceEquals(p.Chosen, t));
-                held.Add(kept ?? HeldTarget.Take(t));
-            }
-        }
-        _chosen.ReplaceWith(held);
-        // A slot record the choice no longer fits (a different number of
-        // targets) is dropped; the kept targets still keep their objects
-        // (CR 400.7).
-        if (_slotSizes is not null && slots.Count == _slotSizes.Length)
-            _slotSizes = slots.Select(s => s.Count).ToArray();
-        else if (held.Count != previous.Count)
-            _slotSizes = null;
+            var slot = _chosen.AllHeld.Skip(at).Take(size).ToArray();
+            at += size;
+            return (IReadOnlyList<HeldTarget>)slot;
+        }).ToArray());
     }
 
-    /// <summary>
-    /// CR 115.7 — a redirect changes the target at <paramref name="index"/> to
-    /// <paramref name="newTarget"/>. The new target is held to the same rules
-    /// as an announced one from here on (CR 608.2b): the same object, still
-    /// targetable, still meeting the target request of its slot.
-    /// </summary>
-    public void RedirectTarget(int index, object newTarget)
+    internal IReadOnlyList<object> CurrentHeldTargets() =>
+        _chosen.AllHeld.Select(target => target.Current).OfType<object>().ToArray();
+
+    internal void CommitTargetChange(HeldTargets targets, IReadOnlyList<DamageAllocation>? division)
     {
-        ArgumentNullException.ThrowIfNull(newTarget);
-        // Taken as the object it is now (CR 400.7).
-        ChosenTargets[index] = newTarget;
-        // CR 115.7, 601.2c — the new target becomes a target of this spell
-        // (ward, "becomes the target of"; #5300).
-        Majik.Core.Stack.OntoTheStack.TargetsChanged(Controller?.Game?.Services.EventBus, this, [newTarget]);
+        _chosen.ReplaceWith(targets.Slots.SelectMany(slot => slot));
+        ChosenDamageDivision = division;
+        _effectsBuiltFor = null;
     }
 
-    /// <summary>
-    /// CR 115.7 — change the target at <paramref name="index"/> to
-    /// <paramref name="newTarget"/> only if it is a legal target for this
-    /// spell: not the spell itself (CR 115.5), not the current target,
-    /// targetable by the spell (hexproof, shroud, protection), and, with the
-    /// live game, offered by the slot's target request for the spell's
-    /// controller (the pool the cast offered). False, with nothing changed,
-    /// otherwise ("if the new target is illegal, the target doesn't change").
-    /// </summary>
+    /// <summary>CR 115.7b � change one announced position.</summary>
     public bool TryRedirectTarget(int index, object newTarget, GameContext? game = null)
     {
-        if (!IsLegalNewTarget(index, newTarget, game)) return false;
-        RedirectTarget(index, newTarget);
-        return true;
-    }
-
-    /// <summary>The legal new targets for the slot at <paramref name="index"/>
-    /// among <paramref name="candidates"/> (see <see cref="TryRedirectTarget"/>).</summary>
-    public bool IsLegalNewTarget(int index, object newTarget, GameContext? game)
-    {
         ArgumentNullException.ThrowIfNull(newTarget);
-        if (index < 0 || index >= ChosenTargets.Count) return false;
-        if (ReferenceEquals(newTarget, this) || ReferenceEquals(newTarget, ChosenTargets[index])) return false;
-        // #4601 — CR 115.7: the new target must be legal for the slot's
-        // requirement, by the one evaluation (TargetEvaluator) the cast offered
-        // the old one from and the CR 608.2b recheck reads.
-        var who = new Majik.Core.Targeting.TargetChooser(Controller, Card) { Self = this };
-        if (RequestForTarget(index) is { } request)
-            return Majik.Core.Targeting.TargetEvaluator.StillLegal(request.Spec, newTarget, game is null ? null : AsController(game), who);
-        return Majik.Core.Targeting.TargetCandidateService.IsTargetableBy(newTarget, Controller, Card);
+        return new TargetChange(this, game).TryReplace(index, newTarget, Controller.Game?.Services.EventBus);
     }
-
-    /// <summary>The live pool the slot's request offers this spell's
-    /// controller (the cast's pool, with the category fallback). A spell that
-    /// recorded no request for the slot (a copy, a test spell) gets every
-    /// player and battlefield permanent; <see cref="IsLegalNewTarget"/> then
-    /// filters.</summary>
-    public IReadOnlyList<object> CandidatesForTarget(int index, GameContext game)
-    {
-        if (RequestForTarget(index) is { } request)
-            return Majik.Core.Targeting.TargetCollection.ResolveLivePool(request, AsController(game), source: Card);
-        return game.AllPlayers.Cast<object>()
-            .Concat(game.AllPlayers.SelectMany(p => p.Zones.Battlefield.GetCards()))
-            .ToList();
-    }
-
-    private GameContext AsController(GameContext game) =>
-        ReferenceEquals(game.Self, Controller)
-            ? game
-            : new GameContext(Controller, game.AllPlayers, game.ActivePlayer, game.TurnNumber,
-                game.CurrentPhase, game.Stack, game.LandPlayAvailable, game.TurnState)
-            {
-                RefusesUnimplementedCards = game.RefusesUnimplementedCards,
-            };
 
     /// <summary>The target request that governs <see cref="ChosenTargets"/>[<paramref name="index"/>]
     /// (CR 601.2c), when the cast recorded one per slot.</summary>
@@ -248,7 +179,7 @@ public class Spell : ISpell, IHoldsObjects
     /// <see cref="ChosenTargets"/> is still legal.
     /// <para>For every spell, however it was built: CR 400.7 — it is still the
     /// object it was when it became this spell's target (announced, written to
-    /// <see cref="ChosenTargets"/>, or redirected via <see cref="RedirectTarget"/>;
+    /// <see cref="ChosenTargets"/>, or changed through <see cref="TargetChange"/>;
     /// <see cref="HeldTarget.Current"/>). A card that has changed zones since is
     /// a new object.</para>
     /// <para>For a spell cast through SpellCastFlow, also #4601 — CR 608.2b /
@@ -583,7 +514,7 @@ public class Spell : ISpell, IHoldsObjects
     /// when <c>null</c> / empty (or no live agent is supplied), the copy keeps
     /// the original's chosen targets verbatim — the prior behaviour.</para>
     /// </summary>
-    public IReadOnlyList<Majik.Core.Players.Agents.TargetRequest>? RetargetRequests { get; set; }
+    public IReadOnlyList<TargetRequest?>? RetargetRequests { get; set; }
 
     /// <summary>
     /// CR 112.1 / 608.2h — the object the spell is: the card as it was put on the
@@ -600,8 +531,14 @@ public class Spell : ISpell, IHoldsObjects
     /// <summary>This spell's targets in a simulated copy of the game, where
     /// <paramref name="copyOf"/> gives the copy's object for one of this
     /// game's: each is the same object there (CR 400.7).</summary>
-    internal void CopyTargetsInto(Spell copy, Func<object, object> copyOf) =>
+    internal void CopyTargetsInto(Spell copy, Func<object, object> copyOf)
+    {
         copy._chosen.ReplaceWith(_chosen.AllHeld.Select(t => t.CopyFor(copyOf)));
+        copy._slotSizes = _slotSizes?.ToArray();
+        copy.DamageDivisionSlot = DamageDivisionSlot;
+        copy.ChosenDamageDivision = ChosenDamageDivision?.Select(share =>
+            share with { Target = copyOf(share.Target) }).ToArray();
+    }
 
     public Spell(ICard card, Player controller, IEnumerable<ITarget>? targets = null, IEnumerable<ICost>? costs = null, IEnumerable<IEffect>? effects = null)
     {

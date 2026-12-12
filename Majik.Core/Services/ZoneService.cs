@@ -59,7 +59,7 @@ public partial class ZoneService
     /// the status it enters with, which replacements may change (CR 614.1d). It
     /// never becomes tapped (CR 603.2e).</param>
     public void MoveCard(ICard card, ZoneType fromZone, ZoneType toZone, Player? controller = null, bool entersTapped = false, AuraEntry? auraEntry = null) =>
-        MoveCard(card, fromZone, toZone, controller, entersTapped, sacrificed: false, auraEntry);
+        ApplyMove(new ZoneMove(Revealed(card), toZone, controller, entersTapped) { AuraEntry = auraEntry }, fromZone);
 
     /// <summary>
     /// CR 701.21a — sacrifice <paramref name="card"/>: it moves from the battlefield
@@ -74,7 +74,7 @@ public partial class ZoneService
     {
         ArgumentNullException.ThrowIfNull(card);
         if (!SacrificeChoice.CanSacrifice(payer ?? card.Controller ?? card.Owner, card, cause)) return;
-        MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard, controller: null, entersTapped: false, sacrificed: true);
+        ApplyMove(new ZoneMove(Revealed(card), ZoneType.Graveyard) { Sacrificed = true, SacrificeCause = cause }, ZoneType.Battlefield);
     }
 
     /// <summary>CR 701.21a, 610.3 - sacrifice <paramref name="cards"/> as one event and make the
@@ -87,16 +87,13 @@ public partial class ZoneService
         ArgumentNullException.ThrowIfNull(cards);
         var cause = new SacrificeCause(ctx.SourceCard ?? ctx.Source, IsCost: false);
         return MoveCardsToAsync(cards.Where(card => SacrificeChoice.CanSacrifice(card.Controller ?? card.Owner, card, cause))
-            .Select(card => new ZoneMove(card, ZoneType.Graveyard) { Sacrificed = true }).ToArray(), ctx);
+            .Select(card => new ZoneMove(card, ZoneType.Graveyard) { Sacrificed = true, SacrificeCause = cause }).ToArray(), ctx);
     }
 
-    private void MoveCard(ICard card, ZoneType fromZone, ZoneType toZone, Player? controller, bool entersTapped, bool sacrificed, AuraEntry? auraEntry = null)
+    private void ApplyMove(ZoneMove move, ZoneType fromZone)
     {
-        card = Revealed(card);
-        if (AlreadyMovingTogether(card)) return; // CR 400.7, 704.3 — the first move stands (#5293)
-        if (IsTokenThatLeft(card, fromZone)) return;
-        if (RefusedForALeaver(card, toZone, controller)) return; // CR 800.4b, 800.4d
-        var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped, Sacrificed = sacrificed, AuraEntry = auraEntry };
+        var intent = IntentFor(move, fromZone);
+        if (intent is null) return;
         if (_replacements != null)
         {
             var replaced = _replacements.Apply(intent);
@@ -105,7 +102,7 @@ public partial class ZoneService
             intent = replaced;
         }
 
-        CommitMove(card, fromZone, intent, requested: toZone);
+        CommitMove(move.Card, fromZone, intent, requested: move.To);
     }
 
     /// <summary>
@@ -191,6 +188,7 @@ public partial class ZoneService
             EntersFlipped = move.EntersFlipped,
             AuraEntry = move.AuraEntry,
             Sacrificed = move.Sacrificed,
+            SacrificeCause = move.SacrificeCause,
             CastX = move.CastX,
         };
         return move.EntersWith is { } counters ? intent.WithExtraCounter(counters.Type, counters.Amount) : intent;

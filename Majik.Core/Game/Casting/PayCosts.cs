@@ -22,6 +22,17 @@ internal sealed class PayCosts : PayCostsStage<CastProposal, CastStageContext>, 
     /// <summary>The dry run: 601.2g's has shown the total can be paid.</summary>
     public DryStep<CastProposal> DryRun(CastProposal proposal, CastDryContext context) => proposal;
 
+    protected override async Task<CastProposal> ChooseAfterManaAsync(CastProposal proposal,
+        CastStageContext context, CancellationToken ct)
+    {
+        if (proposal.Additional.IsEmpty && proposal.Alternative is null) return proposal;
+        var cost = await Payment.ChooseObjectPartsAsync(proposal.ToPay!, proposal.Context!, proposal.Card,
+            proposal.Context!.Decisions!, context.Game, ct).ConfigureAwait(false);
+        await AdditionalCostChooserPrompt.ChooseNonconsumingAsync(proposal.Additional, proposal.Caster,
+            proposal.Context.Decisions!, context.Game, ct).ConfigureAwait(false);
+        return proposal with { ToPay = cost };
+    }
+
     protected override CastProposal Paid(CastProposal proposal, PaymentReceipt receipt)
     {
         if (proposal.Payment is { } payment)

@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using Majik.Core.Targeting;
 using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -35,8 +37,14 @@ namespace Majik.Core.Costs;
 /// <see cref="Targets"/> is set, every nominated card must be in the
 /// caster's hand or the cost is illegal (CR 117.1).
 /// </summary>
-public sealed class DiscardXCardsAdditionalCost : IChooseAdditionalCostPayment
+public sealed class DiscardXCardsAdditionalCost : IChooseAdditionalCostPayment, IObjectSelectionCost
 {
+    private readonly ObjectCostSelection _selection = new(ObjectCostAction.Discard, ObjectFilter.Any, 0, null,
+        new ObjectCostGroup(Range: new()));
+    private ImmutableArray<PaidObject> _paid;
+    ObjectCostSelection IObjectSelectionCost.Selection => _selection;
+    ImmutableArray<PaidObject> IObjectSelectionCost.PaidObjects => _paid;
+
     /// <summary>
     /// Optional pre-supplied set of cards to discard. When null, all cards
     /// currently in the caster's hand are discarded (the v1 default —
@@ -67,6 +75,7 @@ public sealed class DiscardXCardsAdditionalCost : IChooseAdditionalCostPayment
     {
         if (caster == null) return false;
         if (Targets == null) return true;
+        if (Targets.Distinct().Count() != Targets.Count) return false;
         foreach (var c in Targets)
         {
             if (c == null) return false;
@@ -84,21 +93,13 @@ public sealed class DiscardXCardsAdditionalCost : IChooseAdditionalCostPayment
         if (caster == null) return false;
         if (!CanPay(caster)) return false;
 
-        var picks = Targets != null
-            ? Targets.ToList()
-            : caster.Zones.Hand.GetCards().ToList();
-
-        var discarded = new List<ICard>(picks.Count);
-        foreach (var pick in picks)
-        {
-            if (!caster.Zones.Hand.ContainsCard(pick)) continue;
-            // CR 701.8 — route through the central discard chokepoint so a
-            // DiscardedEvent fires per card (wasCost: true).
-            Majik.Core.Primitives.Fx.DiscardCard(caster, pick, wasCost: true);
-            discarded.Add(pick);
-        }
-
-        Discarded = discarded;
+        _selection.Choose(Targets ?? caster.Zones.Hand.GetCards().ToArray());
+        var (cards, paid) = _selection.Take(caster, Description, allowDefault: false);
+        using (Majik.Core.Services.ZoneService.SimultaneouslyIn(caster))
+            foreach (var card in cards)
+                Majik.Core.Primitives.Fx.DiscardCard(caster, card, wasCost: true, source: _selection.PaymentBy(caster).Cause.Source);
+        Discarded = cards;
+        _paid = paid;
         return true;
     }
 
@@ -119,15 +120,14 @@ public sealed class DiscardXCardsAdditionalCost : IChooseAdditionalCostPayment
         var hand = caster.Zones.Hand.GetCards().ToList();
         if (hand.Count == 0) return null;
 
-        return new ChoiceRequest(
-            Kind: ChoiceKind.PickN,
-            Description: $"Choose cards to discard ({Description})",
-            Min: 0,
-            Max: hand.Count,
-            Candidates: hand.Cast<object>().ToList(),
-            Intent: BotIntent.None,
-            Optional: true);
+        return Request(hand);
     }
+
+    internal ChoiceRequest Request(IReadOnlyList<ICard> candidates, int? count = null) => new(
+        Kind: ChoiceKind.PickN,
+        Description: $"Choose cards to discard ({Description})",
+        Min: count ?? 0, Max: count ?? candidates.Count, Candidates: candidates,
+        Intent: BotIntent.None, Optional: count is null or 0);
 
     /// <inheritdoc/>
     public void ApplyChoice(IReadOnlyList<object> chosen)

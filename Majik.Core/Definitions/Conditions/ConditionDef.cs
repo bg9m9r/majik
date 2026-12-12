@@ -15,6 +15,12 @@ public abstract record ConditionDef : IDefinitionData
 
     internal abstract bool Holds(Permanent source, Player you);
 
+    /// <summary>CR 702.179e. “You have max speed.”</summary>
+    public sealed record MaxSpeed : ConditionDef
+    {
+        internal override bool Holds(Permanent source, Player you) => you.HasMaxSpeed;
+    }
+
     /// <summary>"You control three or more artifacts."</summary>
     public sealed record YouControlAtLeast(int Count, ObjectFilter Filter) : ConditionDef
     {

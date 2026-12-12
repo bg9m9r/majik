@@ -99,6 +99,9 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     internal Layers.Timestamp CopyEffect { get; set; }
     internal int? CopiedFlipFace { get; set; }
 
+    // CR 113.7a — this identity travels with the firing even after its grant is gone.
+    internal bool GrantedByConditionalSelfGrant { get; set; }
+
     public DateTime Timestamp { get; private set; }
     internal int? ReplayTriggerSlot { get; private set; }
     public object Source { get; }
@@ -633,6 +636,14 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     /// before pushing the ability onto the stack.
     /// </summary>
     public void SetChosenTargets(IReadOnlyList<IReadOnlyList<object>> chosen) => _held = HeldTargets.Take(chosen);
+
+    internal HeldTargets HeldTargetsForChange => _held;
+
+    internal void CommitTargetChange(HeldTargets targets, IReadOnlyList<Game.DamageAllocation>? division)
+    {
+        _held = targets;
+        _chosenDamageDivision = division;
+    }
 
     /// <summary>
     /// CR 608.2b — every target this ability chose has become illegal: it
