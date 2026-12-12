@@ -123,6 +123,140 @@ public sealed class DamageReceivedTriggersInAGameTests
         Assert.DoesNotContain(damage, e => e.SourceCard == source);
     }
 
+    [Theory]
+    [InlineData("Brotherhood's End", ZoneType.Graveyard, true)]
+    [InlineData("Anger of the Gods", ZoneType.Exile, true)]
+    [InlineData("Day of Judgment", ZoneType.Graveyard, false)]
+    public async Task ABoardWipeOnlyPromptsForDamageAndOrdersTheFiringsBySeat(
+        string spell, ZoneType destination, bool dealsDamage)
+    {
+        var table = LiveTable.Create(
+            new Seat(Hand: [spell], Battlefield: ["Mountain", "Mountain", "Plains", "Plains", "Doomed Traveler"]),
+            new Seat(Battlefield: ["Boros Reckoner"]), new Seat(Battlefield: ["Screaming Nemesis"]));
+        using var facade = table.Facade;
+        var sweep = table.In(table.Alice, ZoneType.Hand, spell);
+        var traveler = table.In(table.Alice, ZoneType.Battlefield, "Doomed Traveler");
+        var reckoner = table.In(table.Bob, ZoneType.Battlefield, "Boros Reckoner");
+        var nemesis = table.In(table.Carol, ZoneType.Battlefield, "Screaming Nemesis");
+        table.TargetOrder.Enqueue(table.Alice.Id);
+        table.TargetOrder.Enqueue(table.Alice.Id);
+        var stacked = new List<object>();
+        var resolved = new List<ICard>();
+        facade.EventBus.Subscribe<StackObjectAddedEvent>(e =>
+        {
+            if (e.StackObject is TriggeredAbility firing) stacked.Add(firing.Source!);
+        });
+        facade.EventBus.Subscribe<DamageDealtEvent>(e =>
+        {
+            if (e.TargetPlayer == table.Alice) resolved.Add(e.SourceCard!);
+        });
+
+        await table.RunAsync(table.InMain(() => LiveTable.Cast(sweep)));
+
+        Assert.Empty(table.Problems);
+        Assert.Equal(destination, reckoner.Zone);
+        Assert.Equal(destination, nemesis.Zone);
+        var choices = table.Prompts.Where(p => p.ExpectedKinds.Contains(nameof(ChooseTargetsCommand)));
+        Assert.Equal(dealsDamage ? new[] { table.Bob.Id, table.Carol.Id } : [], choices.Select(p => p.PlayerId));
+        var expected = new List<object>();
+        if (destination == ZoneType.Graveyard) expected.Add(traveler);
+        if (dealsDamage) expected.AddRange([reckoner, nemesis]);
+        Assert.Equal(expected, stacked);
+        Assert.Equal(dealsDamage ? new[] { nemesis, reckoner } : [], resolved);
+    }
+
+    [Theory]
+    [InlineData(1)] // Bob leaves at his own target prompt.
+    [InlineData(2)] // Carol leaves while waiting to choose next.
+    [InlineData(3)] // Bob's target leaves after both choices.
+    public async Task ConcedingDuringPlacementOrBeforeResolutionLeavesTheOtherTriggerIntact(int seat)
+    {
+        var table = LiveTable.Create(new Seat(Hand: ["Pyroclasm"], Battlefield: ["Mountain", "Mountain"]),
+            new Seat(Battlefield: ["Boros Reckoner"]), new Seat(Battlefield: ["Screaming Nemesis"]), new Seat());
+        using var facade = table.Facade;
+        var sweep = table.In(table.Alice, ZoneType.Hand, "Pyroclasm");
+        var leaver = facade.Seats[seat];
+        var duringPlacement = seat != 3;
+        var bob = table.In(table.Bob, ZoneType.Battlefield, "Boros Reckoner");
+        var carol = table.In(table.Carol, ZoneType.Battlefield, "Screaming Nemesis");
+        if (!duringPlacement) table.TargetOrder.Enqueue(leaver.Id);
+        table.TargetOrder.Enqueue(table.Alice.Id);
+        var stacked = new List<object>();
+        var damage = new List<DamageDealtEvent>();
+        facade.EventBus.Subscribe<DamageDealtEvent>(damage.Add);
+        facade.EventBus.Subscribe<StackObjectAddedEvent>(e =>
+        {
+            if (e.StackObject is TriggeredAbility firing) stacked.Add(firing.Source!);
+        });
+        Task? concede = null;
+        table.CancelPrompt = p =>
+        {
+            if (concede is not null) return false;
+            if (duringPlacement && p.PlayerId == table.Bob.Id && p.ExpectedKinds.Contains(nameof(ChooseTargetsCommand)))
+            {
+                concede = facade.ConcedeAsync(leaver.Id);
+                return p.PlayerId == leaver.Id;
+            }
+            if (!duringPlacement && stacked.Count == 2 && p.ExpectedKinds.Contains(nameof(PassPriorityCommand)))
+            {
+                concede = facade.ConcedeAsync(leaver.Id);
+                return p.PlayerId == leaver.Id;
+            }
+            return false;
+        };
+
+        await table.RunAsync(table.InMain(() => LiveTable.Cast(sweep)));
+
+        Assert.NotNull(concede);
+        await concede;
+        Assert.Empty(table.Problems);
+        Assert.True(leaver.HasLost);
+        var choices = table.Prompts.Where(p => p.ExpectedKinds.Contains(nameof(ChooseTargetsCommand))).ToList();
+        if (leaver == table.Carol)
+        {
+            Assert.Same(bob, Assert.Single(stacked));
+            Assert.Equal(table.Bob.Id, Assert.Single(choices).PlayerId);
+            Assert.Single(damage, e => e.SourceCard == bob && e.TargetPlayer == table.Alice);
+            return;
+        }
+        Assert.Equal(duringPlacement ? new object[] { carol } : new object[] { bob, carol }, stacked);
+        Assert.Equal(new[] { table.Bob.Id, table.Carol.Id }, choices.Select(p => p.PlayerId));
+        if (duringPlacement)
+        {
+            Assert.DoesNotContain(choices[1].PlayerCandidates!, c => c.Id == table.Bob.Id);
+            Assert.DoesNotContain(choices[1].Candidates ?? [], c => c.InstanceId == bob.InstanceId);
+        }
+        Assert.DoesNotContain(damage, e => e.SourceCard == bob);
+        Assert.Single(damage, e => e.SourceCard == carol && e.TargetPlayer == table.Alice);
+    }
+
+    [Fact]
+    public async Task AControllerConcedingAtAnEnterTriggerPromptNeverAnnouncesATarget()
+    {
+        var table = LiveTable.Create(new Seat(Hand: ["Reflector Mage"], Battlefield: ["Plains", "Island", "Wastes"]),
+            new Seat(Battlefield: ["Grizzly Bears"]), new Seat(), new Seat());
+        using var facade = table.Facade;
+        var mage = table.In(table.Alice, ZoneType.Hand, "Reflector Mage");
+        var stacked = new List<object>();
+        facade.EventBus.Subscribe<StackObjectAddedEvent>(e =>
+        {
+            if (e.StackObject is TriggeredAbility firing) stacked.Add(firing.Source!);
+        });
+        Task? concede = null;
+        table.CancelPrompt = p =>
+        {
+            if (concede is not null || p.PlayerId != table.Alice.Id ||
+                !p.ExpectedKinds.Contains(nameof(ChooseTargetsCommand))) return false;
+            concede = facade.ConcedeAsync(table.Alice.Id);
+            return true;
+        };
+        await table.RunAsync(table.InMain(() => LiveTable.Cast(mage)));
+        Assert.NotNull(concede);
+        await concede;
+        Assert.Empty(table.Problems);
+        Assert.DoesNotContain(mage, stacked);
+    }
+
     [Fact]
     public async Task ALocalBotCanChooseTheTargetOfALethalDamageFiring()
     {

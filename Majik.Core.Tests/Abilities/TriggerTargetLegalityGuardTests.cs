@@ -122,6 +122,45 @@ public sealed class TriggerTargetLegalityGuardTests
         Assert.Single(damage, e => e.SourceCard == source && e.TargetPlayer == game.Carol && e.Amount == 3);
     }
 
+    [Theory]
+    [InlineData("Boros Reckoner", true)]
+    [InlineData("Screaming Nemesis", false)]
+    public async Task ACopyOffersLegalDamageTargetsRelativeToItself(string card, bool canTargetSelf)
+    {
+        using var game = new TestGame(carol: new());
+        var siege = await game.EnterAsync(game.Alice, "Invasion of Alara // Awaken the Maelstrom");
+        await game.ResolveAsync();
+        var walker = game.Place(game.Alice, "Jace Beleren");
+        var land = (Permanent)game.Place(game.Alice, "Mutavault");
+        TypeEffects.RegisterLandAnimation(game.Services.Effects, land, null, 2, 2, grantsHaste: false);
+        var bogle = game.Place(game.Alice, "Slippery Bogle");
+        var sphinx = game.Place(game.Alice, "Sphinx of the Steel Wind");
+        var bears = (Permanent)game.Place(game.Bob, "Grizzly Bears");
+        game.Services.Effects.Register(AbilityEffects.GrantUntilEndOfTurn(bears, "Shroud"));
+        var original = (Permanent)game.Place(game.Bob, card);
+        var copy = (Permanent)game.Place(game.Bob, "Mutavault");
+        CopyEffects.RegisterCopy(game.Services.Effects, copy, original);
+        var shock = game.Place(game.Alice, "Shock", ZoneType.Hand);
+        game.AddMana(game.Alice, "{R}");
+        game.Script(game.Bob).QueueTargets([game.Carol]);
+
+        (await game.CastAsync(game.Alice, shock, copy)).Should().BeTrue();
+        await game.ResolveAsync();
+
+        // CR 115.4, 707.2: "another" excludes this copy, not its template.
+        var offered = Assert.Single(game.Script(game.Bob).TargetRequestsSeen).LegalCandidates;
+        Assert.Equal(canTargetSelf, offered.Contains(copy));
+        Assert.Contains(original, offered);
+        Assert.Contains(land, offered);
+        Assert.Contains(walker, offered);
+        Assert.Contains(siege, offered);
+        Assert.Contains(game.Carol, offered);
+        Assert.DoesNotContain(bogle, offered);
+        Assert.DoesNotContain(sphinx, offered);
+        Assert.DoesNotContain(bears, offered);
+        Assert.Equal(18, game.Carol.LifeTotal);
+    }
+
     [Fact]
     public async Task DamageToObliteratorMakesTheDamagingControllerSacrificeWithoutTargeting()
     {
